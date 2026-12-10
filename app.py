@@ -54,9 +54,17 @@ def otc_request(path, params=None):
         raise ValueError("OTC-графики подготовлены, но нужен бесплатный API-ключ OTCharts. Создай ключ на otcharts.com и добавь его в Render как OTCHARTS_API_KEY.")
     response=SESSION.get(OTC_BASE+path,params=params,headers={"Authorization":"Bearer "+key},timeout=15)
     if response.status_code==401:
-        raise ValueError("OTCharts отклонил API-ключ. Проверь OTCHARTS_API_KEY в Render.")
+        raise ValueError("OTCharts не принял API-ключ (401). Проверь ключ и подтверждение email в аккаунте OTCharts.")
+    if response.status_code==402:
+        raise ValueError("OTCharts вернул 402: ключ распознан, но тариф/план аккаунта не обслуживается этим API-сервером. Это ограничение на стороне OTCharts, не Render. Открой чат поддержки на otcharts.com и отправь им код 402 и endpoint /v1/candles.")
+    if response.status_code==403:
+        try:
+            detail=response.json().get("error","")
+        except ValueError:
+            detail=""
+        raise ValueError("OTCharts запретил доступ (403): проверь, что в настройках API-ключа выбран источник Pocket Option OTC и что инструмент входит в доступные пять. "+str(detail))
     if response.status_code==429:
-        raise ValueError("Превышен лимит OTC API. Подожди и повтори запрос.")
+        raise ValueError("Превышен лимит OTC API (429). Проверь остаток запросов в аккаунте OTCharts.")
     response.raise_for_status()
     payload=response.json()
     if payload.get("error"):
