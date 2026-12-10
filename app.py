@@ -112,7 +112,8 @@ def otc_candles(symbol, interval="1m", limit=500):
     except Exception as exc:
         raise ValueError("Не удалось получить реальные свечи Pocket Option OTC: " + str(exc)[:300])
     if len(rows) < 60:
-        raise ValueError(f"OTCFeed вернул только {len(rows)} завершённых свечей. Для анализа нужно минимум 60.")
+        provider = "OTCFeed" if interval in OTCFEED_TF else "OTCharts"
+        raise ValueError(f"{provider} вернул только {len(rows)} завершённых свечей. Для анализа нужно минимум 60.")
     with PO_CACHE_LOCK:
         PO_CACHE[key] = (now + 5, rows)
     return rows
@@ -266,7 +267,8 @@ def api_analyze():
         if len(d)<3:
             raise ValueError("Недостаточно закрытых свечей для расчёта индикаторов.")
         result=signal_for(d,len(d)-1)
-        result.update({"symbol":symbol,"interval":interval,"candles":raw[-100:],"dataSource":"Pocket Option OTC • OTCFeed","marketSource":"otc"})
+        provider = "OTCFeed" if interval in OTCFEED_TF else "OTCharts"
+        result.update({"symbol":symbol,"interval":interval,"candles":raw[-100:],"dataSource":"Pocket Option OTC • " + provider,"marketSource":"otc"})
         market=next((x for x in otc_markets() if x["symbol"]==symbol),None)
         result["payout"]=market.get("payout") if market else None
         return jsonify(result)
