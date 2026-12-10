@@ -51,7 +51,7 @@ async function analyze(){
   $('signalIcon').textContent=d.signal==='BUY'?'↗':d.signal==='SELL'?'↘':'—';
   $('signalText').textContent=d.signal;$('price').textContent=fmt(d.price);
   $('confidence').textContent=d.confidence+' / 100';$('score').textContent=d.score+'/5';
-  $('expiry').textContent=({'1m':'1 минута','5m':'5 минут','15m':'15 минут','30m':'30 минут','1h':'1 час'}[d.interval]||d.interval);$('payoutBox').hidden=d.payout==null;
+  $('expiry').textContent=({'5s':'5 секунд','15s':'15 секунд','30s':'30 секунд','1m':'1 минута','2m':'2 минуты','3m':'3 минуты','5m':'5 минут','10m':'10 минут','15m':'15 минут','30m':'30 минут','1h':'1 час'}[d.interval]||d.interval);$('payoutBox').hidden=d.payout==null;
   $('payout').textContent=d.payout==null?'—':String(d.payout).replace('%','')+'%';
   $('rsi').textContent=d.rsi;$('adx').textContent=d.adx;
   $('ema').textContent=d.ema9>d.ema21?'BULLISH':d.ema9<d.ema21?'BEARISH':'NEUTRAL';
