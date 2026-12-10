@@ -111,11 +111,11 @@ def backtest():
             side="BUY" if score>=3 else "SELL" if score<=-3 else None
             if not side: continue
             nxt=d.iloc[i+1]
-            change=float(nxt.close-nxt.open)
+            change=float(nxt.close-x.close)
             outcome="WIN" if (change>0 if side=="BUY" else change<0) else "LOSS" if change!=0 else "DRAW"
             wins+=outcome=="WIN"; losses+=outcome=="LOSS"; draws+=outcome=="DRAW"
             trades.append({"time":nxt.time.isoformat(),"side":side,"outcome":outcome})
         total=wins+losses
-        return jsonify({"symbol":symbol,"interval":interval,"trades":len(trades),"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Chronological candle replay; signal at candle close, next candle direction as outcome. No payout/fees/slippage modeled.","recent":trades[-30:]})
+        return jsonify({"symbol":symbol,"interval":interval,"trades":len(trades),"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Chronological candle replay; signal at candle close, next candle close vs signal-candle close. No payout/fees/slippage modeled.","recent":trades[-30:]})
     except Exception as e: return jsonify({"error":str(e)}),400
 if __name__=="__main__": app.run(host="0.0.0.0",port=int(os.environ.get("PORT",10000)))
