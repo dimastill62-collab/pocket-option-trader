@@ -1,4 +1,7 @@
 import os
+import asyncio
+import time
+import threading
 from datetime import datetime, timezone
 import requests
 from flask import Flask, jsonify, render_template, request, Response
@@ -45,48 +48,92 @@ def candles(symbol, interval="1m", limit=250):
         return rows[-limit:]
     raise ValueError("Инструмент не поддерживается. Выберите актив из списка.")
 
-OTC_BASE = "https://otcharts.com/v1"
-OTC_TF = {"1m":60,"5m":300,"15m":900,"1h":3600}
+# Free read-only Pocket Option data via the platform's guest demo session.
+# No OTCharts key, paid data plan, or trading methods are used.
+OTC_TF = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600}
+PO_CACHE = {}
+PO_CACHE_LOCK = threading.Lock()
+PO_MARKETS_CACHE = {"expires": 0, "symbols": []}
 
-def otc_request(path, params=None):
-    key=os.environ.get("OTCHARTS_API_KEY","").strip()
-    if not key:
-        raise ValueError("OTC-графики подготовлены, но нужен бесплатный API-ключ OTCharts. Создай ключ на otcharts.com и добавь его в Render как OTCHARTS_API_KEY.")
-    response=SESSION.get(OTC_BASE+path,params=params,headers={"Authorization":"Bearer "+key},timeout=15)
-    if response.status_code==401:
-        raise ValueError("OTCharts не принял API-ключ (401). Проверь ключ и подтверждение email в аккаунте OTCharts.")
-    if response.status_code==402:
-        raise ValueError("OTCharts вернул 402: ключ распознан, но тариф/план аккаунта не обслуживается этим API-сервером. Это ограничение на стороне OTCharts, не Render. Открой чат поддержки на otcharts.com и отправь им код 402 и endpoint /v1/candles.")
-    if response.status_code==403:
-        try:
-            detail=response.json().get("error","")
-        except ValueError:
-            detail=""
-        raise ValueError("OTCharts запретил доступ (403): проверь, что в настройках API-ключа выбран источник Pocket Option OTC и что инструмент входит в доступные пять. "+str(detail))
-    if response.status_code==429:
-        raise ValueError("Превышен лимит OTC API (429). Проверь остаток запросов в аккаунте OTCharts.")
-    response.raise_for_status()
-    payload=response.json()
-    if payload.get("error"):
-        raise ValueError(str(payload["error"]))
-    return payload
+def _po_run(coro):
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    raise RuntimeError("Внутренняя ошибка event loop.")
+
+async def _po_markets_async():
+    from BinaryOptionsToolsV2 import PocketOptionAsync
+    async with await PocketOptionAsync.try_demo() as client:
+        assets = await client.active_assets()
+    result = []
+    for item in assets:
+        symbol = str(item.get("symbol") or item.get("asset") or "")
+        if not symbol.lower().endswith("_otc"):
+            continue
+        result.append({
+            "symbol": symbol,
+            "name": item.get("name") or symbol,
+            "open": bool(item.get("is_active", item.get("is_available", True))),
+            "payout": item.get("payout")
+        })
+    return result
+
+async def _po_candles_async(symbol, period, count):
+    from BinaryOptionsToolsV2 import PocketOptionAsync
+    async with await PocketOptionAsync.try_demo() as client:
+        candles_data = await client.candles(symbol, period, count=count)
+    rows = []
+    for candle in candles_data:
+        stamp = candle.get("time", candle.get("timestamp"))
+        if stamp is None:
+            continue
+        stamp = float(stamp)
+        if stamp > 10_000_000_000:
+            stamp /= 1000
+        rows.append({
+            "time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
+            "open": float(candle["open"]),
+            "high": float(candle["high"]),
+            "low": float(candle["low"]),
+            "close": float(candle["close"]),
+            "volume": float(candle.get("volume") or 0)
+        })
+    rows.sort(key=lambda x: x["time"])
+    return rows[-count:]
 
 def otc_markets():
-    payload=otc_request("/symbols",{"venue":"otc"})
-    return payload.get("symbols",[])
+    now = time.time()
+    with PO_CACHE_LOCK:
+        if PO_MARKETS_CACHE["expires"] > now:
+            return PO_MARKETS_CACHE["symbols"]
+    symbols = _po_run(_po_markets_async())
+    with PO_CACHE_LOCK:
+        PO_MARKETS_CACHE.update({"expires": now + 300, "symbols": symbols})
+    return symbols
 
 def otc_candles(symbol, interval="1m", limit=500):
     if interval not in OTC_TF:
-        raise ValueError("Для OTC доступны интервалы 1m, 5m, 15m и 1h.")
-    if not symbol or len(symbol)>80 or not all(ch.isalnum() or ch in "._-" for ch in symbol):
-        raise ValueError("Некорректный OTC-инструмент.")
-    payload=otc_request("/candles",{"venue":"otc","symbol":symbol,"tf":OTC_TF[interval],"limit":min(limit,500)})
-    rows=[]
-    for c in payload.get("candles",[]):
-        if c.get("complete") is False:
-            continue
-        rows.append({"time":datetime.fromtimestamp(float(c["time"]),timezone.utc).isoformat(),"open":float(c["open"]),"high":float(c["high"]),"low":float(c["low"]),"close":float(c["close"]),"volume":0.0})
-    return rows, payload
+        raise ValueError("Для Pocket Option OTC доступны интервалы 1m, 5m, 15m и 1h.")
+    if not symbol or len(symbol) > 80 or not symbol.lower().endswith("_otc"):
+        raise ValueError("Выберите инструмент Pocket Option OTC из списка.")
+    key = (symbol, interval, min(limit, 500))
+    now = time.time()
+    with PO_CACHE_LOCK:
+        cached = PO_CACHE.get(key)
+        if cached and cached[0] > now:
+            return cached[1], {}
+    try:
+        rows = _po_run(_po_candles_async(symbol, OTC_TF[interval], min(limit, 500)))
+    except Exception as exc:
+        message = str(exc)
+        raise ValueError("Не удалось получить бесплатные свечи Pocket Option. Проверь доступность гостевого демо-потока. Подробности: " + message[:350])
+    if len(rows) < 60:
+        raise ValueError(f"Pocket Option вернул только {len(rows)} закрытых свечей. Для расчёта нужно не менее 60.")
+    with PO_CACHE_LOCK:
+        PO_CACHE[key] = (now + 5, rows)
+    return rows, {}
+
 
 def ema(values, period):
     out=[]
@@ -204,13 +251,13 @@ def health():
 
 @app.get("/api/markets")
 def markets():
-    return jsonify({"crypto":[{"symbol":k,"name":v} for k,v in CRYPTO.items()],"forex":[{"symbol":k,"name":v} for k,v in FX.items()],"otcAvailable":bool(os.environ.get("OTCHARTS_API_KEY")),"otcProvider":"OTCharts"})
+    return jsonify({"crypto":[{"symbol":k,"name":v} for k,v in CRYPTO.items()],"forex":[{"symbol":k,"name":v} for k,v in FX.items()],"otcAvailable":True,"otcProvider":"Pocket Option guest demo (free)"})
 
 @app.get("/api/otc/markets")
 def api_otc_markets():
     try:
         symbols=otc_markets()
-        return jsonify({"symbols":symbols,"provider":"OTCharts","venue":"Pocket Option OTC"})
+        return jsonify({"symbols":symbols,"provider":"Pocket Option guest demo (free)","venue":"Pocket Option OTC"})
     except Exception as e:
         return jsonify({"error":str(e)}),503
 
@@ -228,7 +275,7 @@ def api_analyze():
     try:
         if source=="otc":
             raw,meta=otc_candles(symbol,interval,limit=500)
-            data_source="OTCharts • Pocket Option OTC"
+            data_source="Pocket Option OTC • бесплатный гостевой поток"
         else:
             raw=candles(symbol,interval)
             meta={}
