@@ -1,5 +1,7 @@
 import os
-import asyncio
+import json
+import urllib.parse
+import urllib.request
 import time
 import threading
 from datetime import datetime, timezone
@@ -7,53 +9,50 @@ from flask import Flask, jsonify, render_template, request, Response
 
 app = Flask(__name__)
 
-# Pocket Option OTC only. No Binance, Yahoo Finance, or paid data vendor.
-OTC_TF = {"1m": 60, "5m": 300}
+# Read-only Pocket Option OTC feed via OTCFeed public evaluation access.
+OTC_TF = {"1m": "1m", "5m": "5m"}
 PO_CACHE = {}
 PO_CACHE_LOCK = threading.Lock()
 PO_MARKETS_CACHE = {"expires": 0, "symbols": []}
+OTCFEED_BASE = "https://otcfeed.com"
 
-def _po_run(coro):
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
-    raise RuntimeError("Внутренняя ошибка event loop.")
-
-async def _po_markets_async():
-    from BinaryOptionsToolsV2 import PocketOptionAsync
-    async with await PocketOptionAsync.try_demo() as client:
-        assets = await client.active_assets()
-    result = []
-    for item in assets:
-        if not isinstance(item, dict):
-            continue
-        symbol = str(item.get("symbol") or item.get("asset") or "").strip()
-        is_otc = bool(item.get("is_otc")) or symbol.lower().endswith("_otc")
-        if not is_otc or not symbol:
-            continue
-        result.append({
-            "symbol": symbol,
-            "name": str(item.get("name") or symbol),
-            "open": bool(item.get("is_active", item.get("is_available", True))),
-            "payout": item.get("payout"),
-            "assetType": item.get("asset_type") or "OTC"
-        })
-    # Keep every OTC item returned by Pocket Option, including currently closed ones.
-    result.sort(key=lambda x: (x["name"].casefold(), x["symbol"].casefold()))
-    return result
-
-async def _po_candles_async(symbol, period, count):
-    from BinaryOptionsToolsV2 import PocketOptionAsync
-    async with await PocketOptionAsync.try_demo() as client:
-        return await client.candles(symbol, period, count=count)
+def _otcfeed_get(path, params=None):
+    query = urllib.parse.urlencode(params or {})
+    url = OTCFEED_BASE + path + (("?" + query) if query else "")
+    req = urllib.request.Request(url, headers={"Accept":"application/json","User-Agent":"PocketOptionAI/1.0"})
+    with urllib.request.urlopen(req, timeout=15) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    if not isinstance(payload, dict) or payload.get("ok") is False:
+        raise ValueError(str(payload.get("error", "OTCFeed returned an invalid response"))[:250] if isinstance(payload, dict) else "Invalid OTCFeed response")
+    return payload
 
 def otc_markets(force=False):
     now = time.time()
     with PO_CACHE_LOCK:
         if not force and PO_MARKETS_CACHE["expires"] > now:
             return PO_MARKETS_CACHE["symbols"]
-    symbols = _po_run(_po_markets_async())
+    payload = _otcfeed_get("/v1/symbols")
+    symbols = []
+    for item in payload.get("symbols", []):
+        if not isinstance(item, dict):
+            continue
+        broker = str(item.get("broker") or "").lower().replace("_", "")
+        symbol = str(item.get("symbol") or "").strip()
+        # OTCFeed uses a po. prefix to distinguish Pocket Option quotes from Quotex.
+        if broker not in ("pocketoption", "pocket-option") and not symbol.lower().startswith("po."):
+            continue
+        if not symbol:
+            continue
+        symbols.append({
+            "symbol": symbol,
+            "name": str(item.get("name") or symbol),
+            "open": bool(item.get("active", item.get("live", True))),
+            "payout": item.get("payout"),
+            "assetType": "OTC"
+        })
+    symbols.sort(key=lambda x: (x["name"].casefold(), x["symbol"].casefold()))
+    if not symbols:
+        raise ValueError("OTCFeed не вернул инструменты Pocket Option OTC. Проверьте доступность каталога.")
     with PO_CACHE_LOCK:
         PO_MARKETS_CACHE.update({"expires": now + 300, "symbols": symbols})
     return symbols
@@ -62,10 +61,10 @@ def otc_candles(symbol, interval="1m", limit=500):
     if interval not in OTC_TF:
         raise ValueError("Доступны таймфреймы 1 минута и 5 минут.")
     if not symbol or len(symbol) > 100:
-        raise ValueError("Выберите OTC-инструмент из списка Pocket Option.")
+        raise ValueError("Выберите OTC-инструмент из списка.")
     available = {x["symbol"] for x in otc_markets()}
     if symbol not in available:
-        raise ValueError("Этот инструмент не найден в актуальном списке OTC Pocket Option. Обновите список активов.")
+        raise ValueError("Инструмент не найден в каталоге Pocket Option OTC. Обновите список.")
     key = (symbol, interval, min(max(int(limit), 60), 500))
     now = time.time()
     with PO_CACHE_LOCK:
@@ -73,25 +72,12 @@ def otc_candles(symbol, interval="1m", limit=500):
         if cached and cached[0] > now:
             return cached[1]
     try:
-        candles_data = _po_run(_po_candles_async(symbol, OTC_TF[interval], key[2]))
+        payload = _otcfeed_get("/v1/candles", {"symbol":symbol, "tf":OTC_TF[interval], "limit":key[2]})
         rows = []
-        for candle in candles_data:
-            stamp = candle.get("time", candle.get("timestamp"))
-            if stamp is None:
+        for candle in payload.get("candles", []):
+            if not isinstance(candle, dict) or candle.get("complete") is False:
                 continue
-            if hasattr(stamp, "timestamp"):
-                stamp = stamp.timestamp()
-            elif isinstance(stamp, str):
-                try:
-                    stamp = float(stamp)
-                except ValueError:
-                    parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-                    if parsed.tzinfo is None:
-                        parsed = parsed.replace(tzinfo=timezone.utc)
-                    stamp = parsed.timestamp()
-            stamp = float(stamp)
-            if stamp > 10_000_000_000:
-                stamp /= 1000
+            stamp = float(candle["time"])
             rows.append({
                 "time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
                 "open": float(candle["open"]),
@@ -102,14 +88,12 @@ def otc_candles(symbol, interval="1m", limit=500):
             })
         rows.sort(key=lambda x: x["time"])
     except Exception as exc:
-        message = str(exc)
-        raise ValueError("Не удалось получить свечи Pocket Option OTC через бесплатную гостевую демо-сессию. " + message[:300])
+        raise ValueError("Не удалось получить свечи Pocket Option OTC через OTCFeed: " + str(exc)[:250])
     if len(rows) < 60:
-        raise ValueError(f"Pocket Option вернул только {len(rows)} закрытых свечей. Получено: {len(rows)}.")
+        raise ValueError(f"OTCFeed вернул только {len(rows)} завершённых свечей. Для анализа нужно минимум 60.")
     with PO_CACHE_LOCK:
         PO_CACHE[key] = (now + 5, rows)
     return rows
-
 
 def ema(values, period):
     out=[]
@@ -223,16 +207,16 @@ def favicon():
 
 @app.get("/api/health")
 def health():
-    return jsonify({"status":"ok","service":"Pocket Option OTC AI","provider":"Pocket Option guest demo","time":datetime.now(timezone.utc).isoformat()})
+    return jsonify({"status":"ok","service":"Pocket Option OTC AI","provider":"OTCFeed • Pocket Option OTC","time":datetime.now(timezone.utc).isoformat()})
 
 @app.get("/api/markets")
 @app.get("/api/otc/markets")
 def api_otc_markets():
     try:
         symbols=otc_markets(force=request.args.get("refresh")=="1")
-        return jsonify({"symbols":symbols,"count":len(symbols),"provider":"Pocket Option guest demo (free)","venue":"Pocket Option OTC"})
+        return jsonify({"symbols":symbols,"count":len(symbols),"provider":"OTCFeed public evaluation access","venue":"Pocket Option OTC"})
     except Exception as e:
-        return jsonify({"error":"Не удалось загрузить список OTC-активов Pocket Option: "+str(e)[:350]}),503
+        return jsonify({"error":"Не удалось загрузить список Pocket Option OTC через OTCFeed: "+str(e)[:350]}),503
 
 @app.get("/api/analyze")
 def api_analyze():
@@ -246,7 +230,7 @@ def api_analyze():
         if len(d)<3:
             raise ValueError("Недостаточно закрытых свечей для расчёта индикаторов.")
         result=signal_for(d,len(d)-1)
-        result.update({"symbol":symbol,"interval":interval,"candles":raw[-100:],"dataSource":"Pocket Option OTC • бесплатная гостевая демо-сессия","marketSource":"otc"})
+        result.update({"symbol":symbol,"interval":interval,"candles":raw[-100:],"dataSource":"Pocket Option OTC • OTCFeed","marketSource":"otc"})
         market=next((x for x in otc_markets() if x["symbol"]==symbol),None)
         result["payout"]=market.get("payout") if market else None
         return jsonify(result)
