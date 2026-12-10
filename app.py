@@ -212,9 +212,9 @@ def api_analyze():
     interval=request.args.get("interval","1m")
     if interval not in INTERVALS:
         return jsonify({"error":"Неподдерживаемый интервал. Доступны 1m, 5m, 15m и 1h."}),400
-    if symbol not in CRYPTO and symbol not in FX:
-        return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
     source=request.args.get("source","standard")
+    if source!="otc" and symbol not in CRYPTO and symbol not in FX:
+        return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
     try:
         if source=="otc":
             raw,meta=otc_candles(symbol,interval,limit=500)
@@ -240,9 +240,9 @@ def backtest():
     interval=request.args.get("interval","1m")
     if interval not in INTERVALS:
         return jsonify({"error":"Неподдерживаемый интервал. Доступны 1m, 5m, 15m и 1h."}),400
-    if symbol not in CRYPTO and symbol not in FX:
-        return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
     source=request.args.get("source","standard")
+    if source!="otc" and symbol not in CRYPTO and symbol not in FX:
+        return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
     try:
         if source=="otc":
             raw,_=otc_candles(symbol,interval,limit=500)
