@@ -208,11 +208,13 @@ def api_otc_markets():
 
 @app.get("/api/analyze")
 def api_analyze():
-    symbol=request.args.get("symbol","BTCUSDT").upper()
+    symbol=request.args.get("symbol","BTCUSDT")
     interval=request.args.get("interval","1m")
     if interval not in INTERVALS:
         return jsonify({"error":"Неподдерживаемый интервал. Доступны 1m, 5m, 15m и 1h."}),400
     source=request.args.get("source","standard")
+    if source!="otc":
+        symbol=symbol.upper()
     if source!="otc" and symbol not in CRYPTO and symbol not in FX:
         return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
     try:
@@ -236,11 +238,13 @@ def api_analyze():
 
 @app.get("/api/backtest")
 def backtest():
-    symbol=request.args.get("symbol","BTCUSDT").upper()
+    symbol=request.args.get("symbol","BTCUSDT")
     interval=request.args.get("interval","1m")
     if interval not in INTERVALS:
         return jsonify({"error":"Неподдерживаемый интервал. Доступны 1m, 5m, 15m и 1h."}),400
     source=request.args.get("source","standard")
+    if source!="otc":
+        symbol=symbol.upper()
     if source!="otc" and symbol not in CRYPTO and symbol not in FX:
         return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
     try:
