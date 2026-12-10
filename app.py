@@ -90,7 +90,7 @@ def otc_candles(symbol, interval="1m", limit=500):
             return cached[1]
     try:
         # Build every minute-and-higher interval from the same real Pocket Option OTC 1m feed.
-        payload = _otcfeed_get("/v1/candles", {"symbol":symbol, "tf":"1m", "limit":500})
+        payload = _otcfeed_get("/v1/candles", {"symbol":symbol, "tf":"1m", "limit":5000})
         minute_rows = []
         for candle in payload.get("candles", []):
             if not isinstance(candle, dict) or candle.get("complete") is False:
@@ -106,7 +106,7 @@ def otc_candles(symbol, interval="1m", limit=500):
         minute_rows.sort(key=lambda x:x["stamp"])
         seconds = OTC_TF[interval]
         if seconds == 60:
-            rows = [{k:v for k,v in x.items() if k != "stamp"} for x in minute_rows]
+            rows = [{k:v for k,v in x.items() if k != "stamp"} for x in minute_rows[-key[2]:]]
         else:
             buckets = {}
             for x in minute_rows:
