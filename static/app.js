@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-let busy=false, marketsLoaded=false;
+let busy=false, marketsLoaded=false, liveSource=null, liveKey="", liveCandles=[], liveCurrent=null, lastStreamAnalysis=0;
 function fmt(n){return Number(n).toLocaleString('en-US',{maximumFractionDigits:6})}
 async function get(url){const r=await fetch(url);const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}
 function drawChart(rows){
@@ -44,24 +44,68 @@ async function loadOtcMarkets(refresh=false){
   $('reasons').textContent=e.message;
  }finally{select.disabled=false}
 }
+function showSignal(d){
+ $('signal').className='signal '+d.signal.toLowerCase();
+ $('signalIcon').textContent=d.signal==='BUY'?'↗':d.signal==='SELL'?'↘':'—';
+ $('signalText').textContent=d.signal;$('price').textContent=fmt(d.price);
+ $('confidence').textContent=d.confidence+' / 100';$('score').textContent=d.score+'/5';
+ $('expiry').textContent=({'3s':'3 секунды','5s':'5 секунд','10s':'10 секунд','15s':'15 секунд','30s':'30 секунд','1m':'1 минута','2m':'2 минуты','3m':'3 минуты','5m':'5 минут','10m':'10 минут','15m':'15 минут','30m':'30 минут','1h':'1 час'}[d.interval]||d.interval);
+ $('payoutBox').hidden=d.payout==null;$('payout').textContent=d.payout==null?'—':String(d.payout).replace('%','')+'%';
+ $('rsi').textContent=d.rsi;$('adx').textContent=d.adx;
+ $('ema').textContent=d.ema9>d.ema21?'BULLISH':d.ema9<d.ema21?'BEARISH':'NEUTRAL';
+ $('macd').textContent=d.macd>d.macdSignal?'BULLISH':'BEARISH';
+ $('source').textContent=d.dataSource;$('updated').textContent='СИГНАЛ ОБНОВЛЁН '+new Date().toLocaleTimeString();
+ $('reasons').innerHTML='';d.reasons.forEach(t=>{const s=document.createElement('span');s.className='reason';s.textContent=t;$('reasons').appendChild(s)});
+ drawChart(d.candles);
+}
+function stopLiveStream(){if(liveSource){liveSource.close();liveSource=null}liveKey='';liveCandles=[];liveCurrent=null;lastStreamAnalysis=0}
+function parseStreamTime(v){
+ if(v===undefined||v===null)return Date.now()/1000;
+ if(typeof v==='number')return v>1e12?v/1000:v;
+ const n=Number(v);if(Number.isFinite(n)&&n>0)return n>1e12?n/1000:n;
+ const d=Date.parse(v);return Number.isFinite(d)?d/1000:Date.now()/1000;
+}
+async function analyzeLiveBars(){
+ if(busy||liveCandles.length<60)return;
+ busy=true;
+ try{
+  const response=await fetch('/api/analyze-stream-bars',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:$('symbol').value,interval:$('interval').value,candles:liveCandles.slice(-500)})});
+  const d=await response.json();if(!response.ok)throw Error(d.error||'Ошибка анализа');
+  showSignal(d);
+ }catch(e){$('updated').textContent='ОЖИДАНИЕ ДАННЫХ';$('reasons').textContent=e.message}
+ finally{busy=false}
+}
+function startLiveStream(){
+ const symbol=$('symbol').value, interval=$('interval').value, key=symbol+'|'+interval;
+ if(liveKey===key&&liveSource)return;
+ stopLiveStream();liveKey=key;
+ $('signalText').textContent='СБОР ДАННЫХ';$('signalIcon').textContent='…';
+ $('updated').textContent='НАКАПЛИВАЕМ СЕКУНДНЫЕ СВЕЧИ';$('source').textContent='OTCFeed live sampled stream';
+ liveSource=new EventSource('/api/live-stream?symbol='+encodeURIComponent(symbol));
+ liveSource.onmessage=(event)=>{
+  try{
+   const p=JSON.parse(event.data), ts=parseStreamTime(p.at??p.timestamp??p.time), price=Number(p.close??p.price);
+   if(!Number.isFinite(price)||price<=0)return;
+   const period=Number(interval.replace('s','')) , bucket=Math.floor(ts/period)*period;
+   if(!liveCurrent||bucket>liveCurrent.time){
+    if(liveCurrent){liveCandles.push(liveCurrent);if(liveCandles.length>500)liveCandles.shift();drawChart(liveCandles.slice(-100));analyzeLiveBars()}
+    liveCurrent={time:bucket,open:price,high:price,low:price,close:price};
+   }else if(bucket===liveCurrent.time){liveCurrent.high=Math.max(liveCurrent.high,price);liveCurrent.low=Math.min(liveCurrent.low,price);liveCurrent.close=price}
+   const needed=60-liveCandles.length;
+   $('updated').textContent=liveCandles.length<60?'СБОР ИСТОРИИ: '+liveCandles.length+'/60 СВЕЧЕЙ':'ПОТОК ОБНОВЛЯЕТСЯ • '+new Date().toLocaleTimeString();
+   if(liveCandles.length<60)$('signalText').textContent='СБОР '+Math.max(0,needed);
+  }catch(e){}
+ };
+ liveSource.onerror=()=>{$('updated').textContent='ПЕРЕПОДКЛЮЧЕНИЕ К OTCFEED...'};
+}
 async function analyze(){
  if(busy||!marketsLoaded||!$('symbol').value)return;
- busy=true;$('analyze').disabled=true;$('analyze').textContent='АНАЛИЗ...';
+ const interval=$('interval').value;
+ if(['3s','5s','10s','15s','30s'].includes(interval)){startLiveStream();return}
+ stopLiveStream();busy=true;$('analyze').disabled=true;$('analyze').textContent='АНАЛИЗ...';
  try{
-  const p=new URLSearchParams({symbol:$('symbol').value,interval:$('interval').value});
-  const d=await get('/api/analyze?'+p);
-  $('signal').className='signal '+d.signal.toLowerCase();
-  $('signalIcon').textContent=d.signal==='BUY'?'↗':d.signal==='SELL'?'↘':'—';
-  $('signalText').textContent=d.signal;$('price').textContent=fmt(d.price);
-  $('confidence').textContent=d.confidence+' / 100';$('score').textContent=d.score+'/5';
-  $('expiry').textContent=({'5s':'5 секунд','15s':'15 секунд','30s':'30 секунд','1m':'1 минута','2m':'2 минуты','3m':'3 минуты','5m':'5 минут','10m':'10 минут','15m':'15 минут','30m':'30 минут','1h':'1 час'}[d.interval]||d.interval);$('payoutBox').hidden=d.payout==null;
-  $('payout').textContent=d.payout==null?'—':String(d.payout).replace('%','')+'%';
-  $('rsi').textContent=d.rsi;$('adx').textContent=d.adx;
-  $('ema').textContent=d.ema9>d.ema21?'BULLISH':d.ema9<d.ema21?'BEARISH':'NEUTRAL';
-  $('macd').textContent=d.macd>d.macdSignal?'BULLISH':'BEARISH';
-  $('source').textContent=d.dataSource;$('updated').textContent='СИГНАЛ ОБНОВЛЁН '+new Date().toLocaleTimeString();
-  $('reasons').innerHTML='';d.reasons.forEach(t=>{const s=document.createElement('span');s.className='reason';s.textContent=t;$('reasons').appendChild(s)});
-  drawChart(d.candles);
+  const p=new URLSearchParams({symbol:$('symbol').value,interval});
+  const d=await get('/api/analyze?'+p);showSignal(d);
  }catch(e){$('updated').textContent='ОШИБКА АНАЛИЗА';$('reasons').textContent=e.message}
  finally{busy=false;$('analyze').disabled=false;$('analyze').innerHTML='АНАЛИЗИРОВАТЬ <span>↗</span>'}
 }
@@ -76,8 +120,8 @@ async function backtest(){
  }catch(e){$('btMethod').textContent=e.message}
  finally{b.disabled=false;b.textContent='ЗАПУСТИТЬ BACKTEST'}
 }
-$('symbol').addEventListener('change',analyze);
-$('interval').addEventListener('change',analyze);
+$('symbol').addEventListener('change',()=>{stopLiveStream();analyze()});
+$('interval').addEventListener('change',()=>{stopLiveStream();analyze()});
 $('refreshMarkets').addEventListener('click',()=>loadOtcMarkets(true));
 $('analyze').onclick=analyze;$('backtest').onclick=backtest;
 setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
