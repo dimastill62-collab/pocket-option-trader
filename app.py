@@ -45,13 +45,29 @@ def otc_markets(force=False):
         # OTCFeed uses a po. prefix to distinguish Pocket Option quotes from Quotex.
         if broker not in ("pocketoption", "pocket-option") and not symbol.lower().startswith("po."):
             continue
-        if not symbol:
+        # The catalog also contains regular (non-OTC) Pocket Option instruments.
+        # This terminal is explicitly OTC-only, so require the OTC suffix.
+        if not symbol or not symbol.lower().endswith("_otc"):
             continue
+        raw_payout = item.get("payout")
+        if isinstance(raw_payout, dict):
+            raw_payout = next((raw_payout.get(k) for k in ("value", "percentage", "percent", "payout", "rate") if raw_payout.get(k) is not None), None)
+        elif isinstance(raw_payout, (list, tuple)):
+            raw_payout = None
+        if isinstance(raw_payout, (int, float)):
+            payout = raw_payout
+        elif isinstance(raw_payout, str):
+            try:
+                payout = float(raw_payout.replace("%", "").strip())
+            except ValueError:
+                payout = None
+        else:
+            payout = None
         symbols.append({
             "symbol": symbol,
             "name": str(item.get("name") or symbol),
             "open": bool(item.get("active", item.get("live", True))),
-            "payout": item.get("payout"),
+            "payout": payout,
             "assetType": "OTC"
         })
     symbols.sort(key=lambda x: (x["name"].casefold(), x["symbol"].casefold()))
