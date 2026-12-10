@@ -16,7 +16,10 @@ def candles(symbol, interval="1m", limit=250):
     if symbol in CRYPTO:
         r = SESSION.get("https://api.binance.com/api/v3/klines", params={"symbol":symbol,"interval":interval,"limit":min(limit,1000)}, timeout=15)
         r.raise_for_status()
+        now_ms=datetime.now(timezone.utc).timestamp()*1000
         for k in r.json():
+            if k[6] >= now_ms:
+                continue
             rows.append({"time":datetime.fromtimestamp(k[0]/1000,timezone.utc).isoformat(),"open":float(k[1]),"high":float(k[2]),"low":float(k[3]),"close":float(k[4]),"volume":float(k[5])})
         return rows
     if symbol in FX:
@@ -30,7 +33,11 @@ def candles(symbol, interval="1m", limit=250):
             raise ValueError("Источник Forex не вернул котировки для этого инструмента.")
         obj = chart["result"][0]
         q = obj["indicators"]["quote"][0]
+        interval_seconds={"1m":60,"5m":300,"15m":900,"1h":3600}[interval]
+        now_ts=datetime.now(timezone.utc).timestamp()
         for i, ts in enumerate(obj.get("timestamp", [])):
+            if ts + interval_seconds > now_ts:
+                continue
             vals = [q.get(k, [])[i] if q.get(k) and i < len(q[k]) else None for k in ("open","high","low","close")]
             if any(v is None for v in vals):
                 continue
@@ -77,22 +84,31 @@ def indicator_rows(rows):
         plus_dm.append(up if up>down and up>0 else 0.0)
         minus_dm.append(down if down>up and down>0 else 0.0)
     avg_gain=wilder(gains,14); avg_loss=wilder(losses,14); atr=wilder(trs,14)
+    avg_plus=wilder(plus_dm,14); avg_minus=wilder(minus_dm,14)
     rsi=[None]*len(rows); pdi=[None]*len(rows); mdi=[None]*len(rows); dx=[None]*len(rows)
     for i in range(len(rows)):
         if avg_gain[i] is not None and avg_loss[i] is not None:
-            if avg_loss[i]==0:
+            if avg_loss[i]==0 and avg_gain[i]==0:
+                rsi[i]=50.0
+            elif avg_loss[i]==0:
                 rsi[i]=100.0
             else:
                 rs=avg_gain[i]/avg_loss[i]
                 rsi[i]=100-(100/(1+rs))
-        if atr[i] not in (None,0):
-            p=wilder(plus_dm,14)[i]; m=wilder(minus_dm,14)[i]
-            if p is not None and m is not None:
-                pdi[i]=100*p/atr[i]; mdi[i]=100*m/atr[i]
-                denom=pdi[i]+mdi[i]
-                if denom:
-                    dx[i]=100*abs(pdi[i]-mdi[i])/denom
-    adx=wilder([v if v is not None else 0.0 for v in dx],14)
+        if atr[i] not in (None,0) and avg_plus[i] is not None and avg_minus[i] is not None:
+            pdi[i]=100*avg_plus[i]/atr[i]; mdi[i]=100*avg_minus[i]/atr[i]
+            denom=pdi[i]+mdi[i]
+            if denom:
+                dx[i]=100*abs(pdi[i]-mdi[i])/denom
+    adx=[None]*len(rows)
+    valid_dx=[(i,v) for i,v in enumerate(dx) if v is not None]
+    if len(valid_dx)>=14:
+        seed_at=valid_dx[13][0]
+        current=sum(v for _,v in valid_dx[:14])/14
+        adx[seed_at]=current
+        for i,v in valid_dx[14:]:
+            current=(current*13+v)/14
+            adx[i]=current
     result=[]
     for i,r in enumerate(rows):
         if None in (rsi[i],atr[i],adx[i],pdi[i],mdi[i]):
