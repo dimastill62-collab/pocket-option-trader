@@ -111,6 +111,7 @@ async function analyze(){
 }
 async function backtest(){
  if(!marketsLoaded||!$('symbol').value)return;
+ if(['3s','5s','10s','15s','30s'].includes($('interval').value)){$('btMethod').textContent='Для секундных интервалов пока нет архивной истории: бэктест станет доступен после накопления отдельного архива.';return;}
  const b=$('backtest');b.disabled=true;b.textContent='ПРОВЕРКА...';
  try{
   const p=new URLSearchParams({symbol:$('symbol').value,interval:$('interval').value});
