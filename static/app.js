@@ -11,7 +11,7 @@ function drawChart(rows){
   const top=(hi-x.high)/span*100,bottom=(hi-x.low)/span*100,open=(hi-Math.max(x.open,x.close))/span*100,close=(hi-Math.min(x.open,x.close))/span*100;
   const wick=document.createElement('i');wick.className='wick';wick.style.top=top+'%';wick.style.height=Math.max(.6,bottom-top)+'%';
   const body=document.createElement('i');body.className='body';body.style.top=open+'%';body.style.height=Math.max(.8,close-open)+'%';
-  wrap.title=new Date(x.time).toLocaleString()+' • O '+fmt(x.open)+' H '+fmt(x.high)+' L '+fmt(x.low)+' C '+fmt(x.close);
+  wrap.title=new Date(typeof x.time==='number'?x.time*1000:x.time).toLocaleString()+' • O '+fmt(x.open)+' H '+fmt(x.high)+' L '+fmt(x.low)+' C '+fmt(x.close);
   wrap.append(wick,body);el.appendChild(wrap)
  })
 }
