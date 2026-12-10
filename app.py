@@ -45,6 +45,41 @@ def candles(symbol, interval="1m", limit=250):
         return rows[-limit:]
     raise ValueError("Инструмент не поддерживается. Выберите актив из списка.")
 
+OTC_BASE = "https://otcharts.com/v1"
+OTC_TF = {"1m":60,"5m":300,"15m":900,"1h":3600}
+
+def otc_request(path, params=None):
+    key=os.environ.get("OTCHARTS_API_KEY","").strip()
+    if not key:
+        raise ValueError("OTC-графики подготовлены, но нужен бесплатный API-ключ OTCharts. Создай ключ на otcharts.com и добавь его в Render как OTCHARTS_API_KEY.")
+    response=SESSION.get(OTC_BASE+path,params=params,headers={"Authorization":"Bearer "+key},timeout=15)
+    if response.status_code==401:
+        raise ValueError("OTCharts отклонил API-ключ. Проверь OTCHARTS_API_KEY в Render.")
+    if response.status_code==429:
+        raise ValueError("Превышен лимит OTC API. Подожди и повтори запрос.")
+    response.raise_for_status()
+    payload=response.json()
+    if payload.get("error"):
+        raise ValueError(str(payload["error"]))
+    return payload
+
+def otc_markets():
+    payload=otc_request("/symbols",{"venue":"otc"})
+    return payload.get("symbols",[])
+
+def otc_candles(symbol, interval="1m", limit=500):
+    if interval not in OTC_TF:
+        raise ValueError("Для OTC доступны интервалы 1m, 5m, 15m и 1h.")
+    if not symbol or len(symbol)>80 or not all(ch.isalnum() or ch in "._-" for ch in symbol):
+        raise ValueError("Некорректный OTC-инструмент.")
+    payload=otc_request("/candles",{"venue":"otc","symbol":symbol,"tf":OTC_TF[interval],"limit":min(limit,500)})
+    rows=[]
+    for c in payload.get("candles",[]):
+        if c.get("complete") is False:
+            continue
+        rows.append({"time":datetime.fromtimestamp(float(c["time"]),timezone.utc).isoformat(),"open":float(c["open"]),"high":float(c["high"]),"low":float(c["low"]),"close":float(c["close"]),"volume":0.0})
+    return rows, payload
+
 def ema(values, period):
     out=[]
     alpha=2/(period+1)
@@ -161,7 +196,15 @@ def health():
 
 @app.get("/api/markets")
 def markets():
-    return jsonify({"crypto":[{"symbol":k,"name":v} for k,v in CRYPTO.items()],"forex":[{"symbol":k,"name":v} for k,v in FX.items()],"otcAvailable":False})
+    return jsonify({"crypto":[{"symbol":k,"name":v} for k,v in CRYPTO.items()],"forex":[{"symbol":k,"name":v} for k,v in FX.items()],"otcAvailable":bool(os.environ.get("OTCHARTS_API_KEY")),"otcProvider":"OTCharts"})
+
+@app.get("/api/otc/markets")
+def api_otc_markets():
+    try:
+        symbols=otc_markets()
+        return jsonify({"symbols":symbols,"provider":"OTCharts","venue":"Pocket Option OTC"})
+    except Exception as e:
+        return jsonify({"error":str(e)}),503
 
 @app.get("/api/analyze")
 def api_analyze():
@@ -171,13 +214,22 @@ def api_analyze():
         return jsonify({"error":"Неподдерживаемый интервал. Доступны 1m, 5m, 15m и 1h."}),400
     if symbol not in CRYPTO and symbol not in FX:
         return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
+    source=request.args.get("source","standard")
     try:
-        raw=candles(symbol,interval)
+        if source=="otc":
+            raw,meta=otc_candles(symbol,interval,limit=500)
+            data_source="OTCharts • Pocket Option OTC"
+        else:
+            raw=candles(symbol,interval)
+            meta={}
+            data_source="Binance public market data" if symbol in CRYPTO else "Yahoo Finance chart data"
         d=indicator_rows(raw)
         if len(d)<3:
-            raise ValueError("Недостаточно свечей для расчёта индикаторов.")
+            raise ValueError("Недостаточно закрытых свечей для расчёта индикаторов.")
         result=signal_for(d,len(d)-1)
-        result.update({"symbol":symbol,"interval":interval,"candles":raw[-100:],"dataSource":"Binance public market data" if symbol in CRYPTO else "Yahoo Finance chart data"})
+        result.update({"symbol":symbol,"interval":interval,"candles":raw[-100:],"dataSource":data_source,"marketSource":source})
+        if source=="otc":
+            result["payout"]=meta.get("payout")
         return jsonify(result)
     except Exception as e:
         return jsonify({"error":str(e)}),400
@@ -190,8 +242,12 @@ def backtest():
         return jsonify({"error":"Неподдерживаемый интервал. Доступны 1m, 5m, 15m и 1h."}),400
     if symbol not in CRYPTO and symbol not in FX:
         return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
+    source=request.args.get("source","standard")
     try:
-        raw=candles(symbol,interval,limit=500)
+        if source=="otc":
+            raw,_=otc_candles(symbol,interval,limit=500)
+        else:
+            raw=candles(symbol,interval,limit=500)
         d=indicator_rows(raw)
         wins=losses=draws=0; trades=[]
         for i in range(55,len(d)-1):
@@ -205,7 +261,7 @@ def backtest():
             else: draws+=1
             trades.append({"time":d[i+1]["time"],"side":s["signal"],"outcome":outcome})
         total=wins+losses
-        return jsonify({"symbol":symbol,"interval":interval,"trades":len(trades),"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Chronological replay: signal at candle close, next candle close compared with signal-candle close. Payout, fees and slippage are not modeled.","recent":trades[-30:]})
+        return jsonify({"symbol":symbol,"interval":interval,"marketSource":source,"trades":len(trades),"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Chronological replay: signal at candle close, next candle close compared with signal-candle close. Payout, fees and slippage are not modeled.","recent":trades[-30:]})
     except Exception as e:
         return jsonify({"error":str(e)}),400
 
