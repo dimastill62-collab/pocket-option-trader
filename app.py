@@ -10,8 +10,8 @@ from flask import Flask, jsonify, render_template, request, Response
 app = Flask(__name__)
 
 # Read-only Pocket Option OTC feed via OTCFeed. Only intervals actually supplied by this provider are enabled.
-OTC_TF = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600}
-OTCFEED_TF = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h"}
+OTC_TF = {"3s":3,"5s":5,"10s":10,"15s":15,"30s":30,"1m":60,"2m":120,"3m":180,"5m":300,"10m":600,"15m":900,"30m":1800,"1h":3600}
+OTCFEED_TF = {"1m":"1m"}
 PO_CACHE = {}
 PO_CACHE_LOCK = threading.Lock()
 PO_MARKETS_CACHE = {"expires": 0, "symbols": []}
@@ -75,8 +75,8 @@ def otc_markets(force=False):
     return symbols
 
 def otc_candles(symbol, interval="1m", limit=500):
-    if interval not in OTC_TF:
-        raise ValueError("Этот таймфрейм не поддерживается источниками данных.")
+    if interval not in OTC_TF or OTC_TF[interval] < 60:
+        raise ValueError("Для секундных интервалов используйте живой поток OTCFeed.")
     if not symbol or len(symbol) > 100:
         raise ValueError("Выберите OTC-инструмент из списка.")
     available = {x["symbol"] for x in otc_markets()}
@@ -89,26 +89,92 @@ def otc_candles(symbol, interval="1m", limit=500):
         if cached and cached[0] > now:
             return cached[1]
     try:
-        payload = _otcfeed_get("/v1/candles", {"symbol":symbol, "tf":OTCFEED_TF[interval], "limit":key[2]})
-        rows = []
+        # Build every minute-and-higher interval from the same real Pocket Option OTC 1m feed.
+        payload = _otcfeed_get("/v1/candles", {"symbol":symbol, "tf":"1m", "limit":500})
+        minute_rows = []
         for candle in payload.get("candles", []):
             if not isinstance(candle, dict) or candle.get("complete") is False:
                 continue
-            stamp = float(candle["time"])
-            rows.append({
-                "time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
-                "open": float(candle["open"]), "high": float(candle["high"]),
-                "low": float(candle["low"]), "close": float(candle["close"]),
-                "volume": float(candle.get("volume") or 0)
+            stamp = int(float(candle["time"]))
+            minute_rows.append({
+                "stamp":stamp,
+                "time":datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
+                "open":float(candle["open"]), "high":float(candle["high"]),
+                "low":float(candle["low"]), "close":float(candle["close"]),
+                "volume":float(candle.get("volume") or 0)
             })
-        rows.sort(key=lambda x: x["time"])
+        minute_rows.sort(key=lambda x:x["stamp"])
+        seconds = OTC_TF[interval]
+        if seconds == 60:
+            rows = [{k:v for k,v in x.items() if k != "stamp"} for x in minute_rows]
+        else:
+            buckets = {}
+            for x in minute_rows:
+                bucket = (x["stamp"] // seconds) * seconds
+                b = buckets.setdefault(bucket, {"stamp":bucket,"time":datetime.fromtimestamp(bucket, timezone.utc).isoformat(),"open":x["open"],"high":x["high"],"low":x["low"],"close":x["close"],"volume":0,"count":0,"last":None})
+                if b["last"] is not None and x["stamp"] != b["last"] + 60:
+                    b["count"] = -100000
+                b["high"] = max(b["high"],x["high"]); b["low"] = min(b["low"],x["low"])
+                b["close"] = x["close"]; b["volume"] += x["volume"]; b["count"] += 1; b["last"] = x["stamp"]
+            expected = seconds // 60
+            rows = []
+            for b in buckets.values():
+                if b["count"] == expected:
+                    rows.append({k:b[k] for k in ("time","open","high","low","close","volume")})
+            rows.sort(key=lambda x:x["time"])
+            rows = rows[-key[2]:]
     except Exception as exc:
-        raise ValueError("Не удалось получить реальные свечи Pocket Option OTC: " + str(exc)[:300])
+        raise ValueError("Не удалось получить реальные свечи Pocket Option OTC через OTCFeed: " + str(exc)[:300])
     if len(rows) < 60:
-        raise ValueError(f"OTCFeed вернул только {len(rows)} завершённых свечей. Для анализа нужно минимум 60.")
+        raise ValueError(f"OTCFeed вернул только {len(rows)} завершённых свечей нужного интервала ({len(rows)}). Для анализа нужно минимум 60.")
     with PO_CACHE_LOCK:
         PO_CACHE[key] = (now + 5, rows)
     return rows
+
+@app.get("/api/live-stream")
+def api_live_stream():
+    symbol=request.args.get("symbol","")
+    available={x["symbol"] for x in otc_markets()}
+    if symbol not in available:
+        return jsonify({"error":"Инструмент не найден в каталоге Pocket Option OTC."}),400
+    url=OTCFEED_BASE+"/v1/stream?"+urllib.parse.urlencode({"symbol":symbol})
+    def generate():
+        try:
+            req=urllib.request.Request(url,headers={"Accept":"text/event-stream","Cache-Control":"no-cache","User-Agent":"PocketOptionAI/1.0"})
+            with urllib.request.urlopen(req,timeout=75) as upstream:
+                while True:
+                    line=upstream.readline()
+                    if not line:
+                        break
+                    yield line
+        except Exception:
+            yield b"event: feed_error\\ndata: {" + b'"error":"OTCFeed stream disconnected"' + b"}\\n\\n"
+    return Response(generate(),mimetype="text/event-stream",headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
+
+@app.post("/api/analyze-stream-bars")
+def api_analyze_stream_bars():
+    body=request.get_json(silent=True) or {}
+    symbol=str(body.get("symbol") or "")
+    interval=str(body.get("interval") or "")
+    if symbol not in {x["symbol"] for x in otc_markets()}:
+        return jsonify({"error":"Инструмент не найден в каталоге Pocket Option OTC."}),400
+    if interval not in OTC_TF or OTC_TF[interval] >= 60:
+        return jsonify({"error":"Неверный секундный таймфрейм."}),400
+    source=body.get("candles")
+    if not isinstance(source,list) or len(source)<60:
+        return jsonify({"error":"Для расчёта накопите минимум 60 завершённых свечей этого интервала."}),400
+    try:
+        rows=[]
+        for x in source[-500:]:
+            rows.append({"time":datetime.fromtimestamp(float(x["time"]),timezone.utc).isoformat(),"open":float(x["open"]),"high":float(x["high"]),"low":float(x["low"]),"close":float(x["close"]),"volume":0.0})
+        d=indicator_rows(rows)
+        if len(d)<3:
+            raise ValueError("Недостаточно данных для индикаторов.")
+        result=signal_for(d,len(d)-1)
+        result.update({"symbol":symbol,"interval":interval,"candles":rows[-100:],"dataSource":"Pocket Option OTC • OTCFeed live sampled stream","marketSource":"otc","payout":None})
+        return jsonify(result)
+    except Exception as exc:
+        return jsonify({"error":"Не удалось рассчитать секундный сигнал: "+str(exc)[:250]}),400
 
 def ema(values, period):
     out=[]
@@ -251,8 +317,8 @@ def api_otc_markets():
 def api_analyze():
     symbol=request.args.get("symbol","")
     interval=request.args.get("interval","1m")
-    if interval not in OTC_TF:
-        return jsonify({"error":"OTCFeed поддерживает 1m, 5m, 15m, 30m и 1h."}),400
+    if interval not in OTC_TF or OTC_TF[interval] < 60:
+        return jsonify({"error":"Секундные интервалы анализируются по живому потоку OTCFeed."}),400
     try:
         raw=otc_candles(symbol,interval,limit=500)
         d=indicator_rows(raw)
