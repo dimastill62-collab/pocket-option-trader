@@ -10,7 +10,7 @@ from flask import Flask, jsonify, render_template, request, Response
 app = Flask(__name__)
 
 # Read-only Pocket Option OTC feed via OTCFeed public evaluation access.
-OTC_TF = {"1m": "1m", "5m": "5m"}
+OTC_TF = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h"}
 PO_CACHE = {}
 PO_CACHE_LOCK = threading.Lock()
 PO_MARKETS_CACHE = {"expires": 0, "symbols": []}
@@ -59,7 +59,7 @@ def otc_markets(force=False):
 
 def otc_candles(symbol, interval="1m", limit=500):
     if interval not in OTC_TF:
-        raise ValueError("Доступны таймфреймы 1 минута и 5 минут.")
+        raise ValueError("Доступны таймфреймы 1, 5, 15, 30 минут и 1 час.")
     if not symbol or len(symbol) > 100:
         raise ValueError("Выберите OTC-инструмент из списка.")
     available = {x["symbol"] for x in otc_markets()}
@@ -169,33 +169,47 @@ def indicator_rows(rows):
 def signal_for(d, i):
     x=d[i]; prev=d[i-1]
     score=0; reasons=[]
+    # Trend alignment is the primary filter.
     if x["ema9"]>x["ema21"]>x["ema50"]:
-        score+=2; reasons.append("EMA trend bullish")
+        score+=2; reasons.append("EMA 9/21/50: восходящее выравнивание")
     elif x["ema9"]<x["ema21"]<x["ema50"]:
-        score-=2; reasons.append("EMA trend bearish")
+        score-=2; reasons.append("EMA 9/21/50: нисходящее выравнивание")
     else:
-        reasons.append("EMA trend mixed")
-    if 52<=x["rsi"]<=70:
-        score+=1; reasons.append("RSI supports buyers")
-    elif 30<=x["rsi"]<=48:
-        score-=1; reasons.append("RSI supports sellers")
+        reasons.append("EMA: нет полного трендового выравнивания")
+    # RSI must support direction without being at an extreme.
+    if 52<=x["rsi"]<=68 and x["rsi"]>=prev["rsi"]:
+        score+=1; reasons.append("RSI подтверждает покупателей")
+    elif 32<=x["rsi"]<=48 and x["rsi"]<=prev["rsi"]:
+        score-=1; reasons.append("RSI подтверждает продавцов")
     else:
-        reasons.append("RSI neutral / extended")
-    if x["macd"]>x["macd_signal"] and x["macd"]>prev["macd"]:
-        score+=1; reasons.append("MACD bullish")
-    elif x["macd"]<x["macd_signal"] and x["macd"]<prev["macd"]:
-        score-=1; reasons.append("MACD bearish")
+        reasons.append("RSI не подтверждает направление")
+    # MACD line, signal and histogram momentum.
+    hist=x["macd"]-x["macd_signal"]; prev_hist=prev["macd"]-prev["macd_signal"]
+    if hist>0 and hist>prev_hist:
+        score+=1; reasons.append("MACD: бычий импульс усиливается")
+    elif hist<0 and hist<prev_hist:
+        score-=1; reasons.append("MACD: медвежий импульс усиливается")
     else:
-        reasons.append("MACD mixed")
-    if x["adx"]>=18:
-        if score>0: score+=1
-        elif score<0: score-=1
-        reasons.append(f"Trend strength ADX {x['adx']:.1f}")
+        reasons.append("MACD: импульс смешанный")
+    # ADX is a gate, not a directional vote.
+    trend_ok=x["adx"]>=20
+    reasons.append(f"ADX {x['adx']:.1f}: "+("тренд достаточно силён" if trend_ok else "слабый тренд — вход запрещён"))
+    # Closed candle must agree and have a meaningful body.
+    body=x["close"]-x["open"]
+    body_ok=abs(body)>=max(x["atr"]*0.08, 1e-12)
+    if body_ok and body>0:
+        score+=1; reasons.append("Закрытая свеча бычья")
+    elif body_ok and body<0:
+        score-=1; reasons.append("Закрытая свеча медвежья")
     else:
-        reasons.append(f"Weak trend ADX {x['adx']:.1f}")
-    side="BUY" if score>=3 else "SELL" if score<=-3 else "HOLD"
-    confidence=min(90,round(50+abs(score)*7)) if side!="HOLD" else max(35,round(50+abs(score)*4))
-    return {"signal":side,"score":score,"confidence":confidence,"price":x["close"],"rsi":round(x["rsi"],2),"adx":round(x["adx"],2),"ema9":x["ema9"],"ema21":x["ema21"],"ema50":x["ema50"],"macd":x["macd"],"macdSignal":x["macd_signal"],"atr":x["atr"],"reasons":reasons,"candleTime":x["time"],"expiryHint":"Следующая свеча выбранного интервала"}
+        reasons.append("Тело свечи слишком маленькое")
+    # Avoid chasing a price far away from its fast EMA.
+    distance=abs(x["close"]-x["ema9"])/max(x["atr"],1e-12)
+    chase_ok=distance<=1.2
+    reasons.append("Цена не растянута от EMA" if chase_ok else "Цена слишком далеко от EMA — пропуск")
+    side="BUY" if score>=4 and trend_ok and body_ok and chase_ok else "SELL" if score<=-4 and trend_ok and body_ok and chase_ok else "HOLD"
+    confidence=min(92,round(48+abs(score)*6+(5 if trend_ok else 0)+(4 if body_ok else 0))) if side!="HOLD" else min(68,round(42+abs(score)*4))
+    return {"signal":side,"score":score,"maxScore":5,"confidence":confidence,"price":x["close"],"rsi":round(x["rsi"],2),"adx":round(x["adx"],2),"ema9":x["ema9"],"ema21":x["ema21"],"ema50":x["ema50"],"macd":x["macd"],"macdSignal":x["macd_signal"],"atr":x["atr"],"reasons":reasons,"candleTime":x["time"],"expiryHint":"Следующая закрытая свеча выбранного интервала"}
 
 @app.get("/")
 def home():
@@ -223,7 +237,7 @@ def api_analyze():
     symbol=request.args.get("symbol","")
     interval=request.args.get("interval","1m")
     if interval not in OTC_TF:
-        return jsonify({"error":"Доступны таймфреймы 1m и 5m."}),400
+        return jsonify({"error":"Доступны таймфреймы 1m, 5m, 15m, 30m и 1h."}),400
     try:
         raw=otc_candles(symbol,interval,limit=500)
         d=indicator_rows(raw)
@@ -258,7 +272,7 @@ def backtest():
             else: draws+=1
             trades.append({"time":d[i+1]["time"],"side":signal["signal"],"outcome":outcome})
         total=wins+losses
-        return jsonify({"symbol":symbol,"interval":interval,"marketSource":"otc","trades":len(trades),"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Исторический тест OTC: сигнал на закрытии свечи, результат по следующей закрытой свече. Выплаты и проскальзывание не учитываются.","recent":trades[-30:]})
+        return jsonify({"symbol":symbol,"interval":interval,"marketSource":"otc","trades":len(trades),"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Фильтрованная стратегия: EMA 9/21/50, RSI с направлением, MACD histogram, ADX ≥20, подтверждение закрытой свечой и ограничение удаления от EMA. Тест на следующей свече; payout и проскальзывание не учитываются. Малое число сделок не доказывает рост точности.","recent":trades[-30:]})
     except Exception as e:
         return jsonify({"error":str(e)}),400
 
