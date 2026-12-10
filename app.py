@@ -10,7 +10,10 @@ from flask import Flask, jsonify, render_template, request, Response
 app = Flask(__name__)
 
 # Read-only Pocket Option OTC feed via OTCFeed public evaluation access.
-OTC_TF = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h"}
+# Pocket Option timeframe coverage. OTCFeed provides minute bars; OTCharts provides verified short bars when a key is configured.
+OTC_TF = {"5s": 5, "15s": 15, "30s": 30, "1m": 60, "2m": 120, "3m": 180, "5m": 300, "10m": 600, "15m": 900, "30m": 1800, "1h": 3600}
+OTCFEED_TF = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h"}
+OTCHARTS_BASE = "https://otcharts.com"
 PO_CACHE = {}
 PO_CACHE_LOCK = threading.Lock()
 PO_MARKETS_CACHE = {"expires": 0, "symbols": []}
@@ -59,7 +62,7 @@ def otc_markets(force=False):
 
 def otc_candles(symbol, interval="1m", limit=500):
     if interval not in OTC_TF:
-        raise ValueError("Доступны таймфреймы 1, 5, 15, 30 минут и 1 час.")
+        raise ValueError("Этот таймфрейм не поддерживается источниками данных.")
     if not symbol or len(symbol) > 100:
         raise ValueError("Выберите OTC-инструмент из списка.")
     available = {x["symbol"] for x in otc_markets()}
@@ -72,23 +75,42 @@ def otc_candles(symbol, interval="1m", limit=500):
         if cached and cached[0] > now:
             return cached[1]
     try:
-        payload = _otcfeed_get("/v1/candles", {"symbol":symbol, "tf":OTC_TF[interval], "limit":key[2]})
         rows = []
-        for candle in payload.get("candles", []):
-            if not isinstance(candle, dict) or candle.get("complete") is False:
-                continue
-            stamp = float(candle["time"])
-            rows.append({
-                "time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
-                "open": float(candle["open"]),
-                "high": float(candle["high"]),
-                "low": float(candle["low"]),
-                "close": float(candle["close"]),
-                "volume": float(candle.get("volume") or 0)
-            })
+        if interval in OTCFEED_TF:
+            payload = _otcfeed_get("/v1/candles", {"symbol":symbol, "tf":OTCFEED_TF[interval], "limit":key[2]})
+            for candle in payload.get("candles", []):
+                if not isinstance(candle, dict) or candle.get("complete") is False:
+                    continue
+                stamp = float(candle["time"])
+                rows.append({
+                    "time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
+                    "open": float(candle["open"]), "high": float(candle["high"]),
+                    "low": float(candle["low"]), "close": float(candle["close"]),
+                    "volume": float(candle.get("volume") or 0)
+                })
+        else:
+            api_key = os.environ.get("OTCHARTS_API_KEY", "").strip()
+            if not api_key:
+                raise ValueError("Для этого интервала нужен OTCharts API key. Добавьте OTCHARTS_API_KEY в Render → Environment. OTCFeed не предоставляет такие свечи.")
+            ot_symbol = symbol[3:] if symbol.lower().startswith("po.") else symbol
+            params = urllib.parse.urlencode({"venue":"otc", "symbol":ot_symbol, "tf":OTC_TF[interval], "limit":key[2]})
+            req = urllib.request.Request(OTCHARTS_BASE + "/v1/candles?" + params, headers={"Accept":"application/json", "Authorization":"Bearer " + api_key, "User-Agent":"PocketOptionAI/1.0"})
+            with urllib.request.urlopen(req, timeout=15) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            for candle in payload.get("candles", []):
+                if not isinstance(candle, dict):
+                    continue
+                # Pocket Option candle timestamps use UTC+2 according to OTCharts.
+                stamp = float(candle["time"]) - 7200
+                rows.append({
+                    "time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
+                    "open": float(candle["open"]), "high": float(candle["high"]),
+                    "low": float(candle["low"]), "close": float(candle["close"]),
+                    "volume": float(candle.get("volume") or 0)
+                })
         rows.sort(key=lambda x: x["time"])
     except Exception as exc:
-        raise ValueError("Не удалось получить свечи Pocket Option OTC через OTCFeed: " + str(exc)[:250])
+        raise ValueError("Не удалось получить реальные свечи Pocket Option OTC: " + str(exc)[:300])
     if len(rows) < 60:
         raise ValueError(f"OTCFeed вернул только {len(rows)} завершённых свечей. Для анализа нужно минимум 60.")
     with PO_CACHE_LOCK:
@@ -237,7 +259,7 @@ def api_analyze():
     symbol=request.args.get("symbol","")
     interval=request.args.get("interval","1m")
     if interval not in OTC_TF:
-        return jsonify({"error":"Доступны таймфреймы 1m, 5m, 15m, 30m и 1h."}),400
+        return jsonify({"error":"Поддерживаются 5s, 15s, 30s, 1m, 2m, 3m, 5m, 10m, 15m, 30m и 1h."}),400
     try:
         raw=otc_candles(symbol,interval,limit=500)
         d=indicator_rows(raw)
@@ -261,7 +283,10 @@ def backtest():
         raw=otc_candles(symbol,interval,limit=500)
         d=indicator_rows(raw)
         wins=losses=draws=0; trades=[]
-        for i in range(55,len(d)-1):
+        # Indicator warm-up is already removed by indicator_rows; adapt the holdout
+        # start for shorter available histories such as 1h on the free feed.
+        start_index=max(2, min(55, len(d)//3))
+        for i in range(start_index,len(d)-1):
             signal=signal_for(d,i)
             if signal["signal"]=="HOLD":
                 continue
