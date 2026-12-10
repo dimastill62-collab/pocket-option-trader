@@ -69,7 +69,7 @@ async function backtest(){
   const p=new URLSearchParams({symbol:$('symbol').value,interval:$('interval').value});
   const d=await get('/api/backtest?'+p);
   $('btTrades').textContent=d.trades;$('btWins').textContent=d.wins;$('btLosses').textContent=d.losses;
-  $('btRate').textContent=d.winRate===null?'—':d.winRate+'%';$('btMethod').textContent=d.method;
+  $('btRate').textContent=d.winRate===null?'—':d.winRate+'%';$('btMethod').textContent='Holdout 30%: '+d.testBars+' свечей • покрытие сигналами '+d.coverage+'% • '+d.method;
  }catch(e){$('btMethod').textContent=e.message}
  finally{b.disabled=false;b.textContent='ЗАПУСТИТЬ BACKTEST'}
 }
