@@ -271,7 +271,7 @@ def backtest():
     symbol=request.args.get("symbol","")
     interval=request.args.get("interval","1m")
     if interval not in OTC_TF:
-        return jsonify({"error":"Поддерживаются 5s, 15s, 30s, 1m, 2m, 3m, 5m, 10m, 15m, 30m и 1h."}),400
+        return jsonify({"error":"OTCFeed поддерживает 1m, 5m, 15m, 30m и 1h."}),400
     try:
         raw=otc_candles(symbol,interval,limit=500)
         d=indicator_rows(raw)
