@@ -23,7 +23,10 @@ async function loadOtcMarkets(refresh=false){
   select.innerHTML='';
   d.symbols.forEach(x=>{
    const o=document.createElement('option');o.value=x.symbol;
-   const payout=x.payout==null?'':' • '+String(x.payout).replace('%','')+'%';
+   const raw=x.payout;
+   const payoutValue=raw&&typeof raw==='object'?(raw.value??raw.percentage??raw.percent??raw.payout??raw.rate):raw;
+   const payoutNumber=typeof payoutValue==='string'?Number(payoutValue.replace('%','').trim()):Number(payoutValue);
+   const payout=Number.isFinite(payoutNumber)&&payoutValue!==null&&payoutValue!==''?' • '+payoutNumber+'%':'';
    o.textContent=(x.name||x.symbol)+' ['+x.symbol+']'+(x.open===false?' • закрыт':'')+payout;
    select.appendChild(o)
   });
