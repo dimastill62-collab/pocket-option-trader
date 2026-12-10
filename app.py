@@ -2,6 +2,7 @@ import os
 import json
 import urllib.parse
 import urllib.request
+import urllib.error
 import time
 import threading
 from datetime import datetime, timezone
@@ -95,12 +96,26 @@ def otc_candles(symbol, interval="1m", limit=500):
             ot_symbol = symbol[3:] if symbol.lower().startswith("po.") else symbol
             params = urllib.parse.urlencode({"venue":"otc", "symbol":ot_symbol, "tf":OTC_TF[interval], "limit":key[2]})
             req = urllib.request.Request(OTCHARTS_BASE + "/v1/candles?" + params, headers={"Accept":"application/json", "Authorization":"Bearer " + api_key, "User-Agent":"PocketOptionAI/1.0"})
-            with urllib.request.urlopen(req, timeout=15) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            for candle in payload.get("candles", []):
+            try:
+                with urllib.request.urlopen(req, timeout=15) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as http_exc:
+                body = http_exc.read().decode("utf-8", errors="replace")
+                try:
+                    detail = json.loads(body).get("error", body)
+                except Exception:
+                    detail = body
+                raise ValueError(f"OTCharts HTTP {http_exc.code}: {str(detail)[:220]}")
+            if not isinstance(payload, dict) or not isinstance(payload.get("candles"), list):
+                raise ValueError("OTCharts вернул ответ неизвестного формата.")
+            gaps = payload.get("gaps") or {}
+            missing_bars = int(gaps.get("missingBars") or 0) if isinstance(gaps, dict) else 0
+            if missing_bars:
+                raise ValueError(f"OTCharts обнаружил пропуски в истории ({missing_bars} свечей). Сигнал не рассчитан на неполных данных.")
+            for candle in payload["candles"]:
                 if not isinstance(candle, dict):
                     continue
-                # Pocket Option candle timestamps use UTC+2 according to OTCharts.
+                # OTCharts documents Pocket Option candle timestamps as broker UTC+2.
                 stamp = float(candle["time"]) - 7200
                 rows.append({
                     "time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
@@ -285,9 +300,10 @@ def backtest():
         raw=otc_candles(symbol,interval,limit=500)
         d=indicator_rows(raw)
         wins=losses=draws=0; trades=[]
-        # Indicator warm-up is already removed by indicator_rows; adapt the holdout
-        # start for shorter available histories such as 1h on the free feed.
-        start_index=max(2, min(55, len(d)//3))
+        # Chronological holdout: evaluate only the final 30% of usable candles.
+        # Indicator values are calculated causally; no future candles enter a signal.
+        start_index=max(2, int(len(d)*0.70))
+        test_bars=max(0, len(d)-start_index-1)
         for i in range(start_index,len(d)-1):
             signal=signal_for(d,i)
             if signal["signal"]=="HOLD":
@@ -299,7 +315,7 @@ def backtest():
             else: draws+=1
             trades.append({"time":d[i+1]["time"],"side":signal["signal"],"outcome":outcome})
         total=wins+losses
-        return jsonify({"symbol":symbol,"interval":interval,"marketSource":"otc","trades":len(trades),"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Фильтрованная стратегия: EMA 9/21/50, RSI с направлением, MACD histogram, ADX ≥20, подтверждение закрытой свечой и ограничение удаления от EMA. Тест на следующей свече; payout и проскальзывание не учитываются. Малое число сделок не доказывает рост точности.","recent":trades[-30:]})
+        return jsonify({"symbol":symbol,"interval":interval,"marketSource":"otc","testSplit":"Последние 30% истории (хронологически)","testBars":test_bars,"trades":len(trades),"coverage":round(len(trades)/test_bars*100,1) if test_bars else 0,"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Честный хронологический holdout: последние 30% пригодных свечей, сигнал оценивается по следующей закрытой свече. EMA 9/21/50, RSI, MACD, ADX ≥20, подтверждение тела свечи и ограничение удаления от EMA. Выплаты и проскальзывание не учитываются; малое число сделок не доказывает точность.","recent":trades[-30:]})
     except Exception as e:
         return jsonify({"error":str(e)}),400
 
