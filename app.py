@@ -1,7 +1,7 @@
 import os
 from datetime import datetime, timezone
 import requests
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, Response
 
 app = Flask(__name__)
 SESSION = requests.Session()
@@ -151,6 +151,10 @@ def signal_for(d, i):
 def home():
     return render_template("index.html")
 
+@app.get("/favicon.ico")
+def favicon():
+    return Response(status=204)
+
 @app.get("/api/health")
 def health():
     return jsonify({"status":"ok","service":"Pocket Option AI","time":datetime.now(timezone.utc).isoformat()})
@@ -163,6 +167,10 @@ def markets():
 def api_analyze():
     symbol=request.args.get("symbol","BTCUSDT").upper()
     interval=request.args.get("interval","1m")
+    if interval not in INTERVALS:
+        return jsonify({"error":"Неподдерживаемый интервал. Доступны 1m, 5m, 15m и 1h."}),400
+    if symbol not in CRYPTO and symbol not in FX:
+        return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
     try:
         raw=candles(symbol,interval)
         d=indicator_rows(raw)
@@ -178,6 +186,10 @@ def api_analyze():
 def backtest():
     symbol=request.args.get("symbol","BTCUSDT").upper()
     interval=request.args.get("interval","1m")
+    if interval not in INTERVALS:
+        return jsonify({"error":"Неподдерживаемый интервал. Доступны 1m, 5m, 15m и 1h."}),400
+    if symbol not in CRYPTO and symbol not in FX:
+        return jsonify({"error":"Инструмент не поддерживается. Выберите актив из списка."}),400
     try:
         raw=candles(symbol,interval,limit=500)
         d=indicator_rows(raw)
