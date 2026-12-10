@@ -81,6 +81,14 @@ def otc_candles(symbol, interval="1m", limit=500):
                 continue
             if hasattr(stamp, "timestamp"):
                 stamp = stamp.timestamp()
+            elif isinstance(stamp, str):
+                try:
+                    stamp = float(stamp)
+                except ValueError:
+                    parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                    if parsed.tzinfo is None:
+                        parsed = parsed.replace(tzinfo=timezone.utc)
+                    stamp = parsed.timestamp()
             stamp = float(stamp)
             if stamp > 10_000_000_000:
                 stamp /= 1000
