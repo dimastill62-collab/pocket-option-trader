@@ -5,7 +5,7 @@ Standalone web dashboard for analysis of Pocket Option OTC instruments.
 ## Features
 - Loads the OTC instrument catalogue returned by Pocket Option's free guest demo session.
 - Shows OTC instruments only; no Binance or Yahoo Finance markets.
-- EMA, RSI, MACD, ATR and ADX based BUY / SELL / HOLD signal scoring.
+- Conservative BUY / SELL / HOLD scoring: EMA, RSI, MACD, ATR, ADX ≥25, candle body ≥0.12 ATR, EMA distance ≤0.8 ATR, full score required.\n- 85% win-rate target is not guaranteed: backtest labels it validated only with at least 30 out-of-sample trades, measured win rate ≥85%, and a known payout above break-even.
 - Candlestick chart and historical candle replay/backtest for the selected OTC asset.
 - Browser-based AUTO DEMO paper-trading simulator with virtual balance, configurable stake/payout assumptions, trade history and next-candle settlement. It does not send orders to Pocket Option.\n- No account login, credentials, or real-money order execution.
 
