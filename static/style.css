@@ -2,3 +2,23 @@
 .controls .field{min-width:0}.signal-meta{gap:12px;flex-wrap:wrap}.signal-meta>div{min-width:72px}select:disabled{opacity:.55}
  .market-label{background:#0b1421;border:1px solid #28516a;border-radius:8px;color:var(--cyan);font:800 13px 'DM Mono';letter-spacing:.8px;padding:13px;margin-bottom:8px}#assetCount{display:block;font:9px 'DM Mono';letter-spacing:.7px;margin-top:8px}#refreshMarkets{white-space:nowrap}
 .paper-panel{margin-bottom:18px}.paper-state{font:10px 'DM Mono';letter-spacing:1px}.paper-state.on{color:var(--green)}.paper-state.off{color:var(--muted)}.paper-summary{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}.paper-summary>div{background:#0b1421;border:1px solid var(--line);border-radius:8px;padding:13px}.paper-summary small,.paper-summary b{display:block}.paper-summary small{font:9px 'DM Mono';color:var(--muted);letter-spacing:.7px}.paper-summary b{font:17px 'DM Mono';margin-top:8px}.paper-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.paper-controls label{display:grid;gap:7px;min-width:130px;font:9px 'DM Mono';color:var(--muted);letter-spacing:.8px}.paper-controls input{width:100%;background:#0a1320;border:1px solid #26384d;color:var(--text);padding:12px;border-radius:8px;font:12px 'DM Mono'}.paper-history{display:grid;gap:7px;margin-top:12px}.paper-row{display:flex;justify-content:space-between;gap:12px;background:#0b1421;border:1px solid var(--line);border-radius:7px;padding:10px 12px;font:10px 'DM Mono';color:var(--muted)}.paper-row b{white-space:nowrap}.paper-panel>p{font-size:11px;line-height:1.6}@media(max-width:700px){.paper-summary{grid-template-columns:1fr 1fr}.paper-controls{align-items:stretch;flex-direction:column}.paper-controls label{width:100%}.paper-row{font-size:9px}}
+
+/* White + soft gradient visual refresh */
+:root{--bg:#f5f8ff;--panel:#ffffff;--line:#e4eaf5;--muted:#75829a;--text:#17233d;--cyan:#637cf6;--green:#149b72;--red:#e45470}
+body{background:radial-gradient(ellipse at 12% 0%,rgba(113,153,255,.22),transparent 38%),radial-gradient(ellipse at 92% 8%,rgba(199,159,255,.20),transparent 34%),linear-gradient(180deg,#f9fbff 0%,#f2f6ff 100%);color:var(--text)}
+header{border-color:#e4eaf5}.brand{color:#18233d}.brand b,.eyebrow{color:#637cf6}.brand small{color:#8793a8}.logo{background:linear-gradient(135deg,#eaf0ff,#f4eaff);border:1px solid #dce5ff;color:#637cf6;box-shadow:0 6px 18px #8299e522}
+.panel{background:rgba(255,255,255,.88);border:1px solid #e4eaf5;box-shadow:0 12px 35px rgba(67,89,145,.07);backdrop-filter:blur(10px)}
+select,.paper-controls input{background:#f8faff;border-color:#dfe6f3;color:#17233d}
+button{background:linear-gradient(110deg,#7188ff,#9a83f4);color:#fff;box-shadow:0 7px 18px rgba(108,126,236,.18)}
+.secondary{background:#f1f4ff;color:#5e70d8;border:1px solid #dce3fb;box-shadow:none}
+.market-label{background:linear-gradient(110deg,#f0f4ff,#f8f2ff);border-color:#e1e6ff;color:#637cf6}
+.signal span{background:#eef2ff}.signal.buy{color:#149b72}.signal.sell{color:#e45470}
+.metrics div,.stats div,.paper-summary>div{background:#f8faff;border-color:#e7edf7}
+.reason{background:#f0f3ff;color:#596a9a}
+.chart-panel,.backtest,.scanner-panel,.history-panel{background:rgba(255,255,255,.92)}
+.notice{background:#fff9ed;border-left-color:#e5b85c;color:#777f91;border-radius:8px}
+footer{border-color:#e4eaf5;color:#8793a8}
+.scanner-panel{margin-bottom:18px}.scanner-summary{display:flex;justify-content:space-between;gap:12px;color:#7a879d;font:11px 'DM Mono';margin:12px 0}
+.best-signal{padding:14px 16px;margin:12px 0;border-radius:12px;background:linear-gradient(110deg,#edf2ff,#f7f0ff);color:#465a9d;font-size:13px}
+.table-wrap{overflow-x:auto}.scan-table{width:100%;border-collapse:collapse;font:11px 'DM Mono';min-width:650px}.scan-table th,.scan-table td{text-align:left;padding:12px 10px;border-bottom:1px solid #edf0f7}.scan-table th{color:#8994a8;font-size:9px;letter-spacing:.8px}.scan-table td{color:#34415d}.scan-table tr:hover td{background:#fafbff}.tag-buy{color:#149b72;font-weight:800}.tag-sell{color:#e45470;font-weight:800}.tag-hold{color:#9a842e}.scan-open{padding:7px 10px;font-size:9px;box-shadow:none}
+@media(max-width:700px){.scanner-summary{flex-direction:column}.scan-table th,.scan-table td{padding:10px 8px}}
