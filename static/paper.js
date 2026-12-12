@@ -52,7 +52,7 @@
    if(d.signal==='BUY'||d.signal==='SELL'){
     const stake=Math.max(0.01,Number(state.stake)||1),payout=Math.max(0,Math.min(100,Number(state.payout)||0));
     if(stake<=state.balance){
-     state.pending={symbol,side:d.signal,entry:Number(d.price),stake,payout,openedAt:new Date().toISOString(),candle};
+     state.pending={symbol,interval,side:d.signal,entry:Number(d.price),stake,payout,openedAt:new Date().toISOString(),candle};
      state.trades.unshift({...state.pending,result:'OPEN',pnl:0});
      status('Открыта учебная '+d.signal+' • '+symbol+' • $'+money(stake));
     }else status('Недостаточно виртуального баланса для следующей сделки.');
