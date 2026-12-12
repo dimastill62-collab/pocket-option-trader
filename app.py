@@ -247,24 +247,28 @@ def indicator_rows(rows):
         result.append({**r,"ema9":e9[i],"ema21":e21[i],"ema50":e50[i],"rsi":rsi[i],"macd":macd[i],"macd_signal":macd_signal[i],"atr":atr[i],"adx":adx[i]})
     return result
 
+# Conservative entry profile: fewer trades, stricter confirmations.
+# These thresholds are a hypothesis to test, not a promise of 85% accuracy.
+STRICT_SIGNAL_CONFIG = {"min_score":5, "min_adx":25, "min_body_atr":0.12, "max_ema_distance_atr":0.8}
+MIN_VALIDATION_TRADES = 30
+TARGET_WIN_RATE = 85.0
+
 def signal_for(d, i):
     x=d[i]; prev=d[i-1]
+    cfg=STRICT_SIGNAL_CONFIG
     score=0; reasons=[]
-    # Trend alignment is the primary filter.
     if x["ema9"]>x["ema21"]>x["ema50"]:
         score+=2; reasons.append("EMA 9/21/50: восходящее выравнивание")
     elif x["ema9"]<x["ema21"]<x["ema50"]:
         score-=2; reasons.append("EMA 9/21/50: нисходящее выравнивание")
     else:
         reasons.append("EMA: нет полного трендового выравнивания")
-    # RSI must support direction without being at an extreme.
     if 52<=x["rsi"]<=68 and x["rsi"]>=prev["rsi"]:
         score+=1; reasons.append("RSI подтверждает покупателей")
     elif 32<=x["rsi"]<=48 and x["rsi"]<=prev["rsi"]:
         score-=1; reasons.append("RSI подтверждает продавцов")
     else:
         reasons.append("RSI не подтверждает направление")
-    # MACD line, signal and histogram momentum.
     hist=x["macd"]-x["macd_signal"]; prev_hist=prev["macd"]-prev["macd_signal"]
     if hist>0 and hist>prev_hist:
         score+=1; reasons.append("MACD: бычий импульс усиливается")
@@ -272,25 +276,97 @@ def signal_for(d, i):
         score-=1; reasons.append("MACD: медвежий импульс усиливается")
     else:
         reasons.append("MACD: импульс смешанный")
-    # ADX is a gate, not a directional vote.
-    trend_ok=x["adx"]>=20
-    reasons.append(f"ADX {x['adx']:.1f}: "+("тренд достаточно силён" if trend_ok else "слабый тренд — вход запрещён"))
-    # Closed candle must agree and have a meaningful body.
+    trend_ok=x["adx"]>=cfg["min_adx"]
+    reasons.append(f"ADX {x['adx']:.1f}: "+("строгий фильтр тренда пройден" if trend_ok else f"нужен ADX ≥ {cfg['min_adx']}"))
     body=x["close"]-x["open"]
-    body_ok=abs(body)>=max(x["atr"]*0.08, 1e-12)
+    body_ok=abs(body)>=max(x["atr"]*cfg["min_body_atr"],1e-12)
     if body_ok and body>0:
         score+=1; reasons.append("Закрытая свеча бычья")
     elif body_ok and body<0:
         score-=1; reasons.append("Закрытая свеча медвежья")
     else:
-        reasons.append("Тело свечи слишком маленькое")
-    # Avoid chasing a price far away from its fast EMA.
+        reasons.append("Тело свечи меньше строгого порога")
     distance=abs(x["close"]-x["ema9"])/max(x["atr"],1e-12)
-    chase_ok=distance<=1.2
-    reasons.append("Цена не растянута от EMA" if chase_ok else "Цена слишком далеко от EMA — пропуск")
-    side="BUY" if score>=4 and trend_ok and body_ok and chase_ok else "SELL" if score<=-4 and trend_ok and body_ok and chase_ok else "HOLD"
-    confidence=min(92,round(48+abs(score)*6+(5 if trend_ok else 0)+(4 if body_ok else 0))) if side!="HOLD" else min(68,round(42+abs(score)*4))
-    return {"signal":side,"score":score,"maxScore":5,"confidence":confidence,"price":x["close"],"rsi":round(x["rsi"],2),"adx":round(x["adx"],2),"ema9":x["ema9"],"ema21":x["ema21"],"ema50":x["ema50"],"macd":x["macd"],"macdSignal":x["macd_signal"],"atr":x["atr"],"reasons":reasons,"candleTime":x["time"],"expiryHint":"Следующая закрытая свеча выбранного интервала"}
+    chase_ok=distance<=cfg["max_ema_distance_atr"]
+    reasons.append("Цена близко к EMA" if chase_ok else "Цена слишком далеко от EMA — пропуск")
+    side="BUY" if score>=cfg["min_score"] and trend_ok and body_ok and chase_ok else "SELL" if score<=-cfg["min_score"] and trend_ok and body_ok and chase_ok else "HOLD"
+    # This is a rule-strength indicator, not a statistical probability of winning.
+    confidence=min(95,round(50+abs(score)*5+(5 if trend_ok else 0)+(5 if body_ok else 0))) if side!="HOLD" else min(65,round(40+abs(score)*4))
+    return {"signal":side,"score":score,"maxScore":5,"confidence":confidence,"price":x["close"],"rsi":round(x["rsi"],2),"adx":round(x["adx"],2),"ema9":x["ema9"],"ema21":x["ema21"],"ema50":x["ema50"],"macd":x["macd"],"macdSignal":x["macd_signal"],"atr":x["atr"],"reasons":reasons,"candleTime":x["time"],"expiryHint":"Следующая закрытая свеча выбранного интервала","strategy":"strict_85_target_not_guaranteed"}
+
+@app.get("/")
+def home():
+    return render_template("index.html")
+
+@app.get("/favicon.ico")
+def favicon():
+    return Response(status=204)
+
+@app.get("/api/health")
+def health():
+    return jsonify({"status":"ok","service":"Pocket Option OTC AI","provider":"OTCFeed • Pocket Option OTC","time":datetime.now(timezone.utc).isoformat()})
+
+@app.get("/api/markets")
+@app.get("/api/otc/markets")
+def api_otc_markets():
+    try:
+        symbols=otc_markets(force=request.args.get("refresh")=="1")
+        return jsonify({"symbols":symbols,"count":len(symbols),"provider":"OTCFeed public evaluation access","venue":"Pocket Option OTC"})
+    except Exception as e:
+        return jsonify({"error":"Не удалось загрузить список Pocket Option OTC через OTCFeed: "+str(e)[:350]}),503
+
+@app.get("/api/analyze")
+def api_analyze():
+    symbol=request.args.get("symbol","")
+    interval=request.args.get("interval","1m")
+    if interval not in OTC_TF or OTC_TF[interval] < 60:
+        return jsonify({"error":"Секундные интервалы анализируются по живому потоку OTCFeed."}),400
+    try:
+        raw=otc_candles(symbol,interval,limit=500)
+        d=indicator_rows(raw)
+        if len(d)<3:
+            raise ValueError("Недостаточно закрытых свечей для расчёта индикаторов.")
+        result=signal_for(d,len(d)-1)
+        result.update({"symbol":symbol,"interval":interval,"candles":raw[-100:],"dataSource":"Pocket Option OTC • OTCFeed","marketSource":"otc","targetWinRate":TARGET_WIN_RATE,"minValidationTrades":MIN_VALIDATION_TRADES})
+        market=next((x for x in otc_markets() if x["symbol"]==symbol),None)
+        result["payout"]=market.get("payout") if market else None
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({"error":str(e)}),400
+
+@app.get("/api/backtest")
+def backtest():
+    symbol=request.args.get("symbol","")
+    interval=request.args.get("interval","1m")
+    if interval not in OTC_TF or OTC_TF[interval] < 60:
+        return jsonify({"error":"OTCFeed исторический бэктест поддерживает интервалы от 1 минуты."}),400
+    try:
+        raw=otc_candles(symbol,interval,limit=500)
+        d=indicator_rows(raw)
+        wins=losses=draws=0; trades=[]
+        start_index=max(2,int(len(d)*0.70))
+        test_bars=max(0,len(d)-start_index-1)
+        for i in range(start_index,len(d)-1):
+            signal=signal_for(d,i)
+            if signal["signal"]=="HOLD":
+                continue
+            move=d[i+1]["close"]-d[i]["close"]
+            outcome="WIN" if (move>0 if signal["signal"]=="BUY" else move<0) else "LOSS" if move!=0 else "DRAW"
+            if outcome=="WIN": wins+=1
+            elif outcome=="LOSS": losses+=1
+            else: draws+=1
+            trades.append({"time":d[i+1]["time"],"side":signal["signal"],"outcome":outcome})
+        resolved=wins+losses
+        win_rate=round(wins/resolved*100,1) if resolved else None
+        market=next((x for x in otc_markets() if x["symbol"]==symbol),None)
+        payout=market.get("payout") if market else None
+        payout_number=float(payout) if isinstance(payout,(int,float)) else None
+        break_even=round(100/(1+payout_number/100),1) if payout_number and payout_number>0 else None
+        enough=len(trades)>=MIN_VALIDATION_TRADES
+        validated=bool(enough and win_rate is not None and win_rate>=TARGET_WIN_RATE and break_even is not None and win_rate>break_even)
+        return jsonify({"symbol":symbol,"interval":interval,"marketSource":"otc","strategy":"strict_85_target_not_guaranteed","testSplit":"Последние 30% истории (хронологически)","testBars":test_bars,"trades":len(trades),"coverage":round(len(trades)/test_bars*100,1) if test_bars else 0,"wins":wins,"losses":losses,"draws":draws,"winRate":win_rate,"targetWinRate":TARGET_WIN_RATE,"minimumValidationTrades":MIN_VALIDATION_TRADES,"validationStatus":"VALIDATED_85_PLUS" if validated else "NOT_VALIDATED","payout":payout,"breakEvenWinRate":break_even,"positivePayoutEdge":bool(win_rate is not None and break_even is not None and win_rate>break_even),"method":"Строгий профиль: EMA 9/21/50, RSI, MACD, ADX ≥25, тело свечи ≥0.12 ATR, расстояние до EMA9 ≤0.8 ATR, score ±5/5. Последние 30% истории — хронологическая проверка на следующей закрытой свече. Для статуса 85%+ нужны не менее 30 разрешённых сделок и доступная выплата. Результат прошлой истории не гарантирует будущие исходы; реальные задержки и котировки брокера могут отличаться.","recent":trades[-30:]})
+    except Exception as e:
+        return jsonify({"error":str(e)}),400
 
 @app.get("/")
 def home():
