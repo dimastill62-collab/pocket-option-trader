@@ -117,7 +117,7 @@ async function backtest(){
   const p=new URLSearchParams({symbol:$('symbol').value,interval:$('interval').value});
   const d=await get('/api/backtest?'+p);
   $('btTrades').textContent=d.trades;$('btWins').textContent=d.wins;$('btLosses').textContent=d.losses;
-  $('btRate').textContent=d.winRate===null?'—':d.winRate+'%';$('btMethod').textContent='Holdout 30%: '+d.testBars+' свечей • покрытие сигналами '+d.coverage+'% • '+d.method;
+  $('btRate').textContent=d.winRate===null?'—':d.winRate+'%';$('btRate').title=d.validationStatus==='VALIDATED_85_PLUS'?'Проверено: минимум 30 сделок и результат не ниже 85%':'Цель 85% пока не подтверждена';$('btMethod').textContent=(d.validationStatus==='VALIDATED_85_PLUS'?'ПРОВЕРКА 85% ПРОЙДЕНА':'85% НЕ ПОДТВЕРЖДЕНЫ')+' • '+d.wins+' WIN / '+d.losses+' LOSS • выплата '+(d.payout??'нет данных')+' • безубыточность '+(d.breakEvenWinRate??'н/д')+'% • Holdout 30%: '+d.testBars+' свечей • покрытие '+d.coverage+'% • '+d.method;
  }catch(e){$('btMethod').textContent=e.message}
  finally{b.disabled=false;b.textContent='ЗАПУСТИТЬ BACKTEST'}
 }
