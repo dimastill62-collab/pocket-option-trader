@@ -23,3 +23,12 @@ Open http://localhost:10000
 
 ## Deploy
 Create a Render Web Service from this repository. Render detects `render.yaml` automatically.
+
+
+## Signal dashboard
+- White interface with soft blue/purple gradients.
+- Full Pocket Option OTC scanner endpoint: `GET /api/scanner?interval=1m`; it analyzes each active OTC symbol, ranks BUY/SELL candidates, and reports HOLD/error counts.
+- Manual workflow: select a scan result, review its chart and reasons, then open Pocket Option in a separate tab and place the trade yourself.
+- Local signal history is stored in the browser via localStorage.
+- Backtest is chronological and evaluates the next candle; its measured win rate is descriptive, not a promise or a guaranteed 85%.
+- The scanner uses OTCFeed's public feed and can be slow or incomplete if the provider rate-limits or fails to return candles. No broker order is submitted.
