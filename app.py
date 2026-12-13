@@ -419,8 +419,13 @@ def scan_api():
         batch = {}
         if seconds >= 60:
             client = get_client()
+            base_period = 300 if seconds >= 300 else 60
+            history_count = min(1500, max(120, 120 * (seconds // base_period + 1)))
             try:
-                batch = client.candles_many([x["symbol"] for x in subset], 60, count=120, timeout=90)
+                batch = client.candles_many(
+                    [x["symbol"] for x in subset], base_period,
+                    count=history_count, timeout=120
+                )
             except Exception:
                 batch = {}
         for item in subset:
@@ -430,7 +435,7 @@ def scan_api():
                 else:
                     raw = batch.get(item["symbol"], [])
                     rows = [normalize_candle(c) for c in raw]
-                    if seconds != 60:
+                    if seconds != base_period:
                         rows = aggregate(rows, seconds)
                 if len(rows) < 30:
                     raise RuntimeError("Недостаточно свечей")
