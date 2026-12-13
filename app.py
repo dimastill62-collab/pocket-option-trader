@@ -575,11 +575,12 @@ def scan_api():
         if interval not in TIMEFRAMES:
             raise ValueError("Неподдерживаемый таймфрейм.")
         items = markets()
-        # SCAN ALL: cover the entire live OTC catalogue, not only its first page.
-        # Long intervals use broker candle batches of 12 to avoid oversized WS requests.
-        # Short intervals are built from broker ticks and fetched with bounded concurrency.
+        # Process the full OTC catalogue in small HTTP pages. A single 114-asset
+        # request can exceed the platform request deadline even when WS is healthy.
+        offset = max(0, int(request.args.get("offset", 0)))
+        page_size = min(12, max(1, int(request.args.get("limit", 8))))
         seconds = TIMEFRAMES[interval]
-        subset = items
+        subset = items[offset:offset + page_size]
         results = []
 
         def scan_one(item):
@@ -628,7 +629,7 @@ def scan_api():
 
         # One retry per asset, stale-candle rejection and bounded parallelism
         # prevent a cached/partial response from becoming a false signal.
-        workers = 3 if seconds >= 60 else 6
+        workers = min(len(subset) or 1, 3 if seconds >= 60 else 4)
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [pool.submit(scan_one, item) for item in subset]
             for future in as_completed(futures):
@@ -647,6 +648,8 @@ def scan_api():
             "no_data": sum(x["signal"] == "NO_DATA" for x in results),
             "signals": sum(x["signal"] in ("BUY", "SELL") for x in results),
             "interval": interval, "freshness_checked": True,
+            "offset": offset, "next_offset": offset + len(subset),
+            "has_more": offset + len(subset) < len(items),
             "results": results, "provider": "Pocket Option WebSocket"
         })
     except Exception as exc:
