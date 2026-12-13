@@ -340,22 +340,29 @@ def analyze_api():
 def scan_api():
     try:
         interval = request.args.get("interval", "1m")
+        if interval not in TIMEFRAMES:
+            raise ValueError("Неподдерживаемый таймфрейм.")
         items = markets()
-        # A bounded scan avoids flooding the broker's history endpoint.
-        subset = items[:40]
+        # Short-period scans use actual broker ticks; longer scans use a paced broker batch.
+        seconds = TIMEFRAMES[interval]
+        subset = items[:15] if seconds < 60 else items[:40]
         results = []
-        client = get_client()
-        try:
-            batch = client.candles_many([x["symbol"] for x in subset], 60, count=120, timeout=90)
-        except Exception:
-            batch = {}
-        for item in subset:
-            raw = batch.get(item["symbol"], [])
+        batch = {}
+        if seconds >= 60:
+            client = get_client()
             try:
-                rows = [normalize_candle(c) for c in raw]
-                seconds = TIMEFRAMES[interval]
-                if seconds != 60:
-                    rows = aggregate(rows, seconds)
+                batch = client.candles_many([x["symbol"] for x in subset], 60, count=120, timeout=90)
+            except Exception:
+                batch = {}
+        for item in subset:
+            try:
+                if seconds < 60:
+                    rows = get_candles(item["symbol"], interval, 120)
+                else:
+                    raw = batch.get(item["symbol"], [])
+                    rows = [normalize_candle(c) for c in raw]
+                    if seconds != 60:
+                        rows = aggregate(rows, seconds)
                 if len(rows) < 30:
                     raise RuntimeError("Недостаточно свечей")
                 signal = analyze_rows(rows)
