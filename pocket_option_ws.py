@@ -18,7 +18,7 @@ class PocketOptionWebSocketError(RuntimeError):
 
 
 class PocketOptionWebSocketClient:
-    DEFAULT_WS_URL = "wss://events-po.com/socket.io/?EIO=4&transport=websocket"
+    DEFAULT_WS_URL = "wss://demo-api-eu.po.market/socket.io/?EIO=4&transport=websocket"
 
     def __init__(self, token, uid, lang="ru", current_url="cabinet", ws_url=None):
         self.token = str(token).strip()
