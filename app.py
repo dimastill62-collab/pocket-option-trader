@@ -572,46 +572,73 @@ def scan_api():
         if interval not in TIMEFRAMES:
             raise ValueError("Неподдерживаемый таймфрейм.")
         items = markets()
-        # Short-period scans use actual broker ticks; longer scans use a paced broker batch.
+        # SCAN ALL: cover the entire live OTC catalogue, not only its first page.
+        # Long intervals use broker candle batches of 12 to avoid oversized WS requests.
+        # Short intervals are built from broker ticks and fetched with bounded concurrency.
         seconds = TIMEFRAMES[interval]
-        subset = items[:15] if seconds < 60 else items[:40]
+        subset = items
         results = []
         batch = {}
+        base_period = None
+        history_count = None
         if seconds >= 60:
             client = get_client()
             base_period = 300 if seconds >= 300 else 60
             history_count = min(1500, max(120, 120 * (seconds // base_period + 1)))
-            try:
-                batch = client.candles_many(
-                    [x["symbol"] for x in subset], base_period,
-                    count=history_count, timeout=120
-                )
-            except Exception:
-                batch = {}
-        for item in subset:
+            for offset in range(0, len(subset), 12):
+                chunk = subset[offset:offset + 12]
+                try:
+                    chunk_rows = client.candles_many(
+                        [x["symbol"] for x in chunk], base_period,
+                        count=history_count, timeout=120
+                    )
+                    if isinstance(chunk_rows, dict):
+                        batch.update(chunk_rows)
+                except Exception as exc:
+                    app.logger.warning(
+                        "NOVA scan batch failed (%s-%s): %s",
+                        offset + 1, offset + len(chunk), str(exc)[:160]
+                    )
+
+        def scan_one(item):
             try:
                 if seconds < 60:
                     rows = get_candles(item["symbol"], interval, 120)
                 else:
                     raw = batch.get(item["symbol"], [])
                     rows = [normalize_candle(c) for c in raw]
+                    rows.sort(key=lambda row: row["time"])
                     if seconds != base_period:
                         rows = aggregate(rows, seconds)
                 if len(rows) < 30:
-                    raise RuntimeError("Недостаточно свечей")
+                    raise RuntimeError("Недостаточно свечей от брокера")
                 signal = analyze_rows(rows)
-                results.append({
+                return {
                     "symbol": item["symbol"], "name": item["name"],
                     "signal": signal["signal"], "confidence": signal["confidence"],
                     "price": signal["price"], "payout": item.get("payout")
-                })
+                }
             except Exception as exc:
-                results.append({"symbol": item["symbol"], "name": item["name"], "signal": "NO_DATA", "error": str(exc)[:100]})
+                return {
+                    "symbol": item["symbol"], "name": item["name"],
+                    "signal": "NO_DATA", "error": str(exc)[:100]
+                }
+
+        if seconds < 60:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                futures = [pool.submit(scan_one, item) for item in subset]
+                for future in as_completed(futures):
+                    results.append(future.result())
+        else:
+            results = [scan_one(item) for item in subset]
+
         results.sort(key=lambda x: (x["signal"] not in ("BUY", "SELL"), -x.get("confidence", 0)))
         return jsonify({
-            "scanned": len(results), "buy": sum(x["signal"] == "BUY" for x in results),
+            "scanned": len(results), "total": len(items),
+            "buy": sum(x["signal"] == "BUY" for x in results),
             "sell": sum(x["signal"] == "SELL" for x in results),
             "signals": sum(x["signal"] in ("BUY", "SELL") for x in results),
+            "no_data": sum(x["signal"] == "NO_DATA" for x in results),
             "results": results, "provider": "Pocket Option WebSocket"
         })
     except Exception as exc:
