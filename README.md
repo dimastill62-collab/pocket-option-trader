@@ -1,47 +1,48 @@
-# NOVA — Pocket Option OTC Intelligence
+# NOVA — Pocket Option OTC Auto Trader
 
-NOVA is a read-only analytics terminal for Pocket Option OTC instruments.
+NOVA is an independent Pocket Option OTC terminal with a guarded, demo-only automatic trading agent.
 
-## Data connection
-
-- Connects to Pocket Option using the user's own authenticated browser session via `BinaryOptionsToolsV2.PocketOption(ssid)`.
-- The SSID is read only from the private `POCKET_OPTION_SSID` environment variable.
-- Guest `try_demo()` authentication is not used because the broker may reject locally generated guest sessions.
+## Market connection
+- Uses the authenticated Pocket Option browser session through `BinaryOptionsToolsV2.PocketOption`.
+- Reads `POCKET_OPTION_SSID` only from Render's private environment.
 - Reads the broker's active OTC catalogue, candles and live candle stream.
 - Does not use OTCFeed, Binance, Yahoo Finance or TradingView prices as a substitute for OTC quotes.
-- Uses only symbols whose broker identifier ends in `_otc`.
-- Does not expose account credentials in API responses and does not place trades.
+- Only broker symbols marked OTC by the authenticated account are shown.
 
-## Configure the private SSID on Render
+## Configure the private session
+1. Log in to your own Pocket Option DEMO account.
+2. In browser Developer Tools → Network → WS, reload the platform and inspect its authenticated WebSocket AUTH message.
+3. The current client expects the full Socket.IO auth string beginning with `42[`. Treat it as a password: never paste it into chat, screenshots or GitHub.
+4. In Render → `nova-pocketoption` → Environment, set `POCKET_OPTION_SSID` to that full AUTH string.
+5. Save and wait for the service to redeploy. If the broker invalidates the session, update the value with a fresh AUTH message.
 
-1. Log in to your own Pocket Option account in your browser.
-2. Open browser Developer Tools → Network → WS, reload Pocket Option and inspect the authenticated WebSocket connection's AUTH message. The library expects the full Socket.IO auth string beginning with `42[` (not a cookie fragment or a sessionToken).
-3. Treat this value as a password. Do not send it in chat, screenshots, GitHub issues, or commit it to the repository.
-4. In Render, open the `nova-pocketoption` service → Environment → Add Environment Variable.
-5. Set key `POCKET_OPTION_SSID` and paste the full AUTH string as its value. Save changes and redeploy/restart the service.
-6. If Pocket Option invalidates the session, repeat the process with a fresh AUTH string.
+## Enable the auto-agent controls
+Set a private `NOVA_AGENT_CONTROL_KEY` environment variable in Render. Use a long random value (at least 32 characters). Enter the same value in the password field on the NOVA dashboard. Do not share either secret in chat or commit it to GitHub.
 
-Only configure a session for an account you own or are authorized to use. Prefer a demo account. The server stores the value in Render's private environment configuration; it is not returned by NOVA endpoints.
+The agent refuses to start unless the broker connection is live and `client.is_demo()` explicitly returns `True`. A non-demo or unknown session is blocked. Every order is re-checked against demo mode immediately before submission.
+
+## Demo agent rules
+- Fixed stake: 1 account unit per trade.
+- One open trade at a time.
+- Maximum 10 trades per agent session.
+- Stop after 5 units of session losses or 3 consecutive losses.
+- 60-second cooldown between entries.
+- Requires a BUY/SELL signal with confidence score at least 74.
+- Uses the selected OTC asset and selected timeframe; trade expiry matches that timeframe.
+- Stops on connection loss, ambiguous trade result, or any broker/API exception.
+- The worker runs in the web service process. On Render Free, service sleep/restarts stop the worker; it is not a guaranteed 24/7 process.
+- Trade history and limits are in-memory for the current agent session; a service restart resets the session counters.
 
 ## Analysis
+EMA 9/21/50, RSI 14, MACD and candle direction produce BUY / SELL / WAIT observations. The signal score is a rule-based filter, not a calibrated probability or guarantee.
 
-EMA 9/21/50, RSI 14, MACD and candle direction produce BUY / SELL / WAIT observations. These are technical indicators, not a guarantee of outcomes. The market scanner is rate-bounded to avoid excessive history requests.
+## API
+- `GET /api/agent/status` — connection, demo confirmation, status and session history.
+- `POST /api/agent/start` — start for selected `asset` and `timeframe`; requires `X-NOVA-Agent-Key`.
+- `POST /api/agent/stop` — stop the worker; requires `X-NOVA-Agent-Key`.
 
-## Deploy on Render
-
-Connect this repository to Render as a Web Service. Render reads `render.yaml` and installs `BinaryOptionsToolsV2` from `requirements.txt`.
-
-## Run locally
-
-Set `POCKET_OPTION_SSID` as a local environment variable, then:
-
-```bash
-pip install -r requirements.txt
-python app.py
-```
-
-Open `http://localhost:10000`.
+## Deploy and run locally
+Render deploys this repository using `render.yaml`. For local use, install `requirements.txt`, set both environment variables, then run `python app.py`.
 
 ## Important
-
-This is an independent, unofficial integration and is not affiliated with Pocket Option. The project is read-only; there is no automatic order execution.
+This is an unofficial integration and is not affiliated with Pocket Option. Automated orders are deliberately restricted to a broker-confirmed DEMO account. Technical signals and demo results do not guarantee future outcomes.
