@@ -11,9 +11,9 @@ NOVA is an independent Pocket Option OTC terminal with a guarded, demo-only auto
 
 ## Configure the private session
 1. Log in to your own Pocket Option DEMO account.
-2. In browser Developer Tools → Network → WS, reload the platform and inspect its authenticated WebSocket AUTH message.
-3. The current client expects the full Socket.IO auth string beginning with `42[`. Treat it as a password: never paste it into chat, screenshots or GitHub.
-4. In Render → `nova-pocketoption` → Environment, set `POCKET_OPTION_SSID` to that full AUTH string.
+2. In Pocket Option, open Developer Tools (F12) → Application → Storage → Cookies → the Pocket Option site.
+3. Find the cookie named `ssid` and copy its VALUE. The Network → WS message beginning with `42["auth",{"sessionToken":...}]` is not the SSID required by BinaryOptionsToolsV2; do not use it.
+4. In Render → `nova-pocketoption` → Environment, set `POCKET_OPTION_SSID` to the `ssid` cookie value. Treat it as a password: never paste it into chat, screenshots or GitHub.
 5. Save and wait for the service to redeploy. If the broker invalidates the session, update the value with a fresh AUTH message.
 
 ## Enable the auto-agent controls
