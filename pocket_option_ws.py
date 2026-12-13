@@ -318,13 +318,23 @@ class PocketOptionWebSocketClient:
             idx = data.get("index")
             symbol = data.get("asset") or data.get("symbol")
             period = data.get("period")
-            candidates = next((data[k] for k in ("candles", "history", "data", "result", "items", "values")
-                              if isinstance(data.get(k), list)), [])
+            candidate_key = next((k for k in ("candles", "history", "data", "result", "items", "values")
+                                  if isinstance(data.get(k), list)), None)
+            candidates = data.get(candidate_key, []) if candidate_key else []
+            shape = {k: (len(v) if isinstance(v, (list, tuple, dict)) else type(v).__name__)
+                     for k, v in list(data.items())[:12]}
         elif isinstance(data, list):
             idx, symbol, period, candidates = None, None, None, data
+            candidate_key = "root"
+            shape = {"root_len": len(data), "first_type": type(data[0]).__name__ if data else "empty",
+                     "first_len": len(data[0]) if data and isinstance(data[0], (list, tuple, dict)) else None}
         else:
+            logger.warning("PO history payload ignored: type=%s", type(data).__name__)
             return
         candles = [x for x in (self._parse_candle(v) for v in candidates) if x]
+        logger.warning("PO history decoded: type=%s keys_or_shape=%s candidate_key=%s candidates=%s parsed=%s index=%s symbol=%s period=%s",
+                       type(data).__name__, shape, candidate_key, len(candidates), len(candles),
+                       idx, str(symbol)[:40] if symbol is not None else None, period)
         if not candles:
             return
         key = None
