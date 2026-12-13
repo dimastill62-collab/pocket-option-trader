@@ -36,7 +36,7 @@ class DemoAutoAgent:
     def _fresh_state(self):
         return {
             "running": False, "mode": "DEMO_ONLY", "asset": None, "timeframe": None,
-            "expiry_seconds": None, "max_trades": 10,
+            "expiry_seconds": None, "max_trades": 5,
             "daily_loss_limit": 5.0, "max_consecutive_losses": 3,
             "trades_today": 0, "wins": 0, "losses": 0, "draws": 0,
             "daily_loss": 0.0, "net_profit": 0.0, "consecutive_losses": 0, "open_trade": None,
@@ -61,7 +61,7 @@ class DemoAutoAgent:
         data["performance_storage"] = self._stats_store.status
         return data
 
-    def start(self, asset="AUTO", timeframe="AUTO", stake=1.0, auto_select=True):
+    def start(self, asset="AUTO", timeframe="AUTO", stake=1.0, auto_select=True, max_trades=5):
         if auto_select:
             asset, timeframe = "AUTO", "AUTO"
         elif timeframe not in ("5s", "15s", "30s", "1m"):
@@ -72,6 +72,12 @@ class DemoAutoAgent:
             raise ValueError("Укажи корректную сумму сделки в USD.")
         if not 1.0 <= stake <= 100.0:
             raise ValueError("Сумма одной DEMO-сделки должна быть от $1 до $100.")
+        try:
+            max_trades = int(max_trades)
+        except (TypeError, ValueError):
+            raise ValueError("Выбери лимит сделок: 1, 3, 5, 10, 15 или 20.")
+        if max_trades not in (1, 3, 5, 10, 15, 20):
+            raise ValueError("Лимит сделок должен быть 1, 3, 5, 10, 15 или 20.")
         if not self._get_client or not self._get_markets:
             raise RuntimeError("Агент ещё не инициализирован.")
         client = self._get_client()
@@ -93,7 +99,7 @@ class DemoAutoAgent:
             self._state = self._fresh_state()
             self._state.update({
                 "running": True, "asset": asset, "timeframe": timeframe,
-                "auto_select": bool(auto_select), "stake": stake,
+                "auto_select": bool(auto_select), "stake": stake, "max_trades": max_trades,
                 "daily_loss_limit": round(stake * 5.0, 2),
                 "expiry_seconds": None if auto_select else TIMEFRAME_SECONDS[timeframe],
                 "started_at": datetime.now(timezone.utc).isoformat(),
