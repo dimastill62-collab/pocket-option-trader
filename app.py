@@ -497,9 +497,7 @@ def stream_api():
                     key=lambda row: row["time"]
                 )
                 now = time.time()
-                current_bucket = (int(now) // seconds) * seconds
                 closed_rows = [row for row in rows if row["time"] + seconds <= now]
-                forming_rows = [row for row in rows if row["time"] + seconds > now]
                 live_row = rows[-1] if rows else None
                 live_price = live_row["close"] if live_row else None
                 chart_rows = rows[-100:]
