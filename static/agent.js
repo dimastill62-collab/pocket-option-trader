@@ -50,13 +50,13 @@ function renderAgentState(data) {
     : "AUTO · сканирование OTC · 5s–1m" + (data.scanned_markets ? " · проверено " + data.scanned_markets : "");
 
   const perfStorage = agentEl("performanceStorage");
-  if (perfStorage) perfStorage.textContent = data.performance_storage || "MEMORY";
+  if (perfStorage) perfStorage.textContent = data.performance_storage || "SESSION MEMORY";
   const perf = agentEl("agentPerformance");
   if (perf) {
     perf.innerHTML = "";
     const stats = data.performance || [];
     if (!stats.length) {
-      perf.textContent = "Пока нет сохранённых результатов. Для постоянного хранения подключи PostgreSQL через DATABASE_URL.";
+      perf.textContent = "Пока нет результатов. Статистика хранится в памяти текущего процесса и сбрасывается при перезапуске сервиса.";
     } else {
       stats.forEach(item => {
         const row = document.createElement("div");
