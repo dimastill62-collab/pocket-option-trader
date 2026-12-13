@@ -341,6 +341,7 @@ def bootstrap():
             "serverTime": client.get_server_time()
         })
     except Exception as exc:
+        app.logger.exception("NOVA bootstrap failed: %s", type(exc).__name__)
         return jsonify({"status": "disconnected", "error": str(exc)[:350]}), 503
 
 
