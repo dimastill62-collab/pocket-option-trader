@@ -1,6 +1,6 @@
 const agentEl = id => document.getElementById(id);
 async function agentRequest(path, method="GET", body=null){
-  const response = await fetch(path,{method,headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,cache:"no-store"});
+  const headers={"Content-Type":"application/json"};\n  if(path==="/api/agent/start"||path==="/api/agent/stop")headers["X-NOVA-Agent-Key"]=agentEl("agentKey").value.trim();\n  const response = await fetch(path,{method,headers,body:body?JSON.stringify(body):undefined,cache:"no-store"});
   const data = await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(data.error||"Ошибка NOVA Agent API");
   return data;
