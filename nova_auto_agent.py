@@ -147,6 +147,16 @@ class DemoAutoAgent:
                     self._stop.wait(2)
                     continue
 
+                # Verify there are no untracked open deals before submitting another order.
+                if not hasattr(client, "opened_deals"):
+                    raise RuntimeError("Брокер не позволяет проверить открытые сделки; вход заблокирован.")
+                existing_deals = client.opened_deals()
+                if existing_deals:
+                    with self._lock:
+                        self._state["last_message"] = "На DEMO-счёте уже есть открытая сделка. Ждём её закрытия."
+                    self._stop.wait(3)
+                    continue
+
                 # Re-check demo immediately before the broker order.
                 if client.is_demo() is not True:
                     raise RuntimeError("DEMO-проверка перед ордером не пройдена.")
