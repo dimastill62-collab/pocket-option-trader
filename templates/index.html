@@ -86,7 +86,7 @@
             <div class="signal-orb wait" id="signalOrb"><span id="signalArrow">—</span></div>
             <div class="signal-word" id="signalWord">ОЖИДАНИЕ</div>
             <div class="signal-caption" id="signalCaption">Собираем данные брокера</div>
-            <div class="confidence-row"><span>CONFIDENCE</span><b id="confidence">—</b></div>
+            <div class="confidence-row"><span>SIGNAL STRENGTH · NOT WIN RATE</span><b id="confidence">—</b></div>
             <div class="confidence-track"><i id="confidenceBar"></i></div>
             <div class="signal-stats">
               <div><small>RSI (14)</small><b id="rsi">—</b></div>
@@ -122,7 +122,7 @@
       <section class="agent-section panel" id="auto-agent">
         <div class="agent-head">
           <div><div class="eyebrow">04 / NOVA AUTO AGENT</div><h2>Автоматическая торговля <em>только DEMO</em></h2>
-          <p>Агент анализирует новые закрытые свечи и открывает демо-сделку при выполнении фильтров. Реальный счёт заблокирован.</p></div>
+          <p>Агент анализирует минимум 120 закрытых OTC-свечей, ждёт 10 секунд после сигнала и повторно проверяет условия перед DEMO-входом. Реальный счёт заблокирован.</p></div>
           <span class="agent-badge" id="agentMode">DEMO CHECK…</span>
         </div>
         <div class="agent-grid">
@@ -139,11 +139,11 @@
         </div>
         <div class="agent-message" id="agentMessage">Для запуска требуется подключённая авторизованная DEMO-сессия Pocket Option.</div>
         <div class="agent-history" id="agentHistory"><span class="muted">История автоматических сделок появится здесь.</span></div>
-        <p class="agent-safety">Лимиты: фиксированная ставка $1 • максимум 10 сделок за сессию • стоп при $5 убытка за сессию • стоп после 3 убытков подряд • одна открытая сделка • пауза 60 секунд. При потере соединения агент останавливается.</p>
+        <p class="agent-safety">Фильтр: EMA 9/21/50, RSI, MACD, ATR, ADX и импульс свечи. Оценка 80/100 — балл совпадения условий, не вероятность выигрыша. Цель 90% проверяется только по фактической статистике. Лимиты: $1 • 10 сделок • стоп при $5 убытка • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
       </section>
 
       <section class="method-strip panel" id="method">
-        <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>EMA 9/21/50 · RSI 14 · MACD · свечная структура</p></div>
+        <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>EMA 9/21/50 · RSI 14 · MACD · ATR · ADX · закрытые свечи · 10s recheck</p></div>
         <div class="method-tags"><span>Broker-native data</span><span>OTC only</span><span>Demo Auto</span><span>No Binance</span></div>
       </section>
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
