@@ -11,7 +11,9 @@ from signal_accuracy import walk_forward_validate
 
 ENTRY_DELAY_SECONDS = 10
 MIN_CLOSED_CANDLES = 120
-MIN_QUALITY_SCORE = 80
+MIN_QUALITY_SCORE = 80  # indicator confluence score; not a probability or win rate
+MIN_VALIDATED_WIN_RATE = 85.0
+MIN_VALIDATED_TRADES = 30
 
 TIMEFRAME_SECONDS = {
     "5s": 5, "15s": 15, "30s": 30, "1m": 60, "2m": 120,
@@ -294,7 +296,7 @@ class DemoAutoAgent:
                     live_row = next((x for x in self._stats_store.summary(limit=500)
                                      if x.get("asset") == symbol and x.get("timeframe") == timeframe), None)
                     live_resolved = int(live_row.get("wins", 0) + live_row.get("losses", 0)) if live_row else 0
-                    if live_resolved >= 8 and float(live_row.get("win_rate") or 0) < 55.0:
+                    if live_resolved >= MIN_VALIDATED_TRADES and float(live_row.get("win_rate") or 0) < MIN_VALIDATED_WIN_RATE:
                         accuracy_counts["weak"] += 1
                         continue
                     try:
@@ -366,7 +368,7 @@ class DemoAutoAgent:
                             "last_message": "Лучший рынок: " + candidate["asset"] + " · " +
                                 candidate["timeframe"] + " · " + candidate["signal"] +
                                 " · фильтр " + str(candidate["quality_score"]) + "/100 · " +
-                                "walk-forward " + str(candidate["validation"].get("win_rate")) + "%."
+                                "OOS " + str(candidate["validation"].get("win_rate")) + "% (нужно ≥85%, минимум 30 сделок).
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
@@ -461,7 +463,7 @@ class DemoAutoAgent:
                     confirm_validation.get("status") != "PASS"
                 ):
                     with self._lock:
-                        self._state["last_message"] = "После 10-секундной проверки сигнал изменился или ослаб. Вход отменён."
+                        self._state["last_message"] = "После 10-секундной проверки сигнал изменился, ослаб или OOS-точность ниже 85%/выборка меньше 30. Вход отменён."
                     self._stop.wait(2)
                     continue
 
