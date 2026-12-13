@@ -661,7 +661,12 @@ def agent_start():
         return jsonify({"ok": False, "error": "Укажи правильный ключ управления NOVA; он задаётся в Render Environment."}), 403
     body = request.get_json(silent=True) or {}
     try:
-        state = agent.start(str(body.get("asset") or ""), str(body.get("timeframe") or "1m"))
+        state = agent.start(
+            str(body.get("asset") or "AUTO"),
+            str(body.get("timeframe") or "AUTO"),
+            stake=body.get("stake", 1.0),
+            auto_select=bool(body.get("auto_select", True))
+        )
         return jsonify({"ok": True, "agent": state})
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)[:300], "agent": agent.snapshot()}), 400
