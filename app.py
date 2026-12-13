@@ -5,6 +5,7 @@ import urllib.request
 import time
 import threading
 from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from flask import Flask, jsonify, render_template, request, Response
 
 app = Flask(__name__)
@@ -319,6 +320,15 @@ def api_otc_markets():
     except Exception as e:
         return jsonify({"error":"Не удалось загрузить список Pocket Option OTC через OTCFeed: "+str(e)[:350]}),503
 
+
+@app.get("/api/bootstrap")
+def api_bootstrap():
+    try:
+        symbols=otc_markets(force=request.args.get("refresh")=="1")
+        return jsonify({"status":"connected","venue":"Pocket Option OTC","provider":"OTCFeed","count":len(symbols),"symbols":symbols,"timeframes":[k for k,v in OTC_TF.items() if v>=60]})
+    except Exception as e:
+        return jsonify({"status":"disconnected","venue":"Pocket Option OTC","provider":"OTCFeed","error":str(e)[:300]}),503
+
 @app.get("/api/analyze")
 def api_analyze():
     symbol=request.args.get("symbol","")
@@ -366,6 +376,33 @@ def backtest():
         return jsonify({"symbol":symbol,"interval":interval,"marketSource":"otc","testSplit":"Последние 30% истории (хронологически)","testBars":test_bars,"trades":len(trades),"coverage":round(len(trades)/test_bars*100,1) if test_bars else 0,"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Честный хронологический holdout: последние 30% пригодных свечей, сигнал оценивается по следующей закрытой свече. EMA 9/21/50, RSI, MACD, ADX ≥20, подтверждение тела свечи и ограничение удаления от EMA. Выплаты и проскальзывание не учитываются; малое число сделок не доказывает точность.","recent":trades[-30:]})
     except Exception as e:
         return jsonify({"error":str(e)}),400
+
+
+@app.get("/api/scan")
+def api_scan():
+    interval=request.args.get("interval","1m")
+    if interval not in OTC_TF or OTC_TF[interval] < 60:
+        return jsonify({"error":"Массовый сканер использует архивные интервалы от 1m."}),400
+    try:
+        symbols=otc_markets()
+        results=[]
+        def inspect(item):
+            try:
+                raw=otc_candles(item["symbol"],interval,limit=500)
+                data=indicator_rows(raw)
+                if len(data)<3: raise ValueError("Недостаточно индикаторных свечей")
+                signal=signal_for(data,len(data)-1)
+                return {"symbol":item["symbol"],"name":item["name"],"payout":item.get("payout"),"signal":signal["signal"],"confidence":signal["confidence"],"score":signal["score"],"price":signal["price"],"rsi":signal["rsi"],"adx":signal["adx"],"candleTime":signal["candleTime"],"error":None}
+            except Exception as exc:
+                return {"symbol":item["symbol"],"name":item["name"],"signal":"NO_DATA","error":str(exc)[:160]}
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures=[pool.submit(inspect,item) for item in symbols]
+            for future in as_completed(futures): results.append(future.result())
+        results.sort(key=lambda x:(x["signal"] not in ("BUY","SELL"),-x.get("confidence",0)))
+        active=[x for x in results if x["signal"] in ("BUY","SELL")]
+        return jsonify({"venue":"Pocket Option OTC","provider":"OTCFeed","interval":interval,"scanned":len(results),"signals":len(active),"buy":sum(x["signal"]=="BUY" for x in active),"sell":sum(x["signal"]=="SELL" for x in active),"results":results})
+    except Exception as e:
+        return jsonify({"error":"Сканирование не выполнено: "+str(e)[:250]}),503
 
 if __name__=="__main__":
     app.run(host="0.0.0.0",port=int(os.environ.get("PORT",10000)))
