@@ -281,7 +281,7 @@ class DemoAutoAgent:
                     score = int(signal.get("quality_score") or 0)
                     if score < MIN_QUALITY_SCORE:
                         continue
-                    validation = walk_forward_validate(rows, self._quality_signal)
+                    validation = walk_forward_validate(rows, self._quality_signal, timeframe=timeframe)
                     validation_status = validation.get("status")
                     if validation_status == "PASS":
                         accuracy_counts["pass"] += 1
@@ -453,7 +453,7 @@ class DemoAutoAgent:
                     self._stop.wait(2)
                     continue
                 confirm = self._quality_signal(confirm_rows)
-                confirm_validation = walk_forward_validate(confirm_rows, self._quality_signal)
+                confirm_validation = walk_forward_validate(confirm_rows, self._quality_signal, timeframe=state["timeframe"])
                 confirm_key = str(confirm.get("candleTime") or confirm_rows[-1].get("time"))
                 if (
                     confirm.get("signal") != signal.get("signal") or
