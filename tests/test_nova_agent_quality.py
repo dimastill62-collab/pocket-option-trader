@@ -35,6 +35,30 @@ class SignalQualityTests(unittest.TestCase):
         closed = DemoAutoAgent._closed_candles(rows, "1m")
         self.assertEqual(len(closed), 2)
 
+    def test_stake_is_limited_to_supported_demo_range(self):
+        with self.assertRaises(ValueError):
+            DemoAutoAgent().start(stake=0.5)
+        with self.assertRaises(ValueError):
+            DemoAutoAgent().start(stake=101)
+
+    def test_auto_scanner_checks_only_otc_on_5s_to_1m(self):
+        agent = DemoAutoAgent()
+        calls = []
+        agent.configure(
+            get_client=lambda: None,
+            get_markets=lambda: [
+                {"symbol": "EURUSD_otc", "name": "EUR/USD OTC", "payout": 92},
+                {"symbol": "EURUSD", "name": "EUR/USD", "payout": 90},
+            ],
+            get_candles=lambda symbol, timeframe, count: calls.append((symbol, timeframe)) or [],
+            analyze=lambda rows: {},
+        )
+        best, scanned = agent._scan_best_market()
+        self.assertIsNone(best)
+        self.assertEqual(scanned, 4)
+        self.assertEqual({timeframe for _, timeframe in calls}, {"5s", "15s", "30s", "1m"})
+        self.assertTrue(all(symbol.endswith("_otc") for symbol, _ in calls))
+
 
 if __name__ == "__main__":
     unittest.main()
