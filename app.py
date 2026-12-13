@@ -595,16 +595,33 @@ agent.configure(get_broker_client, markets, get_candles, analyze_rows)
 @app.get("/api/agent/status")
 def agent_status():
     state = agent.snapshot()
+
+    # Data feed and order-capable broker bridge are separate connections.
+    # Report their states independently so the UI can identify the failing layer.
+    data_client = CLIENT
+    data_connected = False
+    if data_client is not None:
+        try:
+            data_connected = bool(data_client.is_connected() and data_client.is_responsive(90))
+        except Exception:
+            data_connected = False
+    state["market_data_connected"] = data_connected
+    state["market_data_status"] = "CONNECTED" if data_connected else "DISCONNECTED"
+
     try:
         client = get_broker_client()
         state["broker_connected"] = bool(client.is_connected())
         state["demo_confirmed"] = client.is_demo() is True
         state["account_mode"] = "DEMO" if state["demo_confirmed"] else "NOT_DEMO"
+        state["broker_status"] = "DEMO_CONFIRMED" if state["demo_confirmed"] else "CONNECTED_NOT_DEMO"
+        state["connection_error"] = None
     except Exception as exc:
         state["broker_connected"] = False
         state["demo_confirmed"] = False
         state["account_mode"] = "UNAVAILABLE"
+        state["broker_status"] = "BROKER_UNAVAILABLE"
         state["connection_error"] = str(exc)[:240]
+        app.logger.warning("NOVA broker status unavailable: %s", str(exc)[:220])
     return jsonify(state)
 
 @app.post("/api/agent/start")
