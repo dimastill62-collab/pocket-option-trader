@@ -36,7 +36,7 @@ async function loadOtcMarkets(refresh=false){
   if(!pocketSymbols.length)throw Error('Pocket Option не вернул OTC-активы.');
   // Start with a Pocket Option symbol that actually has enough archived candles.
   const first=d.symbols.find(x=>x.open!==false&&Number(x.historyBars)>=60)||d.symbols.find(x=>Number(x.historyBars)>=60)||d.symbols.find(x=>x.open!==false)||d.symbols[0];
-  select.value=first.symbol;marketsLoaded=true;
+  select.value=first.symbol;const firstOption=select.selectedOptions[0];$('previewAsset').textContent=firstOption?firstOption.textContent.split(' [')[0]:'POCKET OPTION OTC';$('previewPair').textContent=first.symbol+' • '+$('interval').value;marketsLoaded=true;
   $('assetCount').textContent=pocketSymbols.length+' OTC-АКТИВОВ • POCKET OPTION';
   $('updated').textContent='СПИСОК ОБНОВЛЁН '+new Date().toLocaleTimeString();
   select.disabled=false;
@@ -49,6 +49,7 @@ async function loadOtcMarkets(refresh=false){
  }finally{select.disabled=false}
 }
 function showSignal(d){
+ const selected=$('symbol').selectedOptions[0];$('previewAsset').textContent=selected?selected.textContent.split(' [')[0]:'POCKET OPTION OTC';$('previewPair').textContent=(d.symbol||$('symbol').value)+' • '+d.interval;
  $('signal').className='signal '+d.signal.toLowerCase();
  $('signalIcon').textContent=d.signal==='BUY'?'↗':d.signal==='SELL'?'↘':'—';
  $('signalText').textContent=d.signal;$('price').textContent=fmt(d.price);
@@ -128,8 +129,8 @@ async function backtest(){
  }catch(e){$('btMethod').textContent=e.message}
  finally{b.disabled=false;b.textContent='ЗАПУСТИТЬ BACKTEST'}
 }
-$('symbol').addEventListener('change',()=>{stopLiveStream();analyze()});
-$('interval').addEventListener('change',()=>{stopLiveStream();analyze()});
+$('symbol').addEventListener('change',()=>{stopLiveStream();const o=$('symbol').selectedOptions[0];$('previewAsset').textContent=o?o.textContent.split(' [')[0]:'POCKET OPTION OTC';$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;analyze()});
+$('interval').addEventListener('change',()=>{stopLiveStream();$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;analyze()});
 $('refreshMarkets').addEventListener('click',()=>loadOtcMarkets(true));
 $('analyze').onclick=analyze;$('backtest').onclick=backtest;
 setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
