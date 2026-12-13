@@ -17,6 +17,10 @@ PO_CACHE_LOCK = threading.Lock()
 PO_MARKETS_CACHE = {"expires": 0, "symbols": []}
 OTCFEED_BASE = "https://otcfeed.com"
 
+def otcfeed_symbol(symbol):
+    # The catalogue may prefix Pocket Option ids with po.; candle and stream routes use the bare id.
+    return symbol[3:] if str(symbol).lower().startswith("po.") else str(symbol)
+
 def _otcfeed_get(path, params=None):
     query = urllib.parse.urlencode(params or {})
     url = OTCFEED_BASE + path + (("?" + query) if query else "")
@@ -90,7 +94,7 @@ def otc_candles(symbol, interval="1m", limit=500):
             return cached[1]
     try:
         # Build every minute-and-higher interval from the same real Pocket Option OTC 1m feed.
-        payload = _otcfeed_get("/v1/candles", {"symbol":symbol, "tf":"1m", "limit":5000})
+        payload = _otcfeed_get("/v1/candles", {"symbol":otcfeed_symbol(symbol), "tf":"1m", "limit":5000})
         minute_rows = []
         for candle in payload.get("candles", []):
             if not isinstance(candle, dict) or candle.get("complete") is False:
@@ -137,7 +141,7 @@ def api_live_stream():
     available={x["symbol"] for x in otc_markets()}
     if symbol not in available:
         return jsonify({"error":"Инструмент не найден в каталоге Pocket Option OTC."}),400
-    url=OTCFEED_BASE+"/v1/stream?"+urllib.parse.urlencode({"symbol":symbol})
+    url=OTCFEED_BASE+"/v1/stream?"+urllib.parse.urlencode({"symbol":otcfeed_symbol(symbol)})
     def generate():
         try:
             req=urllib.request.Request(url,headers={"Accept":"text/event-stream","Cache-Control":"no-cache","User-Agent":"PocketOptionAI/1.0"})
