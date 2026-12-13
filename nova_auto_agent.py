@@ -242,7 +242,7 @@ class DemoAutoAgent:
 
                 raw_rows = self._get_candles(state["asset"], state["timeframe"], 240)
                 rows = self._closed_candles(raw_rows, state["timeframe"])
-                if len(rows) < 120:
+                if len(rows) < MIN_CLOSED_CANDLES:
                     with self._lock:
                         self._state["last_message"] = (
                             "Ожидаем 120 закрытых свечей для строгого фильтра (получено " +
@@ -308,7 +308,6 @@ class DemoAutoAgent:
                 confirm = self._quality_signal(confirm_rows)
                 confirm_key = str(confirm.get("candleTime") or confirm_rows[-1].get("time"))
                 if (
-                    confirm_key != candle_key or
                     confirm.get("signal") != signal.get("signal") or
                     int(confirm.get("quality_score") or 0) < MIN_QUALITY_SCORE
                 ):
