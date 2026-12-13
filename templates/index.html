@@ -119,9 +119,31 @@
         </div>
       </section>
 
+      <section class="agent-section panel" id="auto-agent">
+        <div class="agent-head">
+          <div><div class="eyebrow">04 / NOVA AUTO AGENT</div><h2>Автоматическая торговля <em>только DEMO</em></h2>
+          <p>Агент анализирует новые закрытые свечи и открывает демо-сделку при выполнении фильтров. Реальный счёт заблокирован.</p></div>
+          <span class="agent-badge" id="agentMode">DEMO CHECK…</span>
+        </div>
+        <div class="agent-grid">
+          <div class="agent-stat"><small>СОСТОЯНИЕ</small><b id="agentState">ОСТАНОВЛЕН</b></div>
+          <div class="agent-stat"><small>СДЕЛКИ СЕГОДНЯ</small><b id="agentTrades">0 / 10</b></div>
+          <div class="agent-stat"><small>WIN / LOSS / DRAW</small><b id="agentResults">0 / 0 / 0</b></div>
+          <div class="agent-stat"><small>ДНЕВНОЙ УБЫТОК</small><b id="agentLoss">$0.00 / $5.00</b></div>
+        </div>
+        <div class="agent-controls">
+          <div><small>АКТИВ И ТАЙМФРЕЙМ БЕРУТСЯ ИЗ ТЕРМИНАЛА</small><strong id="agentSelection">Выбери OTC-актив</strong></div>
+          <button class="agent-start" id="agentStart" type="button">ЗАПУСТИТЬ DEMO-АГЕНТА</button>
+          <button class="agent-stop" id="agentStop" type="button" disabled>ОСТАНОВИТЬ</button>
+        </div>
+        <div class="agent-message" id="agentMessage">Для запуска требуется подключённая авторизованная DEMO-сессия Pocket Option.</div>
+        <div class="agent-history" id="agentHistory"><span class="muted">История автоматических сделок появится здесь.</span></div>
+        <p class="agent-safety">Лимиты: фиксированная ставка $1 • максимум 10 сделок в день • стоп при $5 убытка • стоп после 3 убытков подряд • одна открытая сделка • пауза 60 секунд. При потере соединения агент останавливается.</p>
+      </section>
+
       <section class="method-strip panel" id="method">
         <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>EMA 9/21/50 · RSI 14 · MACD · свечная структура</p></div>
-        <div class="method-tags"><span>Broker-native data</span><span>OTC only</span><span>Read-only</span><span>No Binance</span></div>
+        <div class="method-tags"><span>Broker-native data</span><span>OTC only</span><span>Demo Auto</span><span>No Binance</span></div>
       </section>
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
