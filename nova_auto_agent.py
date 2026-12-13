@@ -6,6 +6,7 @@ It uses a user-selected stake, one open trade at a time, and hard session limits
 import threading
 import time
 from datetime import datetime, timezone
+from trade_stats import TradeStatsStore
 
 ENTRY_DELAY_SECONDS = 10
 MIN_CLOSED_CANDLES = 120
@@ -27,6 +28,7 @@ class DemoAutoAgent:
         self._get_candles = None
         self._analyze = None
         self._state = self._fresh_state()
+        self._stats_store = TradeStatsStore.from_environment()
 
     def _fresh_state(self):
         return {
@@ -52,7 +54,9 @@ class DemoAutoAgent:
         with self._lock:
             data = dict(self._state)
             data["history"] = list(self._state["history"][-30:])
-            return data
+        data["performance"] = self._stats_store.summary(limit=30)
+        data["performance_storage"] = self._stats_store.status
+        return data
 
     def start(self, asset="AUTO", timeframe="AUTO", stake=1.0, auto_select=True):
         if auto_select:
@@ -514,6 +518,19 @@ class DemoAutoAgent:
                     "profit": profit, "trade_id": str(trade_id),
                     "quality_score": confirm.get("quality_score")
                 })
+                try:
+                    self._stats_store.record_trade({
+                        "trade_id": str(trade_id), "asset": state["asset"],
+                        "timeframe": state["timeframe"], "direction": direction,
+                        "stake": state["stake"], "outcome": outcome.upper(),
+                        "profit": profit_for_accounting,
+                        "quality_score": confirm.get("quality_score"),
+                        "opened_at": opened_at,
+                        "closed_at": datetime.now(timezone.utc).isoformat()
+                    })
+                except Exception as stats_exc:
+                    with self._lock:
+                        self._state["last_message"] += " · Статистика БД не записана: " + str(stats_exc)[:100]
                 if hit_loss_limit:
                     self.stop("Достигнут лимит убытка за сессию ($" + format(self.snapshot()["daily_loss"], ".2f") + ").")
                     break
