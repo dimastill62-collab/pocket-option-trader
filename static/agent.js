@@ -34,8 +34,10 @@ function renderAgentState(data) {
   details.push("КОТИРОВКИ: " + (data.market_data_connected ? "ПОДКЛЮЧЕНЫ" : "НЕТ СОЕДИНЕНИЯ"));
   details.push("БРОКЕР: " + (data.broker_connected ? "ПОДКЛЮЧЕН" : "НЕТ СОЕДИНЕНИЯ"));
   if (data.connection_error) details.push(data.connection_error);
-  agentEl("agentMessage").textContent = data.last_message || details.join(" · ");
-  if (!data.last_message && data.connection_error) agentEl("agentMessage").textContent = details.join(" · ");
+  const agentMessage = data.last_message || "Агент остановлен.";
+  agentEl("agentMessage").textContent = data.connection_error
+    ? details.join(" · ")
+    : agentMessage + " · " + details.join(" · ");
   agentEl("agentStart").disabled = !!data.running || !demo;
   agentEl("agentStop").disabled = !data.running;
   agentEl("agentSelection").textContent = (selectedSymbol || "Актив не выбран") + " · " + agentEl("interval").value;
