@@ -48,7 +48,9 @@ class TradeStatsStore:
             rows = []
             for item in self._markets.values():
                 row = dict(item)
-                row["win_rate"] = round(row["wins"] * 100.0 / row["trades"], 2) if row["trades"] else 0.0
+                resolved = row["wins"] + row["losses"]
+                row["resolved_trades"] = resolved
+                row["win_rate"] = round(row["wins"] * 100.0 / resolved, 2) if resolved else 0.0
                 row["avg_quality"] = (
                     round(row["quality_total"] / row["quality_count"], 2)
                     if row["quality_count"] else None
