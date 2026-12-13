@@ -18,8 +18,9 @@ PO_MARKETS_CACHE = {"expires": 0, "symbols": []}
 OTCFEED_BASE = "https://otcfeed.com"
 
 def otcfeed_symbol(symbol):
-    # The catalogue may prefix Pocket Option ids with po.; candle and stream routes use the bare id.
-    return symbol[3:] if str(symbol).lower().startswith("po.") else str(symbol)
+    # Keep the broker-qualified symbol: po.EURUSD_otc and EURUSD_otc are
+    # different OTC markets with different quotes. Never fall back to Quotex.
+    return str(symbol)
 
 def _otcfeed_get(path, params=None):
     query = urllib.parse.urlencode(params or {})
@@ -69,6 +70,7 @@ def otc_markets(force=False):
             "name": str(item.get("name") or symbol),
             "open": bool(item.get("active", item.get("live", True))),
             "payout": payout,
+            "historyBars": int(item.get("bars_1m") or 0),
             "assetType": "OTC"
         })
     symbols.sort(key=lambda x: (x["name"].casefold(), x["symbol"].casefold()))
