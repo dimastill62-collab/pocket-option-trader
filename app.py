@@ -50,9 +50,28 @@ def get_client():
                 "Не настроена авторизация Pocket Option. Добавь POCKET_OPTION_SSID "
                 "в Environment Variables сервиса Render. Сам SSID не отправляй в чат."
             )
+        # Pocket Option's browser currently sends sessionToken, while
+        # BinaryOptionsToolsV2 validates the Socket.IO auth field named session.
+        # Convert the user's own captured AUTH envelope in memory only.
         if not ssid.startswith("42["):
             raise RuntimeError(
                 "POCKET_OPTION_SSID имеет неверный формат. Нужна полная Socket.IO AUTH-строка, начинающаяся с 42[."
+            )
+        try:
+            auth_packet = json.loads(ssid[2:])
+            if not isinstance(auth_packet, list) or len(auth_packet) < 2 or auth_packet[0] != "auth":
+                raise ValueError("not an auth event")
+            auth_data = auth_packet[1]
+            if not isinstance(auth_data, dict):
+                raise ValueError("auth payload is not an object")
+            if not auth_data.get("session") and auth_data.get("sessionToken"):
+                auth_data["session"] = auth_data.pop("sessionToken")
+            if not auth_data.get("session") or not auth_data.get("uid"):
+                raise ValueError("missing required auth fields")
+            ssid = "42" + json.dumps(["auth", auth_data], separators=(",", ":"), ensure_ascii=False)
+        except Exception:
+            raise RuntimeError(
+                "Не удалось разобрать AUTH-строку Pocket Option. Обнови её из активного WebSocket; секрет не отправляй в чат."
             )
         try:
             from BinaryOptionsToolsV2 import PocketOption
