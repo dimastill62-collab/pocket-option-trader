@@ -30,3 +30,9 @@
 @media(max-width:600px){.agent-section{padding:14px}.agent-head{display:block}.agent-badge{display:inline-block;margin-top:12px}.agent-grid{grid-template-columns:1fr 1fr}.agent-controls{align-items:stretch}.agent-controls>div{flex-basis:100%}.agent-start,.agent-stop{flex:1}.agent-head h2{font-size:17px}.agent-history-row{gap:6px;font-size:8px}}
 
 .agent-key-row{margin-top:14px;max-width:520px}.agent-key-row label{display:block;color:#718198;font:8px var(--mono);letter-spacing:.7px;margin-bottom:6px}.agent-key-row input{width:100%;background:#0b141e;border:1px solid #2a394b;border-radius:5px;padding:10px;color:#e1e9f2;font:11px var(--mono);outline:none}.agent-key-row input:focus{border-color:#39b987}
+
+
+.agent-stake-control{display:block;min-width:125px}
+.agent-stake-control input{width:112px;background:#0b141e;border:1px solid #2a394b;border-radius:5px;padding:10px;color:#e1e9f2;font:11px var(--mono);outline:none}
+.agent-stake-control input:focus{border-color:#39b987}
+.agent-stake-control input:disabled{opacity:.55}
