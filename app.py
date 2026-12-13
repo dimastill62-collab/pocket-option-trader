@@ -498,5 +498,39 @@ def scan_api():
         return jsonify({"error": str(exc)[:350]}), 503
 
 
+
+# --- NOVA demo-only automatic execution ---
+from nova_auto_agent import agent
+
+agent.configure(get_client, markets, get_candles, analyze_rows)
+
+@app.get("/api/agent/status")
+def agent_status():
+    state = agent.snapshot()
+    try:
+        client = get_client()
+        state["broker_connected"] = bool(client.is_connected())
+        state["demo_confirmed"] = client.is_demo() is True
+        state["account_mode"] = "DEMO" if state["demo_confirmed"] else "NOT_DEMO"
+    except Exception as exc:
+        state["broker_connected"] = False
+        state["demo_confirmed"] = False
+        state["account_mode"] = "UNAVAILABLE"
+        state["connection_error"] = str(exc)[:240]
+    return jsonify(state)
+
+@app.post("/api/agent/start")
+def agent_start():
+    body = request.get_json(silent=True) or {}
+    try:
+        state = agent.start(str(body.get("asset") or ""), str(body.get("timeframe") or "1m"))
+        return jsonify({"ok": True, "agent": state})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)[:300], "agent": agent.snapshot()}), 400
+
+@app.post("/api/agent/stop")
+def agent_stop():
+    return jsonify({"ok": True, "agent": agent.stop("Остановлено пользователем.")})
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
