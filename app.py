@@ -80,10 +80,11 @@ def get_client():
             detail = str(exc)
             if "sessionToken" in detail:
                 message = (
-                    "В Render указана браузерная AUTH-строка с sessionToken. "
-                    "Она не является SSID. Нужна только cookie po_session "
-                    "из Application → Cookies → pocketoption.com либо полный "
-                    "AUTH-пакет, содержащий session и uid. Не отправляй секрет в чат."
+                    "Обнаружен современный браузерный AUTH-формат sessionToken. "
+                    "Текущий коннектор NOVA использует старый протокол BinaryOptionsToolsV2 "
+                    "(session/successauth) и не поддерживает этот формат "
+                    "(sessionToken/auth/success). Не подставляй токен в po_session: "
+                    "для подключения требуется отдельный WebSocket-коннектор."
                 )
             else:
                 message = (
