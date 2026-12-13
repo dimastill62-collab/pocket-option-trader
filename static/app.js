@@ -1,5 +1,31 @@
 const $=id=>document.getElementById(id);
 let busy=false, marketsLoaded=false, liveSource=null, liveKey="", liveCandles=[], liveCurrent=null, lastStreamAnalysis=0;
+const FOREX_ASSETS=[
+ ["AUD/CAD","FX:AUDCAD"],["AUD/CHF","FX:AUDCHF"],["AUD/NZD","FX:AUDNZD"],["CAD/CHF","FX:CADCHF"],["CAD/JPY","FX:CADJPY"],["CHF/JPY","FX:CHFJPY"],["EUR/AUD","FX:EURAUD"],["EUR/CAD","FX:EURCAD"],["EUR/CHF","FX:EURCHF"],["EUR/GBP","FX:EURGBP"],["EUR/JPY","FX:EURJPY"],["EUR/NZD","FX:EURNZD"],["EUR/USD","FX:EURUSD"],["GBP/AUD","FX:GBPAUD"],["GBP/CAD","FX:GBPCAD"],["GBP/CHF","FX:GBPCHF"],["GBP/JPY","FX:GBPJPY"],["GBP/NZD","FX:GBPNZD"],["GBP/USD","FX:GBPUSD"],["NZD/JPY","FX:NZDJPY"],["NZD/USD","FX:NZDUSD"],["USD/CAD","FX:USDCAD"],["USD/CHF","FX:USDCHF"],["USD/DZD","FX:USDDZD"],["USD/IDR","FX:USDIDR"],["USD/JPY","FX:USDJPY"],["USD/THB","FX:USDTHB"],["EUR/RUB","FX:EURRUB"]
+];
+function isForex(){return $('marketType').value==='forex'}
+function loadTradingViewChart(){
+ const symbol=$('symbol').value, intervalMap={'3s':'1','5s':'1','10s':'1','15s':'1','30s':'1','1m':'1','2m':'2','3m':'3','5m':'5','10m':'10','15m':'15','30m':'30','1h':'60'};
+ $('chart').hidden=true;$('tvChart').hidden=false;$('tvChart').innerHTML='';
+ const host=document.createElement('div');host.className='tradingview-widget-container';host.style.height='500px';host.style.width='100%';
+ const widget=document.createElement('div');widget.className='tradingview-widget-container__widget';widget.style.height='calc(100% - 32px)';widget.style.width='100%';
+ const copyright=document.createElement('div');copyright.className='tradingview-widget-copyright';copyright.innerHTML='<a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>';
+ const script=document.createElement('script');script.type='text/javascript';script.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';script.async=true;
+ script.text=JSON.stringify({autosize:true,symbol,interval:intervalMap[$('interval').value]||'1',timezone:'Etc/UTC',theme:'dark',style:'1',locale:'ru',allow_symbol_change:false,calendar:false,hide_top_toolbar:false,hide_side_toolbar:false,withdateranges:true,details:true,hotlist:false,show_popup_button:true,studies:[],support_host:'https://www.tradingview.com'});
+ host.append(widget,copyright,script);$('tvChart').append(host);
+ $('source').textContent='TRADINGVIEW • '+symbol;
+}
+function loadForexMarkets(){
+ stopLiveStream();const s=$('symbol');s.innerHTML='';
+ FOREX_ASSETS.forEach(([name,tv])=>{const o=document.createElement('option');o.value=tv;o.textContent=name+' • TradingView';s.append(o)});
+ s.disabled=false;$('analyze').disabled=false;$('assetCount').textContent=FOREX_ASSETS.length+' FOREX-ПАР • TRADINGVIEW';
+ $('marketLabel')?.remove();$('previewAsset').textContent=s.selectedOptions[0]?.textContent||'FOREX';$('previewPair').textContent=s.value+' • '+$('interval').value;
+ $('signal').className='signal hold';$('signalIcon').textContent='↗';$('signalText').textContent='ГРАФИК LIVE';$('price').textContent='СМОТРИ TRADINGVIEW';$('score').textContent='—';$('expiry').textContent='—';$('confidence').textContent='—';
+ $('updated').textContent='ВСТРОЕННЫЙ ГРАФИК TRADINGVIEW';$('source').textContent='TRADINGVIEW';$('reasons').textContent='TradingView отображает график и котировки. Виджет не предоставляет свечи нашему серверу, поэтому собственный BUY/SELL и backtest для Forex не рассчитываются.';
+ $('backtest').disabled=true;$('backtest').title='Для собственного бэктеста нужен отдельный API с доступом к свечам.';
+ loadTradingViewChart();
+}
+
 function fmt(n){return Number(n).toLocaleString('en-US',{maximumFractionDigits:6})}
 async function get(url){const r=await fetch(url);const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}
 function drawChart(rows){
@@ -16,6 +42,8 @@ function drawChart(rows){
  })
 }
 async function loadOtcMarkets(refresh=false){
+ if(isForex()){loadForexMarkets();return}
+ $('chart').hidden=false;$('tvChart').hidden=true;$('backtest').disabled=false;
  const select=$('symbol');select.disabled=true;select.innerHTML='<option value="">Загрузка всех OTC-активов Pocket Option...</option>';
  $('assetCount').textContent='ЗАГРУЗКА СПИСКА';
  try{
@@ -35,7 +63,7 @@ async function loadOtcMarkets(refresh=false){
   });
   if(!pocketSymbols.length)throw Error('Pocket Option не вернул OTC-активы.');
   // Start with a Pocket Option symbol that actually has enough archived candles.
-  const first=d.symbols.find(x=>x.open!==false&&Number(x.historyBars)>=60)||d.symbols.find(x=>Number(x.historyBars)>=60)||d.symbols.find(x=>x.open!==false)||d.symbols[0];
+  const first=pocketSymbols.find(x=>x.open!==false&&Number(x.historyBars)>=60)||pocketSymbols.find(x=>Number(x.historyBars)>=60)||pocketSymbols.find(x=>x.open!==false)||pocketSymbols[0];
   select.value=first.symbol;const firstOption=select.selectedOptions[0];$('previewAsset').textContent=firstOption?firstOption.textContent.split(' [')[0]:'POCKET OPTION OTC';$('previewPair').textContent=first.symbol+' • '+$('interval').value;marketsLoaded=true;
   $('assetCount').textContent=pocketSymbols.length+' OTC-АКТИВОВ • POCKET OPTION';
   $('updated').textContent='СПИСОК ОБНОВЛЁН '+new Date().toLocaleTimeString();
@@ -107,6 +135,7 @@ function startLiveStream(){
  liveSource.onerror=()=>{$('updated').textContent='ПЕРЕПОДКЛЮЧЕНИЕ К OTCFEED...'};
 }
 async function analyze(){
+ if(isForex()){loadTradingViewChart();$('updated').textContent='ГРАФИК ОБНОВЛЁН • СОБСТВЕННЫЙ СИГНАЛ НЕ РАССЧИТЫВАЕТСЯ';return}
  if(busy||!marketsLoaded||!$('symbol').value)return;
  const interval=$('interval').value;
  if(['3s','5s','10s','15s','30s'].includes(interval)){startLiveStream();return}
@@ -118,6 +147,7 @@ async function analyze(){
  finally{busy=false;$('analyze').disabled=false;$('analyze').innerHTML='АНАЛИЗИРОВАТЬ <span>↗</span>'}
 }
 async function backtest(){
+ if(isForex()){$('btMethod').textContent='TradingView Widget не передаёт исторические свечи серверу; бэктест для Forex не запускается.';return;}
  if(!marketsLoaded||!$('symbol').value)return;
  if(['3s','5s','10s','15s','30s'].includes($('interval').value)){$('btMethod').textContent='Для секундных интервалов пока нет архивной истории: бэктест станет доступен после накопления отдельного архива.';return;}
  const b=$('backtest');b.disabled=true;b.textContent='ПРОВЕРКА...';
@@ -129,8 +159,9 @@ async function backtest(){
  }catch(e){$('btMethod').textContent=e.message}
  finally{b.disabled=false;b.textContent='ЗАПУСТИТЬ BACKTEST'}
 }
-$('symbol').addEventListener('change',()=>{stopLiveStream();const o=$('symbol').selectedOptions[0];$('previewAsset').textContent=o?o.textContent.split(' [')[0]:'POCKET OPTION OTC';$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;analyze()});
-$('interval').addEventListener('change',()=>{stopLiveStream();$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;analyze()});
+$('marketType').addEventListener('change',()=>{marketsLoaded=false;loadOtcMarkets(true)});
+$('symbol').addEventListener('change',()=>{if(isForex()){loadTradingViewChart();$('previewAsset').textContent=$('symbol').selectedOptions[0]?.textContent||'FOREX';$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;return}stopLiveStream();const o=$('symbol').selectedOptions[0];$('previewAsset').textContent=o?o.textContent.split(' [')[0]:'POCKET OPTION OTC';$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;analyze()});
+$('interval').addEventListener('change',()=>{if(isForex()){loadTradingViewChart();$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;return}stopLiveStream();$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;analyze()});
 $('refreshMarkets').addEventListener('click',()=>loadOtcMarkets(true));
 $('analyze').onclick=analyze;$('backtest').onclick=backtest;
 setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
