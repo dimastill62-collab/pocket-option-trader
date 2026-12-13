@@ -47,8 +47,8 @@ def _evaluate(rows, positions, signal_fn, min_score, cooldown_bars):
     return stats
 
 
-def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=8,
-                          min_win_rate=55.0, min_score=80, folds=3,
+def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
+                          min_win_rate=85.0, min_score=80,
                           timeframe="1m"):
     """Run full-history backtest plus three chronological out-of-sample folds."""
     rows = list(rows or [])
@@ -105,5 +105,6 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=8,
         "win_rate": oos["win_rate"], "historical": _metrics(historical_stats),
         "folds": fold_rows, "validation_bars": len(oos_positions),
         "cooldown_bars": cooldown_bars,
-        "method": "full-history backtest + 3 chronological out-of-sample folds; next candle close"
+        "required_win_rate": float(min_win_rate), "minimum_resolved_trades": int(min_trades),
+        "method": "full-history backtest + 3 chronological out-of-sample folds; next candle close; threshold applies to out-of-sample results"
     }
