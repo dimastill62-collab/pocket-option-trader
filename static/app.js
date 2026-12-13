@@ -146,7 +146,8 @@ async function scan(){
  $("scanResults").innerHTML='<div class="list-placeholder">Сканируем активы Pocket Option…</div>';
  try{
   const d=await api("/api/scan?interval="+encodeURIComponent($("interval").value));
-  $("scanBuy").textContent=d.buy;$("scanSell").textContent=d.sell;$("scanTotal").textContent=d.scanned;\n  const meta=$("scanMeta");if(meta)meta.textContent=`WAIT ${d.wait??0} · NO DATA ${d.no_data??0} · ${d.interval||$("interval").value} · closed candles only`;
+  $("scanBuy").textContent=d.buy;$("scanSell").textContent=d.sell;$("scanTotal").textContent=d.scanned;
+  const meta=$("scanMeta");if(meta)meta.textContent=`WAIT ${d.wait??0} · NO DATA ${d.no_data??0} · ${d.interval||$("interval").value} · closed candles only`;
   $("scanResults").innerHTML="";
   (d.results||[]).forEach(x=>{
    const row=document.createElement("div");row.className="scan-row";
