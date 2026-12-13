@@ -10,7 +10,7 @@ from flask import Flask, jsonify, render_template, request, Response
 
 app = Flask(__name__)
 
-# Read-only Pocket Option integration. No order placement methods are exposed.
+# Pocket Option integration: read-only analytics plus guarded DEMO-only automatic execution.
 TIMEFRAMES = {
     "5s": 5, "15s": 15, "30s": 30, "1m": 60, "2m": 120,
     "3m": 180, "5m": 300, "10m": 600, "15m": 900,
