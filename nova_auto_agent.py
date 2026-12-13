@@ -37,7 +37,9 @@ class DemoAutoAgent:
             "daily_loss": 0.0, "net_profit": 0.0, "consecutive_losses": 0, "open_trade": None,
             "last_signal": None, "last_candle": None, "last_trade_at": None,
             "last_message": "Агент остановлен. Нужна авторизованная DEMO-сессия.",
-            "history": [], "started_at": None, "first_entry_due_at": None, "first_entry_pending": False
+            "history": [], "started_at": None, "first_entry_due_at": None, "first_entry_pending": False,
+            "auto_select": False, "stake": 1.0, "scan_offset": 0, "scanned_markets": 0,
+            "best_candidate": None
         }
 
     def configure(self, get_client, get_markets, get_candles, analyze):
@@ -52,9 +54,17 @@ class DemoAutoAgent:
             data["history"] = list(self._state["history"][-30:])
             return data
 
-    def start(self, asset, timeframe):
-        if timeframe not in TIMEFRAME_SECONDS:
-            raise ValueError("Неподдерживаемый таймфрейм.")
+    def start(self, asset="AUTO", timeframe="AUTO", stake=1.0, auto_select=True):
+        if auto_select:
+            asset, timeframe = "AUTO", "AUTO"
+        elif timeframe not in ("5s", "15s", "30s", "1m"):
+            raise ValueError("Для агента доступны таймфреймы от 5 секунд до 1 минуты.")
+        try:
+            stake = round(float(stake), 2)
+        except (TypeError, ValueError):
+            raise ValueError("Укажи корректную сумму сделки в USD.")
+        if not 1.0 <= stake <= 100.0:
+            raise ValueError("Сумма одной DEMO-сделки должна быть от $1 до $100.")
         if not self._get_client or not self._get_markets:
             raise RuntimeError("Агент ещё не инициализирован.")
         client = self._get_client()
@@ -63,9 +73,10 @@ class DemoAutoAgent:
         # Hard safety gate: never send orders unless broker confirms demo account.
         if client.is_demo() is not True:
             raise RuntimeError("Брокер не подтвердил DEMO-счёт. Автоматическая торговля заблокирована.")
-        symbols = {x["symbol"] for x in self._get_markets()}
-        if asset not in symbols:
-            raise ValueError("Выбранный актив отсутствует в OTC-каталоге Pocket Option.")
+        if not auto_select:
+            symbols = {x["symbol"] for x in self._get_markets()}
+            if asset not in symbols:
+                raise ValueError("Выбранный актив отсутствует в OTC-каталоге Pocket Option.")
         with self._lock:
             if self._state["running"]:
                 raise RuntimeError("Агент уже работает.")
@@ -75,11 +86,13 @@ class DemoAutoAgent:
             self._state = self._fresh_state()
             self._state.update({
                 "running": True, "asset": asset, "timeframe": timeframe,
-                "expiry_seconds": TIMEFRAME_SECONDS[timeframe],
+                "auto_select": bool(auto_select), "stake": stake,
+                "daily_loss_limit": round(stake * 5.0, 2),
+                "expiry_seconds": None if auto_select else TIMEFRAME_SECONDS[timeframe],
                 "started_at": datetime.now(timezone.utc).isoformat(),
                 "first_entry_due_at": time.time() + ENTRY_DELAY_SECONDS,
                 "first_entry_pending": True,
-                "last_message": "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
+                "last_message": "DEMO подтверждён. Через 10 секунд начнём сканировать OTC-рынки и выбирать лучший сигнал." if auto_select else "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
             })
             self._thread = threading.Thread(target=self._run, daemon=True, name="nova-demo-agent")
             self._thread.start()
@@ -223,6 +236,59 @@ class DemoAutoAgent:
                 "Нет полного совпадения фильтров; вход пропущен."
         }
 
+    def _scan_best_market(self):
+        """Rotate through OTC assets and rank real broker signals across 5s–1m."""
+        markets = [m for m in (self._get_markets() or [])
+                   if str(m.get("symbol", "")).lower().endswith("_otc")]
+        if not markets:
+            return None, 0
+        batch_size = min(12, len(markets))
+        with self._lock:
+            offset = int(self._state.get("scan_offset", 0)) % len(markets)
+            self._state["scan_offset"] = (offset + batch_size) % len(markets)
+        batch = [markets[(offset + i) % len(markets)] for i in range(batch_size)]
+        best = None
+        scanned = 0
+        for market in batch:
+            if self._stop.is_set():
+                break
+            symbol = market["symbol"]
+            for timeframe in ("5s", "15s", "30s", "1m"):
+                if self._stop.is_set():
+                    break
+                try:
+                    raw = self._get_candles(symbol, timeframe, 240)
+                    rows = self._closed_candles(raw, timeframe)
+                    scanned += 1
+                    if len(rows) < MIN_CLOSED_CANDLES:
+                        continue
+                    signal = self._quality_signal(rows)
+                    if signal.get("signal") not in ("BUY", "SELL"):
+                        continue
+                    score = int(signal.get("quality_score") or 0)
+                    if score < MIN_QUALITY_SCORE:
+                        continue
+                    try:
+                        payout = float(market.get("payout")) if market.get("payout") is not None else None
+                    except (TypeError, ValueError):
+                        payout = None
+                    payout_bonus = min(max(payout or 0.0, 0.0), 100.0) / 20.0
+                    candidate = {
+                        "asset": symbol, "name": market.get("name", symbol),
+                        "timeframe": timeframe, "signal": signal["signal"],
+                        "quality_score": score, "payout": payout,
+                        "price": signal.get("price"), "candleTime": signal.get("candleTime"),
+                        "rank": round(score + payout_bonus, 2)
+                    }
+                    if best is None or candidate["rank"] > best["rank"]:
+                        best = candidate
+                except Exception:
+                    continue
+        with self._lock:
+            self._state["scanned_markets"] = scanned
+            self._state["best_candidate"] = dict(best) if best else None
+        return best, scanned
+
     def _run(self):
         while not self._stop.is_set():
             try:
@@ -249,8 +315,32 @@ class DemoAutoAgent:
                         self._stop.wait(min(remaining, 1.0))
                         continue
 
-                raw_rows = self._get_candles(state["asset"], state["timeframe"], 240)
-                rows = self._closed_candles(raw_rows, state["timeframe"])
+                if state.get("auto_select"):
+                    candidate, scanned = self._scan_best_market()
+                    if self._stop.is_set():
+                        break
+                    if not candidate:
+                        with self._lock:
+                            self._state["first_entry_pending"] = False
+                            self._state["last_message"] = ("Проверено " + str(scanned) +
+                                " комбинаций OTC/таймфреймов: сильного сигнала пока нет. Продолжаем поиск.")
+                        self._stop.wait(3)
+                        continue
+                    with self._lock:
+                        self._state.update({
+                            "asset": candidate["asset"], "timeframe": candidate["timeframe"],
+                            "expiry_seconds": TIMEFRAME_SECONDS[candidate["timeframe"]],
+                            "last_message": "Лучший рынок: " + candidate["asset"] + " · " +
+                                candidate["timeframe"] + " · " + candidate["signal"] +
+                                " · " + str(candidate["quality_score"]) + "/100."
+                        })
+                    state = self.snapshot()
+                    state["first_entry_pending"] = first_entry_check
+                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 240)
+                    rows = self._closed_candles(raw_rows, state["timeframe"])
+                else:
+                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 240)
+                    rows = self._closed_candles(raw_rows, state["timeframe"])
                 if len(rows) < MIN_CLOSED_CANDLES:
                     with self._lock:
                         self._state["last_message"] = (
@@ -267,7 +357,7 @@ class DemoAutoAgent:
                     state = self.snapshot()
 
                 signal = self._quality_signal(rows)
-                candle_key = str(signal.get("candleTime") or rows[-1].get("time"))
+                candle_key = state["asset"] + "|" + state["timeframe"] + "|" + str(signal.get("candleTime") or rows[-1].get("time"))
                 with self._lock:
                     self._state["last_signal"] = {
                         "signal": signal.get("signal"),
@@ -353,9 +443,9 @@ class DemoAutoAgent:
                     raise RuntimeError("Вход отменён: агент остановлен или DEMO-проверка не пройдена.")
                 direction = confirm["signal"]
                 trade_id, opened = (
-                    client.buy(state["asset"], 1.0, state["expiry_seconds"], check_win=False)
+                    client.buy(state["asset"], state["stake"], state["expiry_seconds"], check_win=False)
                     if direction == "BUY" else
-                    client.sell(state["asset"], 1.0, state["expiry_seconds"], check_win=False)
+                    client.sell(state["asset"], state["stake"], state["expiry_seconds"], check_win=False)
                 )
                 opened_at = datetime.now(timezone.utc).isoformat()
                 with self._lock:
@@ -363,14 +453,14 @@ class DemoAutoAgent:
                     self._state["last_trade_at"] = time.time()
                     self._state["open_trade"] = {
                         "id": str(trade_id), "asset": state["asset"], "direction": direction,
-                        "stake": 1.0, "expiry_seconds": state["expiry_seconds"],
+                        "stake": state["stake"], "expiry_seconds": state["expiry_seconds"],
                         "opened_at": opened_at, "price": confirm.get("price"),
                         "quality_score": confirm.get("quality_score")
                     }
                     self._state["last_message"] = "DEMO-сделка открыта после 10-секундной перепроверки. Ожидаем расчёт результата."
                 self._append_history({
                     "time": opened_at, "asset": state["asset"], "direction": direction,
-                    "stake": 1.0, "status": "OPEN", "quality_score": confirm.get("quality_score"),
+                    "stake": state["stake"], "status": "OPEN", "quality_score": confirm.get("quality_score"),
                     "trade_id": str(trade_id)
                 })
 
@@ -413,7 +503,7 @@ class DemoAutoAgent:
                     hit_loss_streak = self._state["consecutive_losses"] >= self._state["max_consecutive_losses"]
                 self._append_history({
                     "time": datetime.now(timezone.utc).isoformat(), "asset": state["asset"],
-                    "direction": direction, "stake": 1.0, "status": outcome.upper(),
+                    "direction": direction, "stake": state["stake"], "status": outcome.upper(),
                     "profit": profit, "trade_id": str(trade_id),
                     "quality_score": confirm.get("quality_score")
                 })
