@@ -7,6 +7,10 @@ import threading
 import time
 from datetime import datetime, timezone
 
+ENTRY_DELAY_SECONDS = 10
+MIN_CLOSED_CANDLES = 120
+MIN_QUALITY_SCORE = 80
+
 TIMEFRAME_SECONDS = {
     "5s": 5, "15s": 15, "30s": 30, "1m": 60, "2m": 120,
     "3m": 180, "5m": 300, "10m": 600, "15m": 900,
@@ -91,6 +95,130 @@ class DemoAutoAgent:
             self._state["history"].append(item)
             self._state["history"] = self._state["history"][-100:]
 
+    @staticmethod
+    def _closed_candles(rows, timeframe):
+        """Keep only candles whose full timeframe has elapsed (timestamps are candle opens)."""
+        seconds = TIMEFRAME_SECONDS[timeframe]
+        now = time.time()
+        closed = []
+        for row in rows or []:
+            try:
+                stamp = float(row.get("time"))
+                if stamp + seconds <= now:
+                    closed.append(row)
+            except (TypeError, ValueError, AttributeError):
+                continue
+        return sorted(closed, key=lambda row: float(row["time"]))
+
+    @staticmethod
+    def _ema(values, period):
+        alpha = 2.0 / (period + 1.0)
+        result = []
+        current = None
+        for value in values:
+            current = float(value) if current is None else alpha * float(value) + (1.0 - alpha) * current
+            result.append(current)
+        return result
+
+    @classmethod
+    def _quality_signal(cls, rows):
+        """Strict OTC confluence filter. quality_score is a score, NOT a win probability."""
+        if len(rows) < 120:
+            return {"signal": "WAIT", "quality_score": 0, "reason": "Нужно минимум 120 закрытых свечей."}
+
+        closes = [float(x["close"]) for x in rows]
+        highs = [float(x["high"]) for x in rows]
+        lows = [float(x["low"]) for x in rows]
+        opens = [float(x["open"]) for x in rows]
+        e9 = cls._ema(closes, 9)
+        e21 = cls._ema(closes, 21)
+        e50 = cls._ema(closes, 50)
+        e12 = cls._ema(closes, 12)
+        e26 = cls._ema(closes, 26)
+        macd = [a - b for a, b in zip(e12, e26)]
+        macd_signal = cls._ema(macd, 9)
+        hist = [a - b for a, b in zip(macd, macd_signal)]
+
+        gains, losses = [], []
+        for i in range(1, len(closes)):
+            change = closes[i] - closes[i - 1]
+            gains.append(max(change, 0.0))
+            losses.append(max(-change, 0.0))
+        avg_gain = sum(gains[-14:]) / 14.0
+        avg_loss = sum(losses[-14:]) / 14.0
+        rsi_value = 100.0 if avg_loss == 0 and avg_gain else (
+            50.0 if avg_gain == avg_loss == 0 else
+            100.0 - 100.0 / (1.0 + avg_gain / max(avg_loss, 1e-12))
+        )
+
+        true_ranges, plus_dm, minus_dm = [], [], []
+        for i in range(1, len(rows)):
+            up = highs[i] - highs[i - 1]
+            down = lows[i - 1] - lows[i]
+            true_ranges.append(max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1])))
+            plus_dm.append(up if up > down and up > 0 else 0.0)
+            minus_dm.append(down if down > up and down > 0 else 0.0)
+        atr = sum(true_ranges[-14:]) / 14.0
+        dx_values = []
+        for end in range(14, len(true_ranges) + 1):
+            tr_sum = sum(true_ranges[end - 14:end])
+            if tr_sum <= 0:
+                continue
+            pdi = 100.0 * sum(plus_dm[end - 14:end]) / tr_sum
+            mdi = 100.0 * sum(minus_dm[end - 14:end]) / tr_sum
+            denom = pdi + mdi
+            if denom > 0:
+                dx_values.append(100.0 * abs(pdi - mdi) / denom)
+        adx = sum(dx_values[-14:]) / max(1, len(dx_values[-14:]))
+
+        i = len(rows) - 1
+        body = closes[i] - opens[i]
+        body_atr = abs(body) / max(atr, 1e-12)
+        extension = abs(closes[i] - e9[i]) / max(atr, 1e-12)
+        macd_up = hist[i] > 0 and hist[i] > hist[i - 1]
+        macd_down = hist[i] < 0 and hist[i] < hist[i - 1]
+        trend_up = e9[i] > e21[i] > e50[i] and closes[i] > e21[i]
+        trend_down = e9[i] < e21[i] < e50[i] and closes[i] < e21[i]
+        momentum_up = closes[i] > closes[i - 3]
+        momentum_down = closes[i] < closes[i - 3]
+        candle_up = body > 0 and body_atr >= 0.30
+        candle_down = body < 0 and body_atr >= 0.30
+        trend_strength_ok = adx >= 18.0
+        extension_ok = extension <= 1.20
+
+        buy_score = (
+            (25 if trend_up else 0) +
+            (15 if 52.0 <= rsi_value <= 68.0 else 0) +
+            (20 if macd_up else 0) +
+            (15 if candle_up else 0) +
+            (15 if trend_strength_ok else 0) +
+            (10 if momentum_up else 0)
+        )
+        sell_score = (
+            (25 if trend_down else 0) +
+            (15 if 32.0 <= rsi_value <= 48.0 else 0) +
+            (20 if macd_down else 0) +
+            (15 if candle_down else 0) +
+            (15 if trend_strength_ok else 0) +
+            (10 if momentum_down else 0)
+        )
+
+        if extension_ok and buy_score >= 80 and trend_up and candle_up and macd_up and momentum_up and trend_strength_ok:
+            side, score = "BUY", buy_score
+        elif extension_ok and sell_score >= 80 and trend_down and candle_down and macd_down and momentum_down and trend_strength_ok:
+            side, score = "SELL", sell_score
+        else:
+            side, score = "WAIT", max(buy_score, sell_score)
+        return {
+            "signal": side, "quality_score": int(score), "rsi": round(rsi_value, 2),
+            "adx": round(adx, 2), "atr": atr, "body_atr": round(body_atr, 3),
+            "extension_atr": round(extension, 3), "price": closes[i],
+            "candleTime": rows[i]["time"],
+            "reason": "Подтверждена строгая совокупность тренда, RSI, MACD, импульса и силы движения."
+                if side in ("BUY", "SELL") else
+                "Нет полного совпадения фильтров; вход пропущен."
+        }
+
     def _run(self):
         while not self._stop.is_set():
             try:
@@ -101,28 +229,34 @@ class DemoAutoAgent:
                 if not client.is_connected() or client.is_demo() is not True:
                     raise RuntimeError("DEMO-сессия потеряна или брокер больше не подтверждает DEMO.")
                 if state["trades_today"] >= state["max_trades"]:
-                    self.stop("Достигнут дневной лимит сделок.")
+                    self.stop("Достигнут лимит сделок за сессию.")
                     break
                 if state["daily_loss"] >= state["daily_loss_limit"]:
-                    self.stop("Достигнут лимит дневного убытка.")
+                    self.stop("Достигнут лимит убытка за сессию.")
                     break
                 if state["consecutive_losses"] >= state["max_consecutive_losses"]:
                     self.stop("Достигнут лимит последовательных убытков.")
                     break
 
-                rows = self._get_candles(state["asset"], state["timeframe"], 180)
-                if len(rows) < 60:
+                raw_rows = self._get_candles(state["asset"], state["timeframe"], 240)
+                rows = self._closed_candles(raw_rows, state["timeframe"])
+                if len(rows) < 120:
                     with self._lock:
-                        self._state["last_message"] = "Недостаточно закрытых свечей. Сделка не открыта."
+                        self._state["last_message"] = (
+                            "Ожидаем 120 закрытых свечей для строгого фильтра (получено " +
+                            str(len(rows)) + "). Вход заблокирован."
+                        )
                     self._stop.wait(5)
                     continue
-                signal = self._analyze(rows)
+
+                signal = self._quality_signal(rows)
                 candle_key = str(signal.get("candleTime") or rows[-1].get("time"))
                 with self._lock:
                     self._state["last_signal"] = {
-                        "signal": signal.get("signal"), "confidence": signal.get("confidence"),
-                        "score": signal.get("score"), "price": signal.get("price"),
-                        "candleTime": candle_key
+                        "signal": signal.get("signal"),
+                        "quality_score": signal.get("quality_score"),
+                        "rsi": signal.get("rsi"), "adx": signal.get("adx"),
+                        "price": signal.get("price"), "candleTime": candle_key
                     }
                 if candle_key == state.get("last_candle"):
                     self._stop.wait(2)
@@ -130,13 +264,14 @@ class DemoAutoAgent:
                 with self._lock:
                     self._state["last_candle"] = candle_key
 
-                if signal.get("signal") not in ("BUY", "SELL") or int(signal.get("confidence") or 0) < 74:
+                if signal.get("signal") not in ("BUY", "SELL") or int(signal.get("quality_score") or 0) < 80:
                     with self._lock:
-                        self._state["last_message"] = "Новый бар проверен: подтверждений недостаточно, пропуск."
+                        self._state["last_message"] = (
+                            "Новый закрытый бар проверен: " + signal.get("reason", "фильтры не пройдены")
+                        )
                     self._stop.wait(2)
                     continue
 
-                # Avoid repeated entries on adjacent candles and enforce a cooldown.
                 last_at = state.get("last_trade_at")
                 if last_at and time.time() - last_at < 60:
                     with self._lock:
@@ -147,7 +282,40 @@ class DemoAutoAgent:
                     self._stop.wait(2)
                     continue
 
-                # Verify there are no untracked open deals before submitting another order.
+                # Wait 10 seconds after the closed-bar signal, then re-fetch and revalidate.
+                with self._lock:
+                    self._state["last_message"] = (
+                        signal["signal"] + " подтверждён (" + str(signal["quality_score"]) +
+                        "/100). Повторная проверка через 10 секунд."
+                    )
+                if self._stop.wait(10):
+                    break
+                if self._stop.is_set():
+                    break
+
+                client = self._get_client()
+                if not client.is_connected() or client.is_demo() is not True:
+                    raise RuntimeError("Соединение или DEMO-подтверждение потеряно перед ордером.")
+                confirm_raw = self._get_candles(state["asset"], state["timeframe"], 240)
+                confirm_rows = self._closed_candles(confirm_raw, state["timeframe"])
+                if len(confirm_rows) < 120:
+                    with self._lock:
+                        self._state["last_message"] = "Повторная проверка: недостаточно закрытых свечей. Вход отменён."
+                    self._stop.wait(2)
+                    continue
+                confirm = self._quality_signal(confirm_rows)
+                confirm_key = str(confirm.get("candleTime") or confirm_rows[-1].get("time"))
+                if (
+                    confirm_key != candle_key or
+                    confirm.get("signal") != signal.get("signal") or
+                    int(confirm.get("quality_score") or 0) < 80
+                ):
+                    with self._lock:
+                        self._state["last_message"] = "После 10-секундной проверки сигнал изменился или ослаб. Вход отменён."
+                    self._stop.wait(2)
+                    continue
+
+                # Verify there are no untracked open deals immediately before the order.
                 if not hasattr(client, "opened_deals"):
                     raise RuntimeError("Брокер не позволяет проверить открытые сделки; вход заблокирован.")
                 existing_deals = client.opened_deals()
@@ -157,10 +325,9 @@ class DemoAutoAgent:
                     self._stop.wait(3)
                     continue
 
-                # Re-check demo immediately before the broker order.
-                if client.is_demo() is not True:
-                    raise RuntimeError("DEMO-проверка перед ордером не пройдена.")
-                direction = signal["signal"]
+                if self._stop.is_set() or client.is_demo() is not True:
+                    raise RuntimeError("Вход отменён: агент остановлен или DEMO-проверка не пройдена.")
+                direction = confirm["signal"]
                 trade_id, opened = (
                     client.buy(state["asset"], 1.0, state["expiry_seconds"], check_win=False)
                     if direction == "BUY" else
@@ -173,12 +340,13 @@ class DemoAutoAgent:
                     self._state["open_trade"] = {
                         "id": str(trade_id), "asset": state["asset"], "direction": direction,
                         "stake": 1.0, "expiry_seconds": state["expiry_seconds"],
-                        "opened_at": opened_at, "price": signal.get("price")
+                        "opened_at": opened_at, "price": confirm.get("price"),
+                        "quality_score": confirm.get("quality_score")
                     }
-                    self._state["last_message"] = "DEMO-сделка открыта. Ожидаем расчёт результата."
+                    self._state["last_message"] = "DEMO-сделка открыта после 10-секундной перепроверки. Ожидаем расчёт результата."
                 self._append_history({
                     "time": opened_at, "asset": state["asset"], "direction": direction,
-                    "stake": 1.0, "status": "OPEN", "confidence": signal.get("confidence"),
+                    "stake": 1.0, "status": "OPEN", "quality_score": confirm.get("quality_score"),
                     "trade_id": str(trade_id)
                 })
 
@@ -191,15 +359,11 @@ class DemoAutoAgent:
                     profit = None
                 if outcome not in ("win", "loss", "draw"):
                     raise RuntimeError("Не удалось однозначно подтвердить результат сделки; агент остановлен.")
-                # Use the broker's settled P/L, not a hard-coded $1 loss.
-                # If the broker omits P/L on a LOSS, conservatively count the full stake.
                 if profit is None:
                     if outcome == "loss":
-                        loss_amount = 1.0
-                        profit_for_accounting = -1.0
+                        loss_amount, profit_for_accounting = 1.0, -1.0
                     else:
-                        loss_amount = 0.0
-                        profit_for_accounting = 0.0
+                        loss_amount, profit_for_accounting = 0.0, 0.0
                 else:
                     profit_for_accounting = profit
                     loss_amount = max(0.0, -profit)
@@ -216,22 +380,18 @@ class DemoAutoAgent:
                         self._state["consecutive_losses"] += 1
                     else:
                         self._state["draws"] += 1
-                    if profit is None:
-                        self._state["last_message"] = (
-                            "Результат: " + outcome.upper() +
-                            ". Брокер не вернул P/L; применён консервативный учёт."
-                        )
-                    else:
-                        self._state["last_message"] = (
-                            "Результат: " + outcome.upper() +
-                            " · P/L $" + format(profit, ".2f")
-                        )
+                    self._state["last_message"] = (
+                        "Результат: " + outcome.upper() +
+                        (" · P/L $" + format(profit, ".2f") if profit is not None else
+                         ". Брокер не вернул P/L; применён консервативный учёт.")
+                    )
                     hit_loss_limit = self._state["daily_loss"] >= self._state["daily_loss_limit"]
                     hit_loss_streak = self._state["consecutive_losses"] >= self._state["max_consecutive_losses"]
                 self._append_history({
                     "time": datetime.now(timezone.utc).isoformat(), "asset": state["asset"],
                     "direction": direction, "stake": 1.0, "status": outcome.upper(),
-                    "profit": profit, "trade_id": str(trade_id)
+                    "profit": profit, "trade_id": str(trade_id),
+                    "quality_score": confirm.get("quality_score")
                 })
                 if hit_loss_limit:
                     self.stop("Достигнут лимит убытка за сессию ($" + format(self.snapshot()["daily_loss"], ".2f") + ").")
