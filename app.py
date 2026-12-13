@@ -65,19 +65,20 @@ def get_client():
             auth_data = auth_packet[1]
             if not isinstance(auth_data, dict):
                 raise ValueError("auth payload is not an object")
-            # The browser's live WebSocket AUTH frame contains sessionToken,
-            # which is NOT the SSID cookie expected by BinaryOptionsToolsV2.
-            # Never relabel sessionToken as session: that creates a malformed SSID.
+            # BinaryOptionsToolsV2 expects the broker SSID AUTH payload with
+            # "session", not the browser's newer "sessionToken" frame.
+            # Do not relabel sessionToken: it is a different credential.
             if auth_data.get("sessionToken") and not auth_data.get("session"):
-                raise ValueError("browser AUTH frame uses sessionToken, not the SSID cookie")
+                raise ValueError("AUTH frame contains sessionToken, not the required session field")
             if not auth_data.get("session") or not auth_data.get("uid"):
                 raise ValueError("missing required SSID fields: session and uid")
             ssid = "42" + json.dumps(["auth", auth_data], separators=(",", ":"), ensure_ascii=False)
         except Exception:
             raise RuntimeError(
-                "В POCKET_OPTION_SSID вставлен не SSID. Нужна cookie ssid из Pocket Option "
-                "(Application → Cookies), а не сообщение AUTH из Network → WS. "
-                "Секрет не отправляй в чат."
+                "Неверный формат POCKET_OPTION_SSID: нужен AUTH-пакет Pocket Option "
+                "с полем session и uid. Пакет с sessionToken не подходит для "
+                "BinaryOptionsToolsV2. В Network → WS проверь другие Socket-соединения "
+                "и найди AUTH, где указано session (не sessionToken). Не отправляй секрет в чат."
             )
         try:
             from BinaryOptionsToolsV2 import PocketOption
