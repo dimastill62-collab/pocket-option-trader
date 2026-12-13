@@ -3,21 +3,24 @@
 NOVA is an independent Pocket Option OTC terminal with a guarded, demo-only automatic trading agent.
 
 ## Market connection
-- Uses the authenticated Pocket Option browser session through `BinaryOptionsToolsV2.PocketOption`.
-- Reads `POCKET_OPTION_SSID` only from Render's private environment.
-- Reads the broker's active OTC catalogue, candles and live candle stream.
+- Uses a read-only Socket.IO WebSocket connector for the browser AUTH format: `sessionToken`, `uid`, `lang`, and `currentUrl`.
+- Sends the browser AUTH event and waits for `auth/success` before marking the broker connected.
+- Reads the broker's OTC asset updates, history responses and live tick updates.
 - Does not use OTCFeed, Binance, Yahoo Finance or TradingView prices as a substitute for OTC quotes.
-- Only broker symbols marked OTC by the authenticated account are shown.
+- Does not submit trades. The current connector intentionally reports DEMO mode as unconfirmed, so the automatic agent remains blocked.
 
-## Configure the private DEMO session
-1. Log in to your own Pocket Option DEMO account in the browser.
-2. Open Developer Tools (F12) → Application → Storage → Cookies → `https://pocketoption.com`.
-3. Look specifically for the cookie named `po_session`. Copy only its **Value**. Do not use `sessionToken`, `qrator_ssid2`, `ci_session`, or another cookie as a substitute.
-4. In Render → `nova-pocketoption` → Environment, set `POCKET_OPTION_SSID` to that `po_session` value. The app wraps it in the DEMO SSID envelope expected by BinaryOptionsToolsV2 (`isDemo: 1`).
-5. If `po_session` is not present, stop here; do not guess another cookie. The browser AUTH frame containing `sessionToken` is not a valid SSID for this library.
-6. Treat the cookie as a password: never paste it into chat, screenshots or GitHub. Save and wait for the service to redeploy.
+## Configure the private browser session
+1. Log in to your Pocket Option DEMO account in the browser.
+2. Open Developer Tools (F12) → Network → WS and inspect the browser's outgoing AUTH event.
+3. In Render → `nova-pocketoption` → Environment, set:
+   - `POCKET_OPTION_SSID` — the value of `sessionToken` only, not the full cookie list.
+   - `POCKET_OPTION_UID` — the `uid` from the same AUTH payload.
+   - `POCKET_OPTION_LANG` — usually `ru`.
+   - `POCKET_OPTION_CURRENT_URL` — usually `cabinet`.
+4. Optionally set `POCKET_OPTION_WS_URL` only if the browser confirms a different WebSocket endpoint.
+5. Save and wait for Render to redeploy. Never paste the token or UID into chat, screenshots, logs, or GitHub.
 
-The app also accepts a complete library-compatible AUTH packet beginning with `42["auth",...]` when it contains `session` and `uid`. A browser AUTH packet containing only `sessionToken` is deliberately rejected.
+Do not use `po_uiid`, `ci_session`, or an unverified cookie as the token. Never relabel one credential as another. The connector sends the `sessionToken` field unchanged and requires the matching UID.
 
 ## Enable the auto-agent controls
 Set a private `NOVA_AGENT_CONTROL_KEY` environment variable in Render. Use a long random value (at least 32 characters). Enter the same value in the password field on the NOVA dashboard. Do not share either secret in chat or commit it to GitHub.
