@@ -106,19 +106,48 @@ def get_broker_client():
         credential = os.environ.get("POCKET_OPTION_SSID", "").strip()
         if not credential:
             raise RuntimeError("Не задан POCKET_OPTION_SSID в Render Environment.")
-        if credential.startswith("42["):
-            try:
+        uid = os.environ.get("POCKET_OPTION_UID", "").strip()
+        demo_flag = os.environ.get("POCKET_OPTION_IS_DEMO", "1").strip()
+        platform = os.environ.get("POCKET_OPTION_PLATFORM", "1").strip()
+        try:
+            if credential.startswith("42["):
                 packet = json.loads(credential[2:])
                 if not isinstance(packet, list) or len(packet) < 2 or packet[0] != "auth":
                     raise ValueError()
                 auth = packet[1]
                 if not isinstance(auth, dict):
                     raise ValueError()
-                credential = str(auth.get("session") or auth.get("sessionToken") or "").strip()
-                if not credential:
-                    raise ValueError()
-            except Exception:
-                raise RuntimeError("AUTH-пакет не распознан для брокерского коннектора.") from None
+                session_value = str(auth.get("session") or auth.get("sessionToken") or "").strip()
+                uid = str(auth.get("uid", uid)).strip()
+                # Preserve the complete Socket.IO AUTH payload. The broker library
+                # parses this JSON frame; passing only the session token causes
+                # "Failed to parse ssid: JSON parsing error".
+                auth_payload = dict(auth)
+                auth_payload.pop("sessionToken", None)
+                auth_payload["session"] = session_value
+                if uid:
+                    auth_payload["uid"] = int(uid) if uid.isdigit() else uid
+                auth_payload.setdefault("isDemo", int(demo_flag or "1"))
+                auth_payload.setdefault("platform", int(platform or "1"))
+            else:
+                # The read-only market socket accepts a raw session token, but the
+                # broker bridge requires the full serialized Socket.IO AUTH frame.
+                session_value = credential
+                if not uid:
+                    raise RuntimeError("Для DEMO-брокера нужен POCKET_OPTION_UID из того же AUTH.")
+                auth_payload = {
+                    "session": session_value,
+                    "isDemo": int(demo_flag or "1"),
+                    "uid": int(uid) if uid.isdigit() else uid,
+                    "platform": int(platform or "1"),
+                }
+            if not session_value or not auth_payload.get("uid"):
+                raise ValueError()
+            credential = "42" + json.dumps(["auth", auth_payload], separators=(",", ":"))
+        except RuntimeError:
+            raise
+        except Exception:
+            raise RuntimeError("Не удалось собрать полный AUTH SSID для DEMO-брокера. Проверь session и UID.") from None
 
         try:
             from BinaryOptionsToolsV2.pocketoption import PocketOption
