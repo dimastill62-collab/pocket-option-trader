@@ -130,6 +130,7 @@ agentEl("agentStart").addEventListener("click", async () => {
       asset: "AUTO",
       timeframe: "AUTO",
       stake,
+      max_trades: Number(agentEl("agentMaxTrades").value),
       auto_select: true
     });
   } catch (error) {
