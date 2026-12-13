@@ -89,12 +89,19 @@ def normalize_assets(raw):
         if isinstance(item, str):
             symbol, name, active, payout = item, item, True, None
         elif isinstance(item, dict):
-            symbol = str(item.get("symbol") or item.get("asset") or item.get("name") or "").strip()
+            symbol = str(
+                item.get("symbol") or item.get("asset") or item.get("code")
+                or item.get("ticker") or item.get("name") or ""
+            ).strip()
             name = str(item.get("name") or item.get("title") or symbol).strip()
-            active = item.get("is_active", item.get("active", item.get("enabled", True)))
+            active = item.get("is_active", item.get("active", item.get("enabled", item.get("isEnabled", True))))
             payout = item.get("payout", item.get("profitability"))
         else:
             continue
+        if symbol.upper().endswith(" OTC"):
+            symbol = symbol[:-4].upper().replace("/", "") + "_otc"
+        elif symbol.upper().endswith("_OTC"):
+            symbol = symbol[:-4].upper().replace("/", "") + "_otc"
         if not symbol.lower().endswith("_otc"):
             continue
         if active is False or str(active).lower() in ("0", "false", "closed", "inactive"):
@@ -107,10 +114,8 @@ def normalize_assets(raw):
             "symbol": symbol, "name": name, "assetType": "OTC",
             "open": True, "payout": payout
         })
-    # Deduplicate without changing the broker symbol.
     unique = {x["symbol"]: x for x in result}
     return sorted(unique.values(), key=lambda x: x["name"].casefold())
-
 
 def markets(force=False):
     now = time.time()
