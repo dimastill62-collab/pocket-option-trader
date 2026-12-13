@@ -3,7 +3,7 @@
 NOVA is an independent Pocket Option OTC terminal with a guarded, demo-only automatic trading agent.
 
 ## Market connection
-- Uses a read-only Socket.IO WebSocket connector for the browser AUTH format: `sessionToken`, `uid`, `lang`, and `currentUrl`.
+- Uses a read-only Socket.IO WebSocket connector for the current browser AUTH format: `session`, `isDemo`, `uid`, `platform`, `isFastHistory`, and `isOptimized`.
 - Sends the browser AUTH event and waits for `auth/success` before marking the broker connected.
 - Reads the broker's OTC asset updates, history responses and live tick updates.
 - Does not use OTCFeed, Binance, Yahoo Finance or TradingView prices as a substitute for OTC quotes.
@@ -13,10 +13,11 @@ NOVA is an independent Pocket Option OTC terminal with a guarded, demo-only auto
 1. Log in to your Pocket Option DEMO account in the browser.
 2. Open Developer Tools (F12) → Network → WS and inspect the browser's outgoing AUTH event.
 3. In Render → `nova-pocketoption` → Environment, set:
-   - `POCKET_OPTION_SSID` — the value of `sessionToken` only, not the full cookie list.
-   - `POCKET_OPTION_UID` — the `uid` from the same AUTH payload.
-   - `POCKET_OPTION_LANG` — usually `ru`.
-   - `POCKET_OPTION_CURRENT_URL` — usually `cabinet`.
+   - `POCKET_OPTION_SSID` — the value of `session` from the current `42["auth", {...}]` frame, or the complete AUTH frame. Do not use `ci_session` or `po_uiid`.
+   - `POCKET_OPTION_UID` — the `uid` from the same AUTH payload (only needed when storing the raw `session` value).
+   - `POCKET_OPTION_PLATFORM` — the exact numeric `platform` value from that AUTH payload (defaults to `2` only if omitted).
+   - `POCKET_OPTION_IS_DEMO` — `1` for DEMO, `0` for REAL (defaults to `1`).
+   - `POCKET_OPTION_LANG` and `POCKET_OPTION_CURRENT_URL` are legacy optional settings; the current AUTH dialect does not send them.
 4. Optionally set `POCKET_OPTION_WS_URL` only if the browser confirms a different WebSocket endpoint.
 5. Save and wait for Render to redeploy. Never paste the token or UID into chat, screenshots, logs, or GitHub.
 
