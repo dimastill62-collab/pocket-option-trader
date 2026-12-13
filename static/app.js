@@ -47,7 +47,7 @@ async function loadOtcMarkets(refresh=false){
  const select=$('symbol');select.disabled=true;select.innerHTML='<option value="">Загрузка всех OTC-активов Pocket Option...</option>';
  $('assetCount').textContent='ЗАГРУЗКА СПИСКА';
  try{
-  const d=await get('/api/otc/markets'+(refresh?'?refresh=1':''));
+  const d=await get('/api/bootstrap'+(refresh?'?refresh=1':''));
   // Frontend guard: render only Pocket Option's own OTC namespace.
   const pocketSymbols=(d.symbols||[]).filter(x=>String(x.symbol||'').toLowerCase().startsWith('po.')&&String(x.symbol||'').toLowerCase().endsWith('_otc'));
   if(!pocketSymbols.length)throw Error('В каталоге нет подтверждённых OTC-активов Pocket Option.');
@@ -146,8 +146,29 @@ async function analyze(){
  }catch(e){$('updated').textContent='ОШИБКА АНАЛИЗА';$('reasons').textContent=e.message}
  finally{busy=false;$('analyze').disabled=false;$('analyze').innerHTML='АНАЛИЗИРОВАТЬ <span>↗</span>'}
 }
+
+async function scanMarkets(){
+ if(isForex()){$('scanResults').textContent='Сканирование Forex недоступно: TradingView не передаёт свечи серверному алгоритму.';return}
+ if(!marketsLoaded)return;
+ const b=$('scanMarkets');b.disabled=true;b.textContent='СКАНИРОВАНИЕ...';$('scanResults').textContent='Проверяем все OTC-активы Pocket Option...';
+ try{
+  const d=await get('/api/scan?interval='+encodeURIComponent($('interval').value));
+  const rows=d.results||[];
+  $('scanResults').innerHTML='';
+  const summary=document.createElement('div');summary.className='scan-summary';summary.textContent='Проверено: '+d.scanned+' • BUY: '+d.buy+' • SELL: '+d.sell+' • сигналов: '+d.signals; $('scanResults').appendChild(summary);
+  rows.forEach(x=>{
+   const row=document.createElement('div');row.className='scan-row';
+   const name=document.createElement('span');name.textContent=x.name||x.symbol;
+   const side=document.createElement('b');side.textContent=x.signal+(x.confidence?' • '+x.confidence+'/100':'');side.className=x.signal==='BUY'?'green':x.signal==='SELL'?'red':'muted';
+   const payout=document.createElement('span');payout.textContent=x.payout==null?'':String(x.payout).replace('%','')+'%';
+   row.append(name,side,payout);$('scanResults').appendChild(row);
+  });
+ }catch(e){$('scanResults').textContent=e.message}
+ finally{b.disabled=false;b.textContent='СКАН ВСЕХ OTC'}
+}
+
 async function backtest(){
- if(isForex()){$('btMethod').textContent='TradingView Widget не передаёт исторические свечи серверу; бэктест для Forex не запускается.';return;}
+ if(isForex()){$('btMethod').textContent='Для Forex нужен отдельный источник исторических свечей.';return;}
  if(!marketsLoaded||!$('symbol').value)return;
  if(['3s','5s','10s','15s','30s'].includes($('interval').value)){$('btMethod').textContent='Для секундных интервалов пока нет архивной истории: бэктест станет доступен после накопления отдельного архива.';return;}
  const b=$('backtest');b.disabled=true;b.textContent='ПРОВЕРКА...';
@@ -163,6 +184,6 @@ $('marketType').addEventListener('change',()=>{marketsLoaded=false;loadOtcMarket
 $('symbol').addEventListener('change',()=>{if(isForex()){loadTradingViewChart();$('previewAsset').textContent=$('symbol').selectedOptions[0]?.textContent||'FOREX';$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;return}stopLiveStream();const o=$('symbol').selectedOptions[0];$('previewAsset').textContent=o?o.textContent.split(' [')[0]:'POCKET OPTION OTC';$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;analyze()});
 $('interval').addEventListener('change',()=>{if(isForex()){loadTradingViewChart();$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;return}stopLiveStream();$('previewPair').textContent=$('symbol').value+' • '+$('interval').value;analyze()});
 $('refreshMarkets').addEventListener('click',()=>loadOtcMarkets(true));
-$('analyze').onclick=analyze;$('backtest').onclick=backtest;
+$('analyze').onclick=analyze;$('backtest').onclick=backtest;$('scanMarkets').onclick=scanMarkets;
 setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
 loadOtcMarkets();
