@@ -123,7 +123,7 @@ class DemoAutoAgent:
     @classmethod
     def _quality_signal(cls, rows):
         """Strict OTC confluence filter. quality_score is a score, NOT a win probability."""
-        if len(rows) < 120:
+        if len(rows) < MIN_CLOSED_CANDLES:
             return {"signal": "WAIT", "quality_score": 0, "reason": "Нужно минимум 120 закрытых свечей."}
 
         closes = [float(x["close"]) for x in rows]
@@ -264,7 +264,7 @@ class DemoAutoAgent:
                 with self._lock:
                     self._state["last_candle"] = candle_key
 
-                if signal.get("signal") not in ("BUY", "SELL") or int(signal.get("quality_score") or 0) < 80:
+                if signal.get("signal") not in ("BUY", "SELL") or int(signal.get("quality_score") or 0) < MIN_QUALITY_SCORE:
                     with self._lock:
                         self._state["last_message"] = (
                             "Новый закрытый бар проверен: " + signal.get("reason", "фильтры не пройдены")
@@ -288,7 +288,7 @@ class DemoAutoAgent:
                         signal["signal"] + " подтверждён (" + str(signal["quality_score"]) +
                         "/100). Повторная проверка через 10 секунд."
                     )
-                if self._stop.wait(10):
+                if self._stop.wait(ENTRY_DELAY_SECONDS):
                     break
                 if self._stop.is_set():
                     break
@@ -298,7 +298,7 @@ class DemoAutoAgent:
                     raise RuntimeError("Соединение или DEMO-подтверждение потеряно перед ордером.")
                 confirm_raw = self._get_candles(state["asset"], state["timeframe"], 240)
                 confirm_rows = self._closed_candles(confirm_raw, state["timeframe"])
-                if len(confirm_rows) < 120:
+                if len(confirm_rows) < MIN_CLOSED_CANDLES:
                     with self._lock:
                         self._state["last_message"] = "Повторная проверка: недостаточно закрытых свечей. Вход отменён."
                     self._stop.wait(2)
@@ -308,7 +308,7 @@ class DemoAutoAgent:
                 if (
                     confirm_key != candle_key or
                     confirm.get("signal") != signal.get("signal") or
-                    int(confirm.get("quality_score") or 0) < 80
+                    int(confirm.get("quality_score") or 0) < MIN_QUALITY_SCORE
                 ):
                     with self._lock:
                         self._state["last_message"] = "После 10-секундной проверки сигнал изменился или ослаб. Вход отменён."
