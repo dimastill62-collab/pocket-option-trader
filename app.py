@@ -578,40 +578,17 @@ def scan_api():
         seconds = TIMEFRAMES[interval]
         subset = items
         results = []
-        batch = {}
-        base_period = None
-        history_count = None
-        if seconds >= 60:
-            client = get_client()
-            base_period = 300 if seconds >= 300 else 60
-            history_count = min(1500, max(120, 120 * (seconds // base_period + 1)))
-            for offset in range(0, len(subset), 12):
-                chunk = subset[offset:offset + 12]
-                try:
-                    chunk_rows = client.candles_many(
-                        [x["symbol"] for x in chunk], base_period,
-                        count=history_count, timeout=120
-                    )
-                    if isinstance(chunk_rows, dict):
-                        batch.update(chunk_rows)
-                except Exception as exc:
-                    app.logger.warning(
-                        "NOVA scan batch failed (%s-%s): %s",
-                        offset + 1, offset + len(chunk), str(exc)[:160]
-                    )
 
         def scan_one(item):
             try:
-                if seconds < 60:
-                    rows = get_candles(item["symbol"], interval, 120)
-                else:
-                    raw = batch.get(item["symbol"], [])
-                    rows = [normalize_candle(c) for c in raw]
-                    rows.sort(key=lambda row: row["time"])
-                    if seconds != base_period:
-                        rows = aggregate(rows, seconds)
+                # Always use the same authenticated broker candle path as the
+                # terminal and DEMO agent. The read-only WS fast-history reply
+                # can contain only ~15 bars, while the later history update is
+                # delivered separately; using candles_many here caused false
+                # NO_DATA results despite a healthy live chart.
+                rows = get_candles(item["symbol"], interval, 120)
                 if len(rows) < 30:
-                    raise RuntimeError("Недостаточно свечей от брокера")
+                    raise RuntimeError("Недостаточно закрытых свечей от брокера")
                 signal = analyze_rows(rows)
                 return {
                     "symbol": item["symbol"], "name": item["name"],
@@ -624,13 +601,14 @@ def scan_api():
                     "signal": "NO_DATA", "error": str(exc)[:100]
                 }
 
-        if seconds < 60:
-            with ThreadPoolExecutor(max_workers=8) as pool:
-                futures = [pool.submit(scan_one, item) for item in subset]
-                for future in as_completed(futures):
-                    results.append(future.result())
-        else:
-            results = [scan_one(item) for item in subset]
+        # Short-timeframe candles are aggregated from the read-only broker tick
+        # stream. Longer timeframes use broker-native candle history. Keep each
+        # path bounded to avoid overwhelming the single broker websocket.
+        workers = 4 if seconds >= 60 else 8
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(scan_one, item) for item in subset]
+            for future in as_completed(futures):
+                results.append(future.result())
 
         results.sort(key=lambda x: (x["signal"] not in ("BUY", "SELL"), -x.get("confidence", 0)))
         return jsonify({
