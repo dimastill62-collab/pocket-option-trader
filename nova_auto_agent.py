@@ -7,6 +7,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from trade_stats import TradeStatsStore
+from signal_accuracy import walk_forward_validate
 
 ENTRY_DELAY_SECONDS = 10
 MIN_CLOSED_CANDLES = 120
@@ -41,7 +42,7 @@ class DemoAutoAgent:
             "last_message": "Агент остановлен. Нужна авторизованная DEMO-сессия.",
             "history": [], "started_at": None, "first_entry_due_at": None, "first_entry_pending": False,
             "auto_select": False, "stake": 1.0, "scan_offset": 0, "scanned_markets": 0,
-            "best_candidate": None
+            "best_candidate": None, "accuracy_summary": {"pass": 0, "weak": 0, "insufficient": 0}
         }
 
     def configure(self, get_client, get_markets, get_candles, analyze):
@@ -260,6 +261,7 @@ class DemoAutoAgent:
         batch = [markets[(offset + i) % len(markets)] for i in range(batch_size)]
         best = None
         scanned = 0
+        accuracy_counts = {"pass": 0, "weak": 0, "insufficient": 0}
         for market in batch:
             if self._stop.is_set():
                 break
@@ -279,6 +281,22 @@ class DemoAutoAgent:
                     score = int(signal.get("quality_score") or 0)
                     if score < MIN_QUALITY_SCORE:
                         continue
+                    validation = walk_forward_validate(rows, self._quality_signal)
+                    validation_status = validation.get("status")
+                    if validation_status == "PASS":
+                        accuracy_counts["pass"] += 1
+                    elif validation_status == "WEAK":
+                        accuracy_counts["weak"] += 1
+                        continue
+                    else:
+                        accuracy_counts["insufficient"] += 1
+                        continue
+                    live_row = next((x for x in self._stats_store.summary(limit=500)
+                                     if x.get("asset") == symbol and x.get("timeframe") == timeframe), None)
+                    live_resolved = int(live_row.get("wins", 0) + live_row.get("losses", 0)) if live_row else 0
+                    if live_resolved >= 8 and float(live_row.get("win_rate") or 0) < 55.0:
+                        accuracy_counts["weak"] += 1
+                        continue
                     try:
                         payout = float(market.get("payout")) if market.get("payout") is not None else None
                     except (TypeError, ValueError):
@@ -288,8 +306,11 @@ class DemoAutoAgent:
                         "asset": symbol, "name": market.get("name", symbol),
                         "timeframe": timeframe, "signal": signal["signal"],
                         "quality_score": score, "payout": payout,
+                        "validation": validation,
+                        "live_win_rate": live_row.get("win_rate") if live_row else None,
+                        "live_resolved_trades": live_resolved,
                         "price": signal.get("price"), "candleTime": signal.get("candleTime"),
-                        "rank": round(score + payout_bonus, 2)
+                        "rank": round(score + payout_bonus + min(validation.get("win_rate") or 0, 100) / 100.0, 2)
                     }
                     if best is None or candidate["rank"] > best["rank"]:
                         best = candidate
@@ -298,6 +319,7 @@ class DemoAutoAgent:
         with self._lock:
             self._state["scanned_markets"] = scanned
             self._state["best_candidate"] = dict(best) if best else None
+            self._state["accuracy_summary"] = dict(accuracy_counts)
         return best, scanned
 
     def _run(self):
@@ -343,7 +365,8 @@ class DemoAutoAgent:
                             "expiry_seconds": TIMEFRAME_SECONDS[candidate["timeframe"]],
                             "last_message": "Лучший рынок: " + candidate["asset"] + " · " +
                                 candidate["timeframe"] + " · " + candidate["signal"] +
-                                " · " + str(candidate["quality_score"]) + "/100."
+                                " · фильтр " + str(candidate["quality_score"]) + "/100 · " +
+                                "walk-forward " + str(candidate["validation"].get("win_rate")) + "%."
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
@@ -430,10 +453,12 @@ class DemoAutoAgent:
                     self._stop.wait(2)
                     continue
                 confirm = self._quality_signal(confirm_rows)
+                confirm_validation = walk_forward_validate(confirm_rows, self._quality_signal)
                 confirm_key = str(confirm.get("candleTime") or confirm_rows[-1].get("time"))
                 if (
                     confirm.get("signal") != signal.get("signal") or
-                    int(confirm.get("quality_score") or 0) < MIN_QUALITY_SCORE
+                    int(confirm.get("quality_score") or 0) < MIN_QUALITY_SCORE or
+                    confirm_validation.get("status") != "PASS"
                 ):
                     with self._lock:
                         self._state["last_message"] = "После 10-секундной проверки сигнал изменился или ослаб. Вход отменён."
