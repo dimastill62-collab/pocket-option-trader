@@ -49,6 +49,31 @@ function renderAgentState(data) {
     ? "AUTO · " + best.asset + " · " + best.timeframe + " · " + best.signal + " · " + best.quality_score + "/100"
     : "AUTO · сканирование OTC · 5s–1m" + (data.scanned_markets ? " · проверено " + data.scanned_markets : "");
 
+  const perfStorage = agentEl("performanceStorage");
+  if (perfStorage) perfStorage.textContent = data.performance_storage || "MEMORY";
+  const perf = agentEl("agentPerformance");
+  if (perf) {
+    perf.innerHTML = "";
+    const stats = data.performance || [];
+    if (!stats.length) {
+      perf.textContent = "Пока нет сохранённых результатов. Для постоянного хранения подключи PostgreSQL через DATABASE_URL.";
+    } else {
+      stats.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "performance-row";
+        const market = document.createElement("span");
+        market.textContent = item.asset + " · " + item.timeframe;
+        const rate = document.createElement("b");
+        rate.textContent = item.win_rate.toFixed(1) + "% WIN";
+        const details = document.createElement("small");
+        details.textContent = item.wins + "W / " + item.losses + "L / " + item.draws + "D · " +
+          item.trades + " сделок · P/L $" + item.net_profit.toFixed(2);
+        row.append(market, rate, details);
+        perf.appendChild(row);
+      });
+    }
+  }
+
   const history = agentEl("agentHistory");
   history.innerHTML = "";
   const rows = (data.history || []).slice().reverse();
