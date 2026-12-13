@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let assets = [], selectedSymbol = "", busy = false, lastCandles = [], currentSignal = null;
+let assets = [], selectedSymbol = "", busy = false, lastCandles = [], currentSignal = null, liveSource = null, liveKey = "";
 const TF_SECONDS = {"5s":5,"15s":15,"30s":30,"1m":60,"2m":120,"3m":180,"5m":300,"10m":600,"15m":900,"30m":1800,"1h":3600};
 const fmt = n => Number(n).toLocaleString("en-US",{maximumFractionDigits:6});
 const timeFmt = t => new Date(Number(t)*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:TF_SECONDS[$("interval").value]<60?"2-digit":undefined});
@@ -102,19 +102,45 @@ function renderSignal(d){
  $("chartEmpty").hidden=true;drawChart(lastCandles);
 }
 async function loadDashboard(){
- if(!selectedSymbol||busy)return;
- busy=true;$("analyzeButton").disabled=true;
- try{
-  const p=new URLSearchParams({symbol:selectedSymbol,interval:$("interval").value});
-  const d=await api("/api/analyze?"+p.toString());
-  renderSignal(d);setConnection(true,"Pocket Option · live broker feed");
- }catch(e){
-  $("updatedAt").textContent="Feed error";
-  $("chartEmpty").hidden=false;$("chartEmpty").querySelector("b").textContent="Нет котировок";
-  $("chartEmpty").querySelector("small").textContent=e.message;
-  $("sourceLabel").textContent="FEED ERROR";
- }finally{busy=false;$("analyzeButton").disabled=false}
+ if(!selectedSymbol)return;
+ const key=selectedSymbol+"|"+$("interval").value;
+ if(liveKey===key&&liveSource)return;
+ if(liveSource){liveSource.close();liveSource=null}
+ liveKey=key;busy=false;
+ $("chartEmpty").hidden=false;
+ $("chartEmpty").querySelector("b").textContent="Подключаем живые свечи";
+ $("chartEmpty").querySelector("small").textContent="Открываем поток Pocket Option";
+ $("signalWord").textContent="ОЖИДАНИЕ";$("signalCaption").textContent="Получаем поток брокера";
+ $("signalState").textContent="CONNECTING";
+ const source=new EventSource("/api/stream?"+new URLSearchParams({symbol:selectedSymbol,interval:$("interval").value}));
+ liveSource=source;
+ source.onopen=()=>setConnection(true,"Pocket Option · live candle stream");
+ source.onmessage=event=>{
+  try{
+   const d=JSON.parse(event.data);
+   if(d.error)throw new Error(d.error);
+   renderSignal(d);
+   $("updatedAt").textContent=new Date().toLocaleTimeString();
+   $("sourceLabel").textContent="POCKET OPTION LIVE WEBSOCKET";
+  }catch(e){$("updatedAt").textContent="Feed parse error"}
+ };
+ source.addEventListener("feed_error",event=>{
+  try{
+   const d=JSON.parse(event.data);
+   $("chartEmpty").hidden=false;
+   $("chartEmpty").querySelector("b").textContent="Поток остановлен";
+   $("chartEmpty").querySelector("small").textContent=d.error||"Ошибка Pocket Option feed";
+   $("updatedAt").textContent="Feed error";setConnection(false,"WebSocket stream error");
+  }catch(e){}
+  source.close();if(liveSource===source)liveSource=null;
+ });
+ source.onerror=()=>{
+  $("updatedAt").textContent="Reconnecting…";
+  $("signalState").textContent="RECONNECTING";
+  setConnection(false,"Восстанавливаем WebSocket");
+ };
 }
+
 async function scan(){
  const b=$("scanButton");b.disabled=true;b.textContent="SCANNING…";
  $("scanResults").innerHTML='<div class="list-placeholder">Сканируем активы Pocket Option…</div>';
@@ -141,8 +167,7 @@ $("analyzeButton").addEventListener("click",loadDashboard);
 $("scanButton").addEventListener("click",scan);
 $("clock").textContent=new Date().toLocaleTimeString();
 setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString(),1000);
-function scheduleRefresh(){setTimeout(async()=>{if(selectedSymbol&&!document.hidden)await loadDashboard();scheduleRefresh()},TF_SECONDS[$("interval").value]<60?3500:8000)}
-scheduleRefresh();
+
 window.addEventListener("resize",()=>{if(lastCandles.length)drawChart(lastCandles)});
 window.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();$("assetSearch").focus()}});
 loadMarkets();
