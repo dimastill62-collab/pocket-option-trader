@@ -1,408 +1,381 @@
 import os
-import json
-import urllib.parse
-import urllib.request
 import time
 import threading
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from flask import Flask, jsonify, render_template, request, Response
+
+from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
 
-# Read-only Pocket Option OTC feed via OTCFeed. Only intervals actually supplied by this provider are enabled.
-OTC_TF = {"3s":3,"5s":5,"10s":10,"15s":15,"30s":30,"1m":60,"2m":120,"3m":180,"5m":300,"10m":600,"15m":900,"30m":1800,"1h":3600}
-OTCFEED_TF = {"1m":"1m"}
-PO_CACHE = {}
-PO_CACHE_LOCK = threading.Lock()
-PO_MARKETS_CACHE = {"expires": 0, "symbols": []}
-OTCFEED_BASE = "https://otcfeed.com"
+# Read-only Pocket Option integration. No order placement methods are exposed.
+TIMEFRAMES = {
+    "5s": 5, "15s": 15, "30s": 30, "1m": 60, "2m": 120,
+    "3m": 180, "5m": 300, "10m": 600, "15m": 900,
+    "30m": 1800, "1h": 3600
+}
+CLIENT = None
+CLIENT_LOCK = threading.RLock()
+MARKETS_CACHE = {"until": 0, "items": []}
+MARKETS_LOCK = threading.Lock()
+CANDLE_CACHE = {}
+CACHE_LOCK = threading.Lock()
 
-def otcfeed_symbol(symbol):
-    # Keep the broker-qualified symbol: po.EURUSD_otc and EURUSD_otc are
-    # different OTC markets with different quotes. Never fall back to Quotex.
-    return str(symbol)
 
-def _otcfeed_get(path, params=None):
-    query = urllib.parse.urlencode(params or {})
-    url = OTCFEED_BASE + path + (("?" + query) if query else "")
-    req = urllib.request.Request(url, headers={"Accept":"application/json","User-Agent":"PocketOptionAI/1.0"})
-    with urllib.request.urlopen(req, timeout=15) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    if not isinstance(payload, dict) or payload.get("ok") is False:
-        raise ValueError(str(payload.get("error", "OTCFeed returned an invalid response"))[:250] if isinstance(payload, dict) else "Invalid OTCFeed response")
-    return payload
+def get_client():
+    global CLIENT
+    with CLIENT_LOCK:
+        if CLIENT is not None:
+            try:
+                if CLIENT.is_connected() and CLIENT.is_responsive(90):
+                    return CLIENT
+                CLIENT.reconnect()
+                return CLIENT
+            except Exception:
+                try:
+                    CLIENT.shutdown()
+                except Exception:
+                    pass
+                CLIENT = None
+        try:
+            from BinaryOptionsToolsV2 import PocketOption
+        except Exception as exc:
+            raise RuntimeError(
+                "Библиотека BinaryOptionsToolsV2 не установлена или недоступна: " + str(exc)[:180]
+            )
+        CLIENT = PocketOption.try_demo()
+        CLIENT.wait_for_assets()
+        if not CLIENT.is_connected():
+            raise RuntimeError("Pocket Option не подтвердил WebSocket-соединение гостевой демо-сессии.")
+        return CLIENT
 
-def otc_markets(force=False):
-    now = time.time()
-    with PO_CACHE_LOCK:
-        if not force and PO_MARKETS_CACHE["expires"] > now:
-            return PO_MARKETS_CACHE["symbols"]
-    payload = _otcfeed_get("/v1/symbols")
-    symbols = []
-    for item in payload.get("symbols", []):
-        if not isinstance(item, dict):
+
+def normalize_assets(raw):
+    if isinstance(raw, dict):
+        raw = raw.get("assets", raw.get("data", list(raw.values())))
+    result = []
+    for item in raw or []:
+        if isinstance(item, str):
+            symbol, name, active, payout = item, item, True, None
+        elif isinstance(item, dict):
+            symbol = str(item.get("symbol") or item.get("asset") or item.get("name") or "").strip()
+            name = str(item.get("name") or item.get("title") or symbol).strip()
+            active = item.get("is_active", item.get("active", item.get("enabled", True)))
+            payout = item.get("payout", item.get("profitability"))
+        else:
             continue
-        broker = "".join(ch for ch in str(item.get("broker") or "").lower() if ch.isalnum())
-        symbol = str(item.get("symbol") or "").strip()
-        # Require BOTH broker identity and its broker-specific symbol namespace.
-        # This prevents Quotex/other broker symbols from entering the Pocket Option list.
-        if broker != "pocketoption" or not symbol.lower().startswith("po."):
-            continue
-        # This terminal is OTC-only: exclude Pocket Option live/regular-market symbols.
         if not symbol.lower().endswith("_otc"):
             continue
-        raw_payout = item.get("payout")
-        if isinstance(raw_payout, dict):
-            raw_payout = next((raw_payout.get(k) for k in ("value", "percentage", "percent", "payout", "rate") if raw_payout.get(k) is not None), None)
-        elif isinstance(raw_payout, (list, tuple)):
-            raw_payout = None
-        if isinstance(raw_payout, (int, float)):
-            payout = raw_payout
-        elif isinstance(raw_payout, str):
-            try:
-                payout = float(raw_payout.replace("%", "").strip())
-            except ValueError:
-                payout = None
-        else:
+        if active is False or str(active).lower() in ("0", "false", "closed", "inactive"):
+            continue
+        try:
+            payout = int(float(payout)) if payout is not None else None
+        except (TypeError, ValueError):
             payout = None
-        symbols.append({
-            "symbol": symbol,
-            "name": str(item.get("name") or symbol),
-            "open": bool(item.get("active", item.get("live", True))),
-            "payout": payout,
-            "historyBars": int(item.get("bars_1m") or 0),
-            "assetType": "OTC"
+        result.append({
+            "symbol": symbol, "name": name, "assetType": "OTC",
+            "open": True, "payout": payout
         })
-    symbols.sort(key=lambda x: (x["name"].casefold(), x["symbol"].casefold()))
-    if not symbols:
-        raise ValueError("OTCFeed не вернул инструменты Pocket Option OTC. Проверьте доступность каталога.")
-    with PO_CACHE_LOCK:
-        PO_MARKETS_CACHE.update({"expires": now + 300, "symbols": symbols})
-    return symbols
+    # Deduplicate without changing the broker symbol.
+    unique = {x["symbol"]: x for x in result}
+    return sorted(unique.values(), key=lambda x: x["name"].casefold())
 
-def otc_candles(symbol, interval="1m", limit=500):
-    if interval not in OTC_TF or OTC_TF[interval] < 60:
-        raise ValueError("Для секундных интервалов используйте живой поток OTCFeed.")
-    if not symbol or len(symbol) > 100:
-        raise ValueError("Выберите OTC-инструмент из списка.")
-    available = {x["symbol"] for x in otc_markets()}
-    if symbol not in available:
-        raise ValueError("Инструмент не найден в каталоге Pocket Option OTC. Обновите список.")
-    key = (symbol, interval, min(max(int(limit), 60), 500))
+
+def markets(force=False):
     now = time.time()
-    with PO_CACHE_LOCK:
-        cached = PO_CACHE.get(key)
+    with MARKETS_LOCK:
+        if not force and MARKETS_CACHE["until"] > now:
+            return MARKETS_CACHE["items"]
+    client = get_client()
+    items = normalize_assets(client.active_assets())
+    if not items:
+        raise RuntimeError("Pocket Option подключён, но активные OTC-инструменты не найдены.")
+    with MARKETS_LOCK:
+        MARKETS_CACHE.update({"until": now + 90, "items": items})
+    return items
+
+
+def _timestamp(value):
+    if isinstance(value, (int, float)):
+        return int(value / 1000) if value > 10**12 else int(value)
+    if isinstance(value, str):
+        try:
+            return int(float(value))
+        except ValueError:
+            return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp())
+    return int(time.time())
+
+
+def normalize_candle(c):
+    stamp = _timestamp(c.get("time", c.get("timestamp", 0)))
+    return {
+        "time": stamp,
+        "open": float(c["open"]), "high": float(c["high"]),
+        "low": float(c["low"]), "close": float(c["close"]),
+        "volume": float(c.get("volume") or 0)
+    }
+
+
+def aggregate(rows, seconds):
+    buckets = {}
+    for c in rows:
+        stamp = int(c["time"])
+        start = (stamp // seconds) * seconds
+        b = buckets.get(start)
+        if b is None:
+            buckets[start] = {
+                "time": start, "open": c["open"], "high": c["high"],
+                "low": c["low"], "close": c["close"],
+                "volume": c.get("volume", 0), "_last": stamp
+            }
+        else:
+            b["high"] = max(b["high"], c["high"])
+            b["low"] = min(b["low"], c["low"])
+            if stamp >= b["_last"]:
+                b["close"] = c["close"]
+                b["_last"] = stamp
+            b["volume"] += c.get("volume", 0)
+    out = []
+    for b in sorted(buckets.values(), key=lambda x: x["time"]):
+        b.pop("_last", None)
+        out.append(b)
+    return out
+
+
+def get_candles(symbol, interval, count=240):
+    if interval not in TIMEFRAMES:
+        raise ValueError("Неподдерживаемый таймфрейм.")
+    available = {x["symbol"] for x in markets()}
+    if symbol not in available:
+        raise ValueError("Актив не найден в актуальном OTC-каталоге Pocket Option.")
+    seconds = TIMEFRAMES[interval]
+    key = (symbol, interval, count)
+    now = time.time()
+    with CACHE_LOCK:
+        cached = CANDLE_CACHE.get(key)
         if cached and cached[0] > now:
             return cached[1]
-    try:
-        # Build every minute-and-higher interval from the same real Pocket Option OTC 1m feed.
-        payload = _otcfeed_get("/v1/candles", {"symbol":otcfeed_symbol(symbol), "tf":"1m", "limit":5000})
-        minute_rows = []
-        for candle in payload.get("candles", []):
-            if not isinstance(candle, dict) or candle.get("complete") is False:
-                continue
-            stamp = int(float(candle["time"]))
-            minute_rows.append({
-                "stamp":stamp,
-                "time":datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
-                "open":float(candle["open"]), "high":float(candle["high"]),
-                "low":float(candle["low"]), "close":float(candle["close"]),
-                "volume":float(candle.get("volume") or 0)
-            })
-        minute_rows.sort(key=lambda x:x["stamp"])
-        seconds = OTC_TF[interval]
-        if seconds == 60:
-            rows = [{k:v for k,v in x.items() if k != "stamp"} for x in minute_rows[-key[2]:]]
-        else:
-            buckets = {}
-            for x in minute_rows:
-                bucket = (x["stamp"] // seconds) * seconds
-                b = buckets.setdefault(bucket, {"stamp":bucket,"time":datetime.fromtimestamp(bucket, timezone.utc).isoformat(),"open":x["open"],"high":x["high"],"low":x["low"],"close":x["close"],"volume":0,"count":0,"last":None})
-                if b["last"] is not None and x["stamp"] != b["last"] + 60:
-                    b["count"] = -100000
-                b["high"] = max(b["high"],x["high"]); b["low"] = min(b["low"],x["low"])
-                b["close"] = x["close"]; b["volume"] += x["volume"]; b["count"] += 1; b["last"] = x["stamp"]
-            expected = seconds // 60
-            rows = []
-            for b in buckets.values():
-                if b["count"] == expected:
-                    rows.append({k:b[k] for k in ("time","open","high","low","close","volume")})
-            rows.sort(key=lambda x:x["time"])
-            rows = rows[-key[2]:]
-    except Exception as exc:
-        raise ValueError("Не удалось получить реальные свечи Pocket Option OTC через OTCFeed: " + str(exc)[:300])
-    if len(rows) < 60:
-        raise ValueError(f"OTCFeed вернул только {len(rows)} завершённых свечей нужного интервала ({len(rows)}). Для анализа нужно минимум 60.")
-    with PO_CACHE_LOCK:
-        PO_CACHE[key] = (now + 5, rows)
-    return rows
+    client = get_client()
+    if seconds < 60:
+        # Build short candles from actual broker ticks, never from an external FX feed.
+        ticks = client.ticks(symbol, max(900, seconds * min(count, 240)))
+        rows = []
+        for tick in ticks or []:
+            if isinstance(tick, dict):
+                stamp = _timestamp(tick.get("time", tick.get("timestamp")))
+                price = float(tick.get("price", tick.get("close")))
+            else:
+                stamp, price = int(tick[0]), float(tick[1])
+                stamp = _timestamp(stamp)
+            rows.append({"time": stamp, "open": price, "high": price, "low": price, "close": price, "volume": 0})
+        rows.sort(key=lambda x: x["time"])
+        result = aggregate(rows, seconds)
+    else:
+        # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
+        base_period = 300 if seconds >= 300 and seconds % 300 == 0 else 60
+        base_count = min(1500, max(count * (seconds // base_period + 3), 240))
+        raw = client.candles(symbol, base_period, base_count)
+        rows = [normalize_candle(c) for c in raw or []]
+        rows.sort(key=lambda x: x["time"])
+        result = rows if seconds == base_period else aggregate(rows, seconds)
+    result = result[-count:]
+    if len(result) < 30:
+        raise RuntimeError(
+            "Недостаточно реальных свечей от Pocket Option для анализа (" +
+            str(len(result)) + "). Возможно, OTC-рынок закрыт или брокер ограничил историю."
+        )
+    with CACHE_LOCK:
+        CANDLE_CACHE[key] = (now + (2 if seconds < 60 else 8), result)
+    return result
 
-@app.get("/api/live-stream")
-def api_live_stream():
-    symbol=request.args.get("symbol","")
-    available={x["symbol"] for x in otc_markets()}
-    if symbol not in available:
-        return jsonify({"error":"Инструмент не найден в каталоге Pocket Option OTC."}),400
-    url=OTCFEED_BASE+"/v1/stream?"+urllib.parse.urlencode({"symbol":otcfeed_symbol(symbol)})
-    def generate():
-        try:
-            req=urllib.request.Request(url,headers={"Accept":"text/event-stream","Cache-Control":"no-cache","User-Agent":"PocketOptionAI/1.0"})
-            with urllib.request.urlopen(req,timeout=75) as upstream:
-                while True:
-                    line=upstream.readline()
-                    if not line:
-                        break
-                    yield line
-        except Exception:
-            yield b"event: feed_error\\ndata: {" + b'"error":"OTCFeed stream disconnected"' + b"}\\n\\n"
-    return Response(generate(),mimetype="text/event-stream",headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
-
-@app.post("/api/analyze-stream-bars")
-def api_analyze_stream_bars():
-    body=request.get_json(silent=True) or {}
-    symbol=str(body.get("symbol") or "")
-    interval=str(body.get("interval") or "")
-    if symbol not in {x["symbol"] for x in otc_markets()}:
-        return jsonify({"error":"Инструмент не найден в каталоге Pocket Option OTC."}),400
-    if interval not in OTC_TF or OTC_TF[interval] >= 60:
-        return jsonify({"error":"Неверный секундный таймфрейм."}),400
-    source=body.get("candles")
-    if not isinstance(source,list) or len(source)<60:
-        return jsonify({"error":"Для расчёта накопите минимум 60 завершённых свечей этого интервала."}),400
-    try:
-        rows=[]
-        for x in source[-500:]:
-            rows.append({"time":datetime.fromtimestamp(float(x["time"]),timezone.utc).isoformat(),"open":float(x["open"]),"high":float(x["high"]),"low":float(x["low"]),"close":float(x["close"]),"volume":0.0})
-        d=indicator_rows(rows)
-        if len(d)<3:
-            raise ValueError("Недостаточно данных для индикаторов.")
-        result=signal_for(d,len(d)-1)
-        result.update({"symbol":symbol,"interval":interval,"candles":rows[-100:],"dataSource":"Pocket Option OTC • OTCFeed live sampled stream","marketSource":"otc","payout":None})
-        return jsonify(result)
-    except Exception as exc:
-        return jsonify({"error":"Не удалось рассчитать секундный сигнал: "+str(exc)[:250]}),400
 
 def ema(values, period):
-    out=[]
-    alpha=2/(period+1)
-    current=None
-    for v in values:
-        current=v if current is None else alpha*v+(1-alpha)*current
+    alpha = 2 / (period + 1)
+    out, current = [], None
+    for value in values:
+        current = value if current is None else alpha * value + (1 - alpha) * current
         out.append(current)
     return out
 
-def wilder(values, period):
-    out=[None]*len(values)
-    if len(values)<period:
+
+def rsi(values, period=14):
+    out = [50.0] * len(values)
+    if len(values) <= period:
         return out
-    current=sum(values[:period])/period
-    out[period-1]=current
-    for i in range(period,len(values)):
-        current=(current*(period-1)+values[i])/period
-        out[i]=current
+    gains = [max(values[i] - values[i-1], 0) for i in range(1, len(values))]
+    losses = [max(values[i-1] - values[i], 0) for i in range(1, len(values))]
+    avg_g = sum(gains[:period]) / period
+    avg_l = sum(losses[:period]) / period
+    for i in range(period, len(values)):
+        if i > period:
+            avg_g = (avg_g * (period - 1) + gains[i-1]) / period
+            avg_l = (avg_l * (period - 1) + losses[i-1]) / period
+        out[i] = 100 if avg_l == 0 and avg_g else 50 if avg_l == avg_g == 0 else 100 - 100 / (1 + avg_g / avg_l)
     return out
 
-def indicator_rows(rows):
-    closes=[r["close"] for r in rows]
-    e9,e21,e50=ema(closes,9),ema(closes,21),ema(closes,50)
-    e12,e26=ema(closes,12),ema(closes,26)
-    macd=[a-b for a,b in zip(e12,e26)]
-    macd_signal=ema(macd,9)
-    gains=[]; losses=[]; trs=[]; plus_dm=[]; minus_dm=[]
-    for i,r in enumerate(rows):
-        if i==0:
-            gains.append(0.0); losses.append(0.0); trs.append(r["high"]-r["low"]); plus_dm.append(0.0); minus_dm.append(0.0)
-            continue
-        change=closes[i]-closes[i-1]
-        gains.append(max(change,0.0)); losses.append(max(-change,0.0))
-        prev=closes[i-1]
-        trs.append(max(r["high"]-r["low"],abs(r["high"]-prev),abs(r["low"]-prev)))
-        up=r["high"]-rows[i-1]["high"]; down=rows[i-1]["low"]-r["low"]
-        plus_dm.append(up if up>down and up>0 else 0.0)
-        minus_dm.append(down if down>up and down>0 else 0.0)
-    avg_gain=wilder(gains,14); avg_loss=wilder(losses,14); atr=wilder(trs,14)
-    avg_plus=wilder(plus_dm,14); avg_minus=wilder(minus_dm,14)
-    rsi=[None]*len(rows); pdi=[None]*len(rows); mdi=[None]*len(rows); dx=[None]*len(rows)
-    for i in range(len(rows)):
-        if avg_gain[i] is not None and avg_loss[i] is not None:
-            if avg_loss[i]==0 and avg_gain[i]==0:
-                rsi[i]=50.0
-            elif avg_loss[i]==0:
-                rsi[i]=100.0
-            else:
-                rs=avg_gain[i]/avg_loss[i]
-                rsi[i]=100-(100/(1+rs))
-        if atr[i] not in (None,0) and avg_plus[i] is not None and avg_minus[i] is not None:
-            pdi[i]=100*avg_plus[i]/atr[i]; mdi[i]=100*avg_minus[i]/atr[i]
-            denom=pdi[i]+mdi[i]
-            if denom:
-                dx[i]=100*abs(pdi[i]-mdi[i])/denom
-    adx=[None]*len(rows)
-    valid_dx=[(i,v) for i,v in enumerate(dx) if v is not None]
-    if len(valid_dx)>=14:
-        seed_at=valid_dx[13][0]
-        current=sum(v for _,v in valid_dx[:14])/14
-        adx[seed_at]=current
-        for i,v in valid_dx[14:]:
-            current=(current*13+v)/14
-            adx[i]=current
-    result=[]
-    for i,r in enumerate(rows):
-        if None in (rsi[i],atr[i],adx[i],pdi[i],mdi[i]):
-            continue
-        result.append({**r,"ema9":e9[i],"ema21":e21[i],"ema50":e50[i],"rsi":rsi[i],"macd":macd[i],"macd_signal":macd_signal[i],"atr":atr[i],"adx":adx[i]})
-    return result
 
-def signal_for(d, i):
-    x=d[i]; prev=d[i-1]
-    score=0; reasons=[]
-    # Trend alignment is the primary filter.
-    if x["ema9"]>x["ema21"]>x["ema50"]:
-        score+=2; reasons.append("EMA 9/21/50: восходящее выравнивание")
-    elif x["ema9"]<x["ema21"]<x["ema50"]:
-        score-=2; reasons.append("EMA 9/21/50: нисходящее выравнивание")
+def analyze_rows(rows):
+    closes = [x["close"] for x in rows]
+    e9, e21, e50 = ema(closes, 9), ema(closes, 21), ema(closes, 50)
+    e12, e26 = ema(closes, 12), ema(closes, 26)
+    macd = [a-b for a, b in zip(e12, e26)]
+    macd_sig = ema(macd, 9)
+    rsis = rsi(closes)
+    i = len(rows) - 1
+    score, reasons = 0, []
+    if e9[i] > e21[i] > e50[i]:
+        score += 2
+        reasons.append("EMA 9/21/50: восходящий тренд")
+    elif e9[i] < e21[i] < e50[i]:
+        score -= 2
+        reasons.append("EMA 9/21/50: нисходящий тренд")
     else:
-        reasons.append("EMA: нет полного трендового выравнивания")
-    # RSI must support direction without being at an extreme.
-    if 52<=x["rsi"]<=68 and x["rsi"]>=prev["rsi"]:
-        score+=1; reasons.append("RSI подтверждает покупателей")
-    elif 32<=x["rsi"]<=48 and x["rsi"]<=prev["rsi"]:
-        score-=1; reasons.append("RSI подтверждает продавцов")
+        reasons.append("EMA: смешанное направление")
+    if 52 <= rsis[i] <= 70:
+        score += 1
+        reasons.append("RSI поддерживает покупателей")
+    elif 30 <= rsis[i] <= 48:
+        score -= 1
+        reasons.append("RSI поддерживает продавцов")
     else:
-        reasons.append("RSI не подтверждает направление")
-    # MACD line, signal and histogram momentum.
-    hist=x["macd"]-x["macd_signal"]; prev_hist=prev["macd"]-prev["macd_signal"]
-    if hist>0 and hist>prev_hist:
-        score+=1; reasons.append("MACD: бычий импульс усиливается")
-    elif hist<0 and hist<prev_hist:
-        score-=1; reasons.append("MACD: медвежий импульс усиливается")
+        reasons.append("RSI вне рабочей зоны")
+    hist = macd[i] - macd_sig[i]
+    prev_hist = macd[i-1] - macd_sig[i-1]
+    if hist > 0 and hist >= prev_hist:
+        score += 1
+        reasons.append("MACD: положительный импульс")
+    elif hist < 0 and hist <= prev_hist:
+        score -= 1
+        reasons.append("MACD: отрицательный импульс")
     else:
-        reasons.append("MACD: импульс смешанный")
-    # ADX is a gate, not a directional vote.
-    trend_ok=x["adx"]>=20
-    reasons.append(f"ADX {x['adx']:.1f}: "+("тренд достаточно силён" if trend_ok else "слабый тренд — вход запрещён"))
-    # Closed candle must agree and have a meaningful body.
-    body=x["close"]-x["open"]
-    body_ok=abs(body)>=max(x["atr"]*0.08, 1e-12)
-    if body_ok and body>0:
-        score+=1; reasons.append("Закрытая свеча бычья")
-    elif body_ok and body<0:
-        score-=1; reasons.append("Закрытая свеча медвежья")
-    else:
-        reasons.append("Тело свечи слишком маленькое")
-    # Avoid chasing a price far away from its fast EMA.
-    distance=abs(x["close"]-x["ema9"])/max(x["atr"],1e-12)
-    chase_ok=distance<=1.2
-    reasons.append("Цена не растянута от EMA" if chase_ok else "Цена слишком далеко от EMA — пропуск")
-    side="BUY" if score>=4 and trend_ok and body_ok and chase_ok else "SELL" if score<=-4 and trend_ok and body_ok and chase_ok else "HOLD"
-    confidence=min(92,round(48+abs(score)*6+(5 if trend_ok else 0)+(4 if body_ok else 0))) if side!="HOLD" else min(68,round(42+abs(score)*4))
-    return {"signal":side,"score":score,"maxScore":5,"confidence":confidence,"price":x["close"],"rsi":round(x["rsi"],2),"adx":round(x["adx"],2),"ema9":x["ema9"],"ema21":x["ema21"],"ema50":x["ema50"],"macd":x["macd"],"macdSignal":x["macd_signal"],"atr":x["atr"],"reasons":reasons,"candleTime":x["time"],"expiryHint":"Следующая закрытая свеча выбранного интервала"}
+        reasons.append("MACD: импульс не подтверждён")
+    body = rows[i]["close"] - rows[i]["open"]
+    if body > 0:
+        score += 1
+        reasons.append("Последняя свеча бычья")
+    elif body < 0:
+        score -= 1
+        reasons.append("Последняя свеча медвежья")
+    side = "BUY" if score >= 3 else "SELL" if score <= -3 else "WAIT"
+    return {
+        "signal": side, "score": score, "confidence": min(90, 50 + abs(score) * 8),
+        "price": closes[i], "rsi": round(rsis[i], 2),
+        "ema9": e9[i], "ema21": e21[i], "ema50": e50[i],
+        "macd": macd[i], "macdSignal": macd_sig[i],
+        "reasons": reasons, "candleTime": rows[i]["time"]
+    }
+
 
 @app.get("/")
 def home():
     return render_template("index.html")
 
-@app.get("/favicon.ico")
-def favicon():
-    return Response(status=204)
 
 @app.get("/api/health")
 def health():
-    return jsonify({"status":"ok","service":"Pocket Option OTC AI","provider":"OTCFeed • Pocket Option OTC","time":datetime.now(timezone.utc).isoformat()})
-
-@app.get("/api/markets")
-@app.get("/api/otc/markets")
-def api_otc_markets():
     try:
-        symbols=otc_markets(force=request.args.get("refresh")=="1")
-        return jsonify({"symbols":symbols,"count":len(symbols),"provider":"OTCFeed public evaluation access","venue":"Pocket Option OTC"})
-    except Exception as e:
-        return jsonify({"error":"Не удалось загрузить список Pocket Option OTC через OTCFeed: "+str(e)[:350]}),503
+        client = get_client()
+        return jsonify({
+            "status": "connected" if client.is_connected() else "disconnected",
+            "provider": "Pocket Option WebSocket • guest demo",
+            "venue": "Pocket Option OTC",
+            "time": datetime.now(timezone.utc).isoformat()
+        })
+    except Exception as exc:
+        return jsonify({"status": "disconnected", "provider": "Pocket Option WebSocket", "error": str(exc)[:300]}), 503
 
 
 @app.get("/api/bootstrap")
-def api_bootstrap():
+def bootstrap():
     try:
-        symbols=otc_markets(force=request.args.get("refresh")=="1")
-        return jsonify({"status":"connected","venue":"Pocket Option OTC","provider":"OTCFeed","count":len(symbols),"symbols":symbols,"timeframes":[k for k,v in OTC_TF.items() if v>=60]})
-    except Exception as e:
-        return jsonify({"status":"disconnected","venue":"Pocket Option OTC","provider":"OTCFeed","error":str(e)[:300]}),503
+        items = markets(force=request.args.get("refresh") == "1")
+        client = get_client()
+        return jsonify({
+            "status": "connected", "venue": "Pocket Option OTC",
+            "provider": "Pocket Option WebSocket • guest demo",
+            "count": len(items), "symbols": items,
+            "timeframes": list(TIMEFRAMES.keys()),
+            "serverTime": client.get_server_time()
+        })
+    except Exception as exc:
+        return jsonify({"status": "disconnected", "error": str(exc)[:350]}), 503
+
+
+@app.get("/api/candles")
+def candles_api():
+    try:
+        symbol = request.args.get("symbol", "")
+        interval = request.args.get("interval", "1m")
+        rows = get_candles(symbol, interval, min(500, max(60, int(request.args.get("count", 240)))))
+        return jsonify({
+            "symbol": symbol, "interval": interval, "candles": rows,
+            "lastPrice": rows[-1]["close"], "provider": "Pocket Option WebSocket",
+            "updatedAt": datetime.now(timezone.utc).isoformat()
+        })
+    except Exception as exc:
+        return jsonify({"error": str(exc)[:350]}), 400
+
 
 @app.get("/api/analyze")
-def api_analyze():
-    symbol=request.args.get("symbol","")
-    interval=request.args.get("interval","1m")
-    if interval not in OTC_TF or OTC_TF[interval] < 60:
-        return jsonify({"error":"Секундные интервалы анализируются по живому потоку OTCFeed."}),400
+def analyze_api():
     try:
-        raw=otc_candles(symbol,interval,limit=500)
-        d=indicator_rows(raw)
-        if len(d)<3:
-            raise ValueError("Недостаточно закрытых свечей для расчёта индикаторов.")
-        result=signal_for(d,len(d)-1)
-        result.update({"symbol":symbol,"interval":interval,"candles":raw[-100:],"dataSource":"Pocket Option OTC • OTCFeed","marketSource":"otc"})
-        market=next((x for x in otc_markets() if x["symbol"]==symbol),None)
-        result["payout"]=market.get("payout") if market else None
+        symbol = request.args.get("symbol", "")
+        interval = request.args.get("interval", "1m")
+        rows = get_candles(symbol, interval, 240)
+        result = analyze_rows(rows)
+        result.update({
+            "symbol": symbol, "interval": interval, "candles": rows[-100:],
+            "provider": "Pocket Option WebSocket", "marketSource": "pocket-option-otc"
+        })
+        try:
+            result["payout"] = get_client().payout(symbol)
+        except Exception:
+            result["payout"] = None
         return jsonify(result)
-    except Exception as e:
-        return jsonify({"error":str(e)}),400
-
-@app.get("/api/backtest")
-def backtest():
-    symbol=request.args.get("symbol","")
-    interval=request.args.get("interval","1m")
-    if interval not in OTC_TF:
-        return jsonify({"error":"OTCFeed поддерживает 1m, 5m, 15m, 30m и 1h."}),400
-    try:
-        raw=otc_candles(symbol,interval,limit=500)
-        d=indicator_rows(raw)
-        wins=losses=draws=0; trades=[]
-        # Chronological holdout: evaluate only the final 30% of usable candles.
-        # Indicator values are calculated causally; no future candles enter a signal.
-        start_index=max(2, int(len(d)*0.70))
-        test_bars=max(0, len(d)-start_index-1)
-        for i in range(start_index,len(d)-1):
-            signal=signal_for(d,i)
-            if signal["signal"]=="HOLD":
-                continue
-            move=d[i+1]["close"]-d[i]["close"]
-            outcome="WIN" if (move>0 if signal["signal"]=="BUY" else move<0) else "LOSS" if move!=0 else "DRAW"
-            if outcome=="WIN": wins+=1
-            elif outcome=="LOSS": losses+=1
-            else: draws+=1
-            trades.append({"time":d[i+1]["time"],"side":signal["signal"],"outcome":outcome})
-        total=wins+losses
-        return jsonify({"symbol":symbol,"interval":interval,"marketSource":"otc","testSplit":"Последние 30% истории (хронологически)","testBars":test_bars,"trades":len(trades),"coverage":round(len(trades)/test_bars*100,1) if test_bars else 0,"wins":wins,"losses":losses,"draws":draws,"winRate":round(wins/total*100,1) if total else None,"method":"Честный хронологический holdout: последние 30% пригодных свечей, сигнал оценивается по следующей закрытой свече. EMA 9/21/50, RSI, MACD, ADX ≥20, подтверждение тела свечи и ограничение удаления от EMA. Выплаты и проскальзывание не учитываются; малое число сделок не доказывает точность.","recent":trades[-30:]})
-    except Exception as e:
-        return jsonify({"error":str(e)}),400
+    except Exception as exc:
+        return jsonify({"error": str(exc)[:350]}), 400
 
 
 @app.get("/api/scan")
-def api_scan():
-    interval=request.args.get("interval","1m")
-    if interval not in OTC_TF or OTC_TF[interval] < 60:
-        return jsonify({"error":"Массовый сканер использует архивные интервалы от 1m."}),400
+def scan_api():
     try:
-        symbols=otc_markets()
-        results=[]
-        def inspect(item):
+        interval = request.args.get("interval", "1m")
+        items = markets()
+        # A bounded scan avoids flooding the broker's history endpoint.
+        subset = items[:40]
+        results = []
+        client = get_client()
+        try:
+            batch = client.candles_many([x["symbol"] for x in subset], 60, count=120, timeout=90)
+        except Exception:
+            batch = {}
+        for item in subset:
+            raw = batch.get(item["symbol"], [])
             try:
-                raw=otc_candles(item["symbol"],interval,limit=500)
-                data=indicator_rows(raw)
-                if len(data)<3: raise ValueError("Недостаточно индикаторных свечей")
-                signal=signal_for(data,len(data)-1)
-                return {"symbol":item["symbol"],"name":item["name"],"payout":item.get("payout"),"signal":signal["signal"],"confidence":signal["confidence"],"score":signal["score"],"price":signal["price"],"rsi":signal["rsi"],"adx":signal["adx"],"candleTime":signal["candleTime"],"error":None}
+                rows = [normalize_candle(c) for c in raw]
+                seconds = TIMEFRAMES[interval]
+                if seconds != 60:
+                    rows = aggregate(rows, seconds)
+                if len(rows) < 30:
+                    raise RuntimeError("Недостаточно свечей")
+                signal = analyze_rows(rows)
+                results.append({
+                    "symbol": item["symbol"], "name": item["name"],
+                    "signal": signal["signal"], "confidence": signal["confidence"],
+                    "price": signal["price"], "payout": item.get("payout")
+                })
             except Exception as exc:
-                return {"symbol":item["symbol"],"name":item["name"],"signal":"NO_DATA","error":str(exc)[:160]}
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            futures=[pool.submit(inspect,item) for item in symbols]
-            for future in as_completed(futures): results.append(future.result())
-        results.sort(key=lambda x:(x["signal"] not in ("BUY","SELL"),-x.get("confidence",0)))
-        active=[x for x in results if x["signal"] in ("BUY","SELL")]
-        return jsonify({"venue":"Pocket Option OTC","provider":"OTCFeed","interval":interval,"scanned":len(results),"signals":len(active),"buy":sum(x["signal"]=="BUY" for x in active),"sell":sum(x["signal"]=="SELL" for x in active),"results":results})
-    except Exception as e:
-        return jsonify({"error":"Сканирование не выполнено: "+str(e)[:250]}),503
+                results.append({"symbol": item["symbol"], "name": item["name"], "signal": "NO_DATA", "error": str(exc)[:100]})
+        results.sort(key=lambda x: (x["signal"] not in ("BUY", "SELL"), -x.get("confidence", 0)))
+        return jsonify({
+            "scanned": len(results), "buy": sum(x["signal"] == "BUY" for x in results),
+            "sell": sum(x["signal"] == "SELL" for x in results),
+            "signals": sum(x["signal"] in ("BUY", "SELL") for x in results),
+            "results": results, "provider": "Pocket Option WebSocket"
+        })
+    except Exception as exc:
+        return jsonify({"error": str(exc)[:350]}), 503
 
-if __name__=="__main__":
-    app.run(host="0.0.0.0",port=int(os.environ.get("PORT",10000)))
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
