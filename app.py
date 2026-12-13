@@ -299,7 +299,7 @@ def health():
         client = get_client()
         return jsonify({
             "status": "connected" if client.is_connected() else "disconnected",
-            "provider": "Pocket Option WebSocket • guest demo",
+            "provider": "Pocket Option WebSocket • authenticated session",
             "venue": "Pocket Option OTC",
             "time": datetime.now(timezone.utc).isoformat()
         })
@@ -314,7 +314,7 @@ def bootstrap():
         client = get_client()
         return jsonify({
             "status": "connected", "venue": "Pocket Option OTC",
-            "provider": "Pocket Option WebSocket • guest demo",
+            "provider": "Pocket Option WebSocket • authenticated session",
             "count": len(items), "symbols": items,
             "timeframes": list(TIMEFRAMES.keys()),
             "serverTime": client.get_server_time()
