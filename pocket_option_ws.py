@@ -110,9 +110,8 @@ class PocketOptionWebSocketClient:
             "uid": int(self.uid),
             "platform": self.platform,
             "isFastHistory": True,
-            "isOptimized": True,
         }
-        logger.warning("PO WS sending AUTH: session_present=%s uid_present=%s isDemo=%s platform=%s fast_history=%s optimized=%s", bool(self.token), bool(self.uid), auth["isDemo"], auth["platform"], auth["isFastHistory"], auth["isOptimized"])
+        logger.warning("PO WS sending AUTH: session_present=%s uid_present=%s isDemo=%s platform=%s fast_history=%s", bool(self.token), bool(self.uid), auth["isDemo"], auth["platform"], auth["isFastHistory"])
         await self.ws.send_str("42" + json.dumps(["auth", auth], separators=(",", ":"), ensure_ascii=False))
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
