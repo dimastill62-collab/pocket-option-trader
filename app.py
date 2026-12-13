@@ -640,13 +640,27 @@ def scan_api():
             -x.get("strength", 0),
             -x.get("score", 0)
         ))
+        wait_rows = [x for x in results if x["signal"] == "WAIT"]
+        no_data_rows = [x for x in results if x["signal"] == "NO_DATA"]
+        score_distribution = {}
+        for row in wait_rows:
+            score_key = str(row.get("score", 0))
+            score_distribution[score_key] = score_distribution.get(score_key, 0) + 1
+        wait_examples = [{
+            "symbol": x["symbol"], "score": x.get("score", 0),
+            "strength": x.get("strength", 0), "reasons": x.get("reasons", [])
+        } for x in sorted(wait_rows, key=lambda x: abs(x.get("score", 0)), reverse=True)[:8]]
+        no_data_examples = [{
+            "symbol": x["symbol"], "error": x.get("error", "Нет данных")
+        } for x in no_data_rows[:8]]
         return jsonify({
             "scanned": len(results), "total": len(items),
             "buy": sum(x["signal"] == "BUY" for x in results),
             "sell": sum(x["signal"] == "SELL" for x in results),
-            "wait": sum(x["signal"] == "WAIT" for x in results),
-            "no_data": sum(x["signal"] == "NO_DATA" for x in results),
+            "wait": len(wait_rows), "no_data": len(no_data_rows),
             "signals": sum(x["signal"] in ("BUY", "SELL") for x in results),
+            "score_distribution": score_distribution,
+            "wait_examples": wait_examples, "no_data_examples": no_data_examples,
             "interval": interval, "freshness_checked": True,
             "offset": offset, "next_offset": offset + len(subset),
             "has_more": offset + len(subset) < len(items),
