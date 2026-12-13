@@ -1,0 +1,361 @@
+"""Read-only Pocket Option Socket.IO connector for the browser sessionToken AUTH format.
+
+This connector is deliberately DEMO/read-only: no order methods are implemented.
+"""
+import asyncio
+import json
+import os
+import threading
+import time
+from collections import defaultdict, deque
+from concurrent.futures import TimeoutError as FutureTimeout
+
+import aiohttp
+
+
+class PocketOptionWebSocketError(RuntimeError):
+    pass
+
+
+class PocketOptionWebSocketClient:
+    DEFAULT_WS_URL = "wss://events-po.com/socket.io/?EIO=4&transport=websocket"
+
+    def __init__(self, token, uid, lang="ru", current_url="cabinet", ws_url=None):
+        self.token = str(token).strip()
+        self.uid = str(uid).strip()
+        self.lang = str(lang or "ru").strip()
+        self.current_url = str(current_url or "cabinet").strip()
+        self.ws_url = str(ws_url or self.DEFAULT_WS_URL).strip()
+        if not self.token or not self.uid:
+            raise PocketOptionWebSocketError("Нужны sessionToken и uid из браузерного AUTH.")
+        self.loop = asyncio.new_event_loop()
+        self.thread = threading.Thread(target=self._run_loop, daemon=True, name="po-ws-loop")
+        self.thread.start()
+        self.ws = None
+        self.session = None
+        self.reader_task = None
+        self.connected = False
+        self.authenticated = False
+        self.demo_confirmed = False
+        self.last_message_at = 0.0
+        self.last_error = None
+        self.assets = []
+        self.ticks = defaultdict(lambda: deque(maxlen=5000))
+        self.history = {}
+        self.history_waiters = {}
+        self.request_index = 0
+        self.subscriptions = set()
+        self.lock = threading.RLock()
+        self._submit(self._connect(), timeout=35)
+
+    def _run_loop(self):
+        asyncio.set_event_loop(self.loop)
+        self.loop.run_forever()
+
+    def _submit(self, coro, timeout=30):
+        return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout=timeout)
+
+    async def _connect(self):
+        headers = {
+            "Origin": "https://pocketoption.com",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+            "Cache-Control": "no-cache",
+            "Pragma": "no-cache",
+        }
+        self.session = aiohttp.ClientSession(headers=headers)
+        self.ws = await self.session.ws_connect(self.ws_url, heartbeat=None, autoping=False, receive_timeout=None)
+        opened = False
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            msg = await self.ws.receive(timeout=10)
+            if msg.type == aiohttp.WSMsgType.TEXT and msg.data.startswith("0"):
+                opened = True
+                break
+            if msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                break
+        if not opened:
+            raise PocketOptionWebSocketError("Не получен Engine.IO OPEN от Pocket Option.")
+        await self.ws.send_str("40")
+        socketio_ok = False
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            msg = await self.ws.receive(timeout=10)
+            if msg.type == aiohttp.WSMsgType.TEXT:
+                if msg.data.startswith("40"):
+                    socketio_ok = True
+                    break
+                if msg.data.startswith("41"):
+                    raise PocketOptionWebSocketError("Pocket Option отклонил Socket.IO CONNECT.")
+            if msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                break
+        if not socketio_ok:
+            raise PocketOptionWebSocketError("Не подтверждён Socket.IO CONNECT.")
+        self.reader_task = asyncio.create_task(self._reader())
+        auth = {
+            "sessionToken": self.token,
+            "uid": self.uid,
+            "lang": self.lang,
+            "currentUrl": self.current_url,
+            "isChart": 1,
+        }
+        await self.ws.send_str("42" + json.dumps(["auth", auth], separators=(",", ":"), ensure_ascii=False))
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            if self.authenticated:
+                return
+            if self.last_error:
+                raise PocketOptionWebSocketError(self.last_error)
+            await asyncio.sleep(0.1)
+        raise PocketOptionWebSocketError("Тайм-аут авторизации: auth/success не получен.")
+
+    async def _reader(self):
+        try:
+            async for msg in self.ws:
+                if msg.type == aiohttp.WSMsgType.TEXT:
+                    self.last_message_at = time.time()
+                    data = msg.data
+                    if data == "2":
+                        await self.ws.send_str("3")
+                    elif data.startswith("42"):
+                        try:
+                            event = json.loads(data[2:])
+                            if isinstance(event, list) and event:
+                                await self._event(event[0], event[1] if len(event) > 1 else None)
+                        except (ValueError, TypeError):
+                            pass
+                    elif data.startswith("41"):
+                        self.connected = False
+                        self.authenticated = False
+                        self.last_error = "Pocket Option Socket.IO DISCONNECT (41)."
+                        break
+                elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                    break
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self.last_error = "WebSocket reader error: " + type(exc).__name__
+        finally:
+            self.connected = False
+            self.authenticated = False
+
+    async def _event(self, name, data):
+        if name in ("auth/success", "successauth", "successAuth"):
+            self.authenticated = True
+            self.connected = True
+            self.last_error = None
+        elif name in ("auth/fail", "auth/error", "NotAuthorized"):
+            self.last_error = "Pocket Option отклонил AUTH."
+        elif name == "updateAssets":
+            rows = data if isinstance(data, list) else (data.get("assets", []) if isinstance(data, dict) else [])
+            with self.lock:
+                self.assets = rows
+        elif name == "updateStream":
+            rows = data if isinstance(data, list) else [data]
+            for row in rows:
+                symbol = price = stamp = None
+                if isinstance(row, dict):
+                    symbol = row.get("asset") or row.get("symbol") or row.get("active")
+                    price = row.get("price", row.get("value"))
+                    stamp = row.get("timestamp", row.get("time"))
+                elif isinstance(row, (list, tuple)) and len(row) >= 2:
+                    symbol = row[0]
+                    try:
+                        a = float(row[1])
+                        b = float(row[2]) if len(row) > 2 else None
+                        if b is not None and a > 1_000_000_000:
+                            stamp, price = a, b
+                        else:
+                            price, stamp = a, b
+                    except (TypeError, ValueError):
+                        pass
+                try:
+                    if symbol is not None and price is not None:
+                        p = float(price)
+                        t = float(stamp or time.time())
+                        if t > 10**12:
+                            t /= 1000
+                        self.ticks[str(symbol)].append((t, p))
+                except (TypeError, ValueError):
+                    pass
+        elif name in ("updateHistoryNewFast", "updateHistory", "history", "history/success",
+                      "loadHistoryPeriod", "loadHistoryPeriodFast"):
+            self._store_history(data)
+
+    def _parse_candle(self, row):
+        try:
+            if isinstance(row, dict):
+                t = row.get("timestamp", row.get("time", row.get("from")))
+                o, h, l, c = row["open"], row["high"], row["low"], row["close"]
+                v = row.get("volume", 0)
+            elif isinstance(row, (list, tuple)) and len(row) >= 5:
+                t = row[0]
+                a, b, c0, d = map(float, row[1:5])
+                if b >= max(a, d) and c0 <= min(a, d):
+                    o, h, l, c = a, b, c0, d
+                elif c0 >= max(a, b) and d <= min(a, b):
+                    o, h, l, c = a, c0, d, b
+                else:
+                    return None
+                v = row[5] if len(row) > 5 else 0
+            else:
+                return None
+            t = int(float(t))
+            if t > 10**12:
+                t //= 1000
+            return {"time": t, "open": float(o), "high": float(h), "low": float(l),
+                    "close": float(c), "volume": float(v or 0)}
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return None
+
+    def _store_history(self, data):
+        if isinstance(data, dict):
+            idx = data.get("index")
+            symbol = data.get("asset") or data.get("symbol")
+            period = data.get("period")
+            candidates = next((data[k] for k in ("candles", "history", "data", "result", "items", "values")
+                              if isinstance(data.get(k), list)), [])
+        elif isinstance(data, list):
+            idx, symbol, period, candidates = None, None, None, data
+        else:
+            return
+        candles = [x for x in (self._parse_candle(v) for v in candidates) if x]
+        if not candles:
+            return
+        key = None
+        if idx is not None:
+            meta = self.history_waiters.get(int(idx))
+            if meta:
+                key = meta[0]
+                symbol = symbol or key[0]
+                period = period or key[1]
+        if symbol is None:
+            return
+        if period is None:
+            period = 60
+        key = (str(symbol), int(period))
+        candles.sort(key=lambda x: x["time"])
+        unique = {x["time"]: x for x in candles}
+        with self.lock:
+            self.history[key] = sorted(unique.values(), key=lambda x: x["time"])[-5000:]
+        if idx is not None:
+            waiter = self.history_waiters.get(int(idx))
+            if waiter and not waiter.done():
+                waiter.set_result(self.history[key])
+
+    @staticmethod
+    def normalize_symbol(symbol):
+        s = str(symbol).strip()
+        if s.upper().endswith(" OTC"):
+            return s[:-4].upper().replace("/", "") + "_otc"
+        if s.upper().endswith("_OTC"):
+            return s[:-4].upper().replace("/", "") + "_otc"
+        return s
+
+    def is_connected(self):
+        return bool(self.connected and self.authenticated)
+
+    def is_responsive(self, seconds=90):
+        return self.is_connected() and time.time() - self.last_message_at < seconds
+
+    def is_demo(self):
+        # The token-only guest/demo session is read-only here. Never enable orders.
+        return False
+
+    def get_server_time(self):
+        return int(time.time())
+
+    def active_assets(self):
+        deadline = time.time() + 12
+        while time.time() < deadline:
+            with self.lock:
+                if self.assets:
+                    return list(self.assets)
+            time.sleep(0.2)
+        raise PocketOptionWebSocketError("AUTH принят, но updateAssets не получен.")
+
+    def ticks_for(self, symbol, limit=1000):
+        return list(self.ticks[self.normalize_symbol(symbol)])[-int(limit):]
+
+    def ticks(self, symbol, limit=1000):
+        return self.ticks_for(symbol, limit)
+
+    def candles(self, symbol, period=60, count=240, timeout=25):
+        return self._submit(self._candles(symbol, period, count, timeout), timeout=timeout + 5)
+
+    async def _candles(self, symbol, period, count, timeout):
+        if not self.is_connected():
+            raise PocketOptionWebSocketError("Нет авторизованного WebSocket-соединения.")
+        asset = self.normalize_symbol(symbol)
+        period = int(period)
+        key = (asset, period)
+        self.request_index += 1
+        idx = self.request_index
+        fut = self.loop.create_future()
+        self.history_waiters[idx] = (key, fut)
+        await self.ws.send_str("42" + json.dumps(["changeSymbol", {"asset": asset, "period": period}], separators=(",", ":")))
+        await self.ws.send_str("42" + json.dumps(["subfor", asset], separators=(",", ":")))
+        await asyncio.sleep(0.5)
+        now = int(time.time())
+        payload = {"asset": asset, "index": idx, "time": (now // period) * period,
+                   "offset": max(int(count), 900), "period": period}
+        await self.ws.send_str("42" + json.dumps(["loadHistoryPeriod", payload], separators=(",", ":")))
+        try:
+            return await asyncio.wait_for(fut, timeout=timeout)
+        except asyncio.TimeoutError:
+            with self.lock:
+                cached = self.history.get(key, [])
+            if cached:
+                return cached[-int(count):]
+            raise PocketOptionWebSocketError("Pocket Option не вернул историю свечей для " + asset)
+        finally:
+            self.history_waiters.pop(idx, None)
+
+    def candles_many(self, symbols, period=60, count=240, timeout=90):
+        result = {}
+        deadline = time.time() + timeout
+        for symbol in symbols:
+            left = max(5, deadline - time.time())
+            try:
+                result[symbol] = self.candles(symbol, period, count, min(25, left))
+            except Exception:
+                result[symbol] = []
+        return result
+
+    def get_candles_live(self, symbol, period, hours=2.0, max_rows=240):
+        def generate():
+            rows = self.candles(symbol, period, max_rows, timeout=25)
+            last_seen = rows[-1]["time"] if rows else 0
+            while self.is_connected():
+                time.sleep(2)
+                try:
+                    updated = self.candles(symbol, period, max_rows, timeout=20)
+                    if updated:
+                        rows = updated
+                    closed = [x for x in rows if x["time"] < (int(time.time()) // int(period)) * int(period)]
+                    forming = next((x for x in rows if x["time"] >= (int(time.time()) // int(period)) * int(period)), None)
+                    if rows and (rows[-1]["time"] != last_seen or forming):
+                        last_seen = rows[-1]["time"]
+                        yield closed, forming
+                except Exception:
+                    continue
+        return generate()
+
+    def payout(self, symbol):
+        return None
+
+    def reconnect(self):
+        self.shutdown()
+        raise PocketOptionWebSocketError("Переподключение требует повторной инициализации клиента.")
+
+    def shutdown(self):
+        try:
+            if self.loop.is_running():
+                async def close():
+                    if self.ws and not self.ws.closed:
+                        await self.ws.close()
+                    if self.session and not self.session.closed:
+                        await self.session.close()
+                self._submit(close(), timeout=5)
+                self.loop.call_soon_threadsafe(self.loop.stop)
+        except Exception:
+            pass
