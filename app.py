@@ -25,91 +25,61 @@ CACHE_LOCK = threading.Lock()
 
 
 def get_client():
-    """
-    Connect with the user's own Pocket Option browser session.
-    The SSID is read only from the private Render environment and is never
-    returned by an API route or written to application logs.
-    """
+    """Create the read-only Socket.IO client using Pocket Option's browser AUTH format."""
     global CLIENT
     with CLIENT_LOCK:
         if CLIENT is not None:
             try:
                 if CLIENT.is_connected() and CLIENT.is_responsive(90):
                     return CLIENT
-                CLIENT.reconnect()
-                return CLIENT
+                CLIENT.shutdown()
             except Exception:
-                try:
-                    CLIENT.shutdown()
-                except Exception:
-                    pass
-                CLIENT = None
-
-        ssid = os.environ.get("POCKET_OPTION_SSID", "").strip()
-        if not ssid:
-            raise RuntimeError(
-                "Не настроена авторизация Pocket Option. Добавь POCKET_OPTION_SSID "
-                "в Environment Variables сервиса Render. Сам SSID не отправляй в чат."
-            )
-        # Accept either a library-compatible AUTH packet or the raw
-        # po_session cookie value. The browser's sessionToken AUTH frame is
-        # a different credential and must never be relabelled as session.
-        try:
-            if ssid.startswith("42["):
-                auth_packet = json.loads(ssid[2:])
-                if not isinstance(auth_packet, list) or len(auth_packet) < 2 or auth_packet[0] != "auth":
-                    raise ValueError("not an auth event")
-                auth_data = auth_packet[1]
-                if not isinstance(auth_data, dict):
-                    raise ValueError("auth payload is not an object")
-                if auth_data.get("sessionToken") and not auth_data.get("session"):
-                    raise ValueError("browser AUTH contains sessionToken, not po_session")
-                if not auth_data.get("session") or auth_data.get("uid") is None:
-                    raise ValueError("AUTH packet must contain session and uid")
-                # uid=0 is intentionally allowed by the library login helper.
-                ssid = "42" + json.dumps(["auth", auth_data], separators=(",", ":"), ensure_ascii=False)
-            else:
-                # The supported login helper obtains the po_session cookie and
-                # emits this exact DEMO auth envelope (uid=0, platform=2).
-                cookie_value = ssid.strip()
-                if not cookie_value or len(cookie_value) < 10:
-                    raise ValueError("po_session cookie is empty or too short")
-                auth_data = {"session": cookie_value, "isDemo": 1, "uid": 0, "platform": 2}
-                ssid = "42" + json.dumps(["auth", auth_data], separators=(",", ":"), ensure_ascii=False)
-        except Exception as exc:
-            detail = str(exc)
-            if "sessionToken" in detail:
-                message = (
-                    "Обнаружен современный браузерный AUTH-формат sessionToken. "
-                    "Текущий коннектор NOVA использует старый протокол BinaryOptionsToolsV2 "
-                    "(session/successauth) и не поддерживает этот формат "
-                    "(sessionToken/auth/success). Не подставляй токен в po_session: "
-                    "для подключения требуется отдельный WebSocket-коннектор."
-                )
-            else:
-                message = (
-                    "POCKET_OPTION_SSID должен содержать raw po_session cookie "
-                    "или полный AUTH-пакет с полями session и uid. "
-                    "Не используй sessionToken и не отправляй секрет в чат."
-                )
-            raise RuntimeError(message) from None
-        try:
-            from BinaryOptionsToolsV2 import PocketOption
-        except Exception as exc:
-            raise RuntimeError(
-                "Библиотека BinaryOptionsToolsV2 недоступна: " + str(exc)[:160]
-            )
-        try:
-            CLIENT = PocketOption(ssid)
-            if not CLIENT.is_connected():
-                raise RuntimeError("Pocket Option не подтвердил авторизованное WebSocket-соединение.")
-            return CLIENT
-        except Exception:
+                pass
             CLIENT = None
+
+        credential = os.environ.get("POCKET_OPTION_SSID", "").strip()
+        uid = os.environ.get("POCKET_OPTION_UID", "").strip()
+        lang = os.environ.get("POCKET_OPTION_LANG", "ru").strip() or "ru"
+        current_url = os.environ.get("POCKET_OPTION_CURRENT_URL", "cabinet").strip() or "cabinet"
+        ws_url = os.environ.get("POCKET_OPTION_WS_URL", "").strip() or None
+        if not credential:
             raise RuntimeError(
-                "Pocket Option отклонил сессию. Обнови SSID в настройках Render: "
-                "сессия могла истечь или быть скопирована не полностью."
+                "Добавь sessionToken в Render → Environment → POCKET_OPTION_SSID. "
+                "Сам токен не отправляй в чат."
             )
+        # Accept the browser AUTH frame or the token by itself. UID remains a
+        # separate field; it is never guessed from po_uiid/ci_session.
+        if credential.startswith("42["):
+            try:
+                packet = json.loads(credential[2:])
+                if not isinstance(packet, list) or len(packet) < 2 or packet[0] != "auth":
+                    raise ValueError()
+                auth = packet[1]
+                if not isinstance(auth, dict) or not auth.get("sessionToken"):
+                    raise ValueError()
+                credential = str(auth["sessionToken"])
+                uid = str(auth.get("uid", uid)).strip()
+                lang = str(auth.get("lang", lang)).strip() or lang
+                current_url = str(auth.get("currentUrl", current_url)).strip() or current_url
+            except Exception:
+                raise RuntimeError("AUTH-пакет не распознан. Нужен браузерный формат с sessionToken и uid.") from None
+        if not uid:
+            raise RuntimeError(
+                "Не задан POCKET_OPTION_UID. Укажи UID из того же браузерного AUTH; "
+                "po_uiid и ci_session вместо UID не подходят."
+            )
+        try:
+            from pocket_option_ws import PocketOptionWebSocketClient
+            CLIENT = PocketOptionWebSocketClient(
+                token=credential, uid=uid, lang=lang,
+                current_url=current_url, ws_url=ws_url
+            )
+            if not CLIENT.is_connected():
+                raise RuntimeError("Pocket Option не подтвердил auth/success.")
+            return CLIENT
+        except Exception as exc:
+            CLIENT = None
+            raise RuntimeError("Подключение Pocket Option не подтверждено: " + str(exc)[:220]) from None
 
 def normalize_assets(raw):
     if isinstance(raw, dict):
