@@ -112,7 +112,7 @@ class PocketOptionWebSocketClient:
             "isFastHistory": True,
             "isOptimized": True,
         }
-        logger.info("PO WS sending AUTH: session_present=%s uid_present=%s isDemo=%s platform=%s fast_history=%s optimized=%s", bool(self.token), bool(self.uid), auth["isDemo"], auth["platform"], auth["isFastHistory"], auth["isOptimized"])
+        logger.warning("PO WS sending AUTH: session_present=%s uid_present=%s isDemo=%s platform=%s fast_history=%s optimized=%s", bool(self.token), bool(self.uid), auth["isDemo"], auth["platform"], auth["isFastHistory"], auth["isOptimized"])
         await self.ws.send_str("42" + json.dumps(["auth", auth], separators=(",", ":"), ensure_ascii=False))
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
@@ -133,24 +133,24 @@ class PocketOptionWebSocketClient:
                     if data.startswith("41"):
                         logger.warning("PO WS received Socket.IO DISCONNECT frame")
                     elif data.startswith("40"):
-                        logger.info("PO WS received Socket.IO CONNECT acknowledgement")
+                        logger.warning("PO WS received Socket.IO CONNECT acknowledgement")
                     elif data.startswith("451-"):
                         try:
                             dash = data.find("-")
                             header = json.loads(data[dash + 1:])
                             event_name = header[0] if isinstance(header, list) and header else "unknown"
-                            logger.info("PO WS received binary event header: event=%s", event_name)
+                            logger.warning("PO WS received binary event header: event=%s", event_name)
                         except Exception:
                             logger.warning("PO WS received unparseable binary event header")
                     elif data.startswith("42"):
                         try:
                             packet = json.loads(data[2:])
                             event_name = packet[0] if isinstance(packet, list) and packet else "unknown"
-                            logger.info("PO WS received event: %s", event_name)
+                            logger.warning("PO WS received event: %s", event_name)
                         except Exception:
                             logger.warning("PO WS received unparseable event frame")
                     elif data.startswith("0"):
-                        logger.info("PO WS received Engine.IO OPEN frame")
+                        logger.warning("PO WS received Engine.IO OPEN frame")
                     if data == "2":
                         await self.ws.send_str("3")
                     elif data.startswith("451-"):
@@ -196,7 +196,7 @@ class PocketOptionWebSocketClient:
                 elif msg.type == aiohttp.WSMsgType.BINARY:
                     self.last_message_at = time.time()
                     pending = self.pending_binary
-                    logger.info("PO WS received binary attachment: bytes=%s pending_event=%s", len(msg.data), pending.get("event") if pending else "none")
+                    logger.warning("PO WS received binary attachment: bytes=%s pending_event=%s", len(msg.data), pending.get("event") if pending else "none")
                     if pending is not None:
                         try:
                             raw = json.loads(msg.data.decode("utf-8"))
