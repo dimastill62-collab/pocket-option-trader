@@ -203,9 +203,11 @@ class DemoAutoAgent:
             (10 if momentum_down else 0)
         )
 
-        if extension_ok and buy_score >= 80 and trend_up and candle_up and macd_up and momentum_up and trend_strength_ok:
+        buy_rsi_ok = 52.0 <= rsi_value <= 68.0
+        sell_rsi_ok = 32.0 <= rsi_value <= 48.0
+        if extension_ok and buy_rsi_ok and buy_score >= MIN_QUALITY_SCORE and trend_up and candle_up and macd_up and momentum_up and trend_strength_ok:
             side, score = "BUY", buy_score
-        elif extension_ok and sell_score >= 80 and trend_down and candle_down and macd_down and momentum_down and trend_strength_ok:
+        elif extension_ok and sell_rsi_ok and sell_score >= MIN_QUALITY_SCORE and trend_down and candle_down and macd_down and momentum_down and trend_strength_ok:
             side, score = "SELL", sell_score
         else:
             side, score = "WAIT", max(buy_score, sell_score)
