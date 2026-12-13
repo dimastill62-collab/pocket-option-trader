@@ -24,6 +24,11 @@ CACHE_LOCK = threading.Lock()
 
 
 def get_client():
+    """
+    Connect with the user's own Pocket Option browser session.
+    The SSID is read only from the private Render environment and is never
+    returned by an API route or written to application logs.
+    """
     global CLIENT
     with CLIENT_LOCK:
         if CLIENT is not None:
@@ -38,18 +43,34 @@ def get_client():
                 except Exception:
                     pass
                 CLIENT = None
+
+        ssid = os.environ.get("POCKET_OPTION_SSID", "").strip()
+        if not ssid:
+            raise RuntimeError(
+                "Не настроена авторизация Pocket Option. Добавь POCKET_OPTION_SSID "
+                "в Environment Variables сервиса Render. Сам SSID не отправляй в чат."
+            )
+        if not ssid.startswith("42["):
+            raise RuntimeError(
+                "POCKET_OPTION_SSID имеет неверный формат. Нужна полная Socket.IO AUTH-строка, начинающаяся с 42[."
+            )
         try:
             from BinaryOptionsToolsV2 import PocketOption
         except Exception as exc:
             raise RuntimeError(
-                "Библиотека BinaryOptionsToolsV2 не установлена или недоступна: " + str(exc)[:180]
+                "Библиотека BinaryOptionsToolsV2 недоступна: " + str(exc)[:160]
             )
-        CLIENT = PocketOption.try_demo()
-        CLIENT.wait_for_assets()
-        if not CLIENT.is_connected():
-            raise RuntimeError("Pocket Option не подтвердил WebSocket-соединение гостевой демо-сессии.")
-        return CLIENT
-
+        try:
+            CLIENT = PocketOption(ssid)
+            if not CLIENT.is_connected():
+                raise RuntimeError("Pocket Option не подтвердил авторизованное WebSocket-соединение.")
+            return CLIENT
+        except Exception:
+            CLIENT = None
+            raise RuntimeError(
+                "Pocket Option отклонил сессию. Обнови SSID в настройках Render: "
+                "сессия могла истечь или быть скопирована не полностью."
+            )
 
 def normalize_assets(raw):
     if isinstance(raw, dict):
