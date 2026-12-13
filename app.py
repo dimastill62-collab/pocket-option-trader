@@ -42,14 +42,14 @@ def otc_markets(force=False):
     for item in payload.get("symbols", []):
         if not isinstance(item, dict):
             continue
-        broker = str(item.get("broker") or "").lower().replace("_", "")
+        broker = "".join(ch for ch in str(item.get("broker") or "").lower() if ch.isalnum())
         symbol = str(item.get("symbol") or "").strip()
-        # OTCFeed uses a po. prefix to distinguish Pocket Option quotes from Quotex.
-        if broker not in ("pocketoption", "pocket-option") and not symbol.lower().startswith("po."):
+        # Require BOTH broker identity and its broker-specific symbol namespace.
+        # This prevents Quotex/other broker symbols from entering the Pocket Option list.
+        if broker != "pocketoption" or not symbol.lower().startswith("po."):
             continue
-        # The catalog also contains regular (non-OTC) Pocket Option instruments.
-        # This terminal is explicitly OTC-only, so require the OTC suffix.
-        if not symbol or not symbol.lower().endswith("_otc"):
+        # This terminal is OTC-only: exclude Pocket Option live/regular-market symbols.
+        if not symbol.lower().endswith("_otc"):
             continue
         raw_payout = item.get("payout")
         if isinstance(raw_payout, dict):
