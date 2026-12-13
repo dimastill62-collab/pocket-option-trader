@@ -368,7 +368,17 @@ class PocketOptionWebSocketClient:
         return s
 
     def is_connected(self):
-        return bool(self.connected and self.authenticated)
+        # The server may have started closing the transport before the reader
+        # coroutine has processed the DISCONNECT frame. Never reuse that socket.
+        try:
+            transport_open = (
+                self.loop.is_running()
+                and self.ws is not None
+                and not self.ws.closed
+            )
+        except Exception:
+            transport_open = False
+        return bool(self.connected and self.authenticated and transport_open)
 
     def is_responsive(self, seconds=90):
         return self.is_connected() and time.time() - self.last_message_at < seconds
@@ -484,11 +494,18 @@ class PocketOptionWebSocketClient:
         try:
             if self.loop.is_running():
                 async def close():
-                    if self.ws and not self.ws.closed:
+                    # Avoid writing a close frame to a transport already closing.
+                    if self.ws is not None and not self.ws.closed:
                         await self.ws.close()
-                    if self.session and not self.session.closed:
+                    if self.session is not None and not self.session.closed:
                         await self.session.close()
-                self._submit(close(), timeout=5)
-                self.loop.call_soon_threadsafe(self.loop.stop)
-        except Exception:
-            pass
+                try:
+                    self._submit(close(), timeout=5)
+                except Exception as exc:
+                    logger.debug("PO WS shutdown skipped: %s", type(exc).__name__)
+                try:
+                    self.loop.call_soon_threadsafe(self.loop.stop)
+                except RuntimeError:
+                    pass
+        except Exception as exc:
+            logger.debug("PO WS shutdown error: %s", type(exc).__name__)
