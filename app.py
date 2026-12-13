@@ -331,7 +331,10 @@ def get_candles(symbol, interval, count=240):
         # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
         base_period = 300 if seconds >= 300 and seconds % 300 == 0 else 60
         base_count = min(1500, max(count * (seconds // base_period + 3), 240))
-        raw = get_broker_client().candles(symbol, base_period, base_count)
+        # Use the same authenticated, read-only Pocket Option market socket as
+        # the live chart. The order-capable DEMO bridge may return only a single
+        # candle on OTC history requests; it remains isolated to order execution.
+        raw = get_client().candles(symbol, base_period, base_count)
         rows = [normalize_candle(c) for c in raw or []]
         rows.sort(key=lambda x: x["time"])
         result = rows if seconds == base_period else aggregate(rows, seconds)
