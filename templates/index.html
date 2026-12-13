@@ -131,6 +131,7 @@
           <div class="agent-stat"><small>WIN / LOSS / DRAW</small><b id="agentResults">0 / 0 / 0</b></div>
           <div class="agent-stat"><small>ДНЕВНОЙ УБЫТОК</small><b id="agentLoss">$0.00 / $5.00</b></div>
         </div>
+        <div class="agent-key-row"><label for="agentKey">КЛЮЧ УПРАВЛЕНИЯ (NOVA_AGENT_CONTROL_KEY В RENDER)</label><input id="agentKey" type="password" autocomplete="off" placeholder="Введи ключ, заданный в Render"></div>
         <div class="agent-controls">
           <div><small>АКТИВ И ТАЙМФРЕЙМ БЕРУТСЯ ИЗ ТЕРМИНАЛА</small><strong id="agentSelection">Выбери OTC-актив</strong></div>
           <button class="agent-start" id="agentStart" type="button">ЗАПУСТИТЬ DEMO-АГЕНТА</button>
@@ -149,5 +150,6 @@
     </main>
   </div>
   <script src="/static/app.js?v=2"></script>
+  <script src="/static/agent.js?v=1"></script>
 </body>
 </html>
