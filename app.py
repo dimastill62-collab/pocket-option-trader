@@ -418,7 +418,7 @@ def analyze_rows(rows):
         reasons.append("Последняя свеча медвежья")
     side = "BUY" if score >= 3 else "SELL" if score <= -3 else "WAIT"
     return {
-        "signal": side, "score": score, "confidence": min(90, 50 + abs(score) * 8),
+        "signal": side, "score": score, "strength": round(min(100, abs(score) * 20)),
         "price": closes[i], "rsi": round(rsis[i], 2),
         "ema9": e9[i], "ema21": e21[i], "ema50": e50[i],
         "macd": macd[i], "macdSignal": macd_sig[i],
@@ -525,7 +525,7 @@ def stream_api():
                         payload["payout"] = None
                     else:
                         payload.update({
-                            "signal": "WAIT", "confidence": 0, "rsi": None,
+                            "signal": "WAIT", "strength": 0, "rsi": None,
                             "ema9": None, "ema21": None, "ema50": None,
                             "macd": None, "macdSignal": None,
                             "reasons": [
@@ -583,43 +583,70 @@ def scan_api():
         results = []
 
         def scan_one(item):
-            try:
-                # Always use the same authenticated broker candle path as the
-                # terminal and DEMO agent. The read-only WS fast-history reply
-                # can contain only ~15 bars, while the later history update is
-                # delivered separately; using candles_many here caused false
-                # NO_DATA results despite a healthy live chart.
-                rows = get_candles(item["symbol"], interval, 120)
-                if len(rows) < 30:
-                    raise RuntimeError("Недостаточно закрытых свечей от брокера")
-                signal = analyze_rows(rows)
-                return {
-                    "symbol": item["symbol"], "name": item["name"],
-                    "signal": signal["signal"], "confidence": signal["confidence"],
-                    "price": signal["price"], "payout": item.get("payout")
-                }
-            except Exception as exc:
-                return {
-                    "symbol": item["symbol"], "name": item["name"],
-                    "signal": "NO_DATA", "error": str(exc)[:100]
-                }
+            key = (item["symbol"], interval, 180)
+            last_error = "Свечи брокера недоступны"
+            for attempt in range(2):
+                try:
+                    if attempt:
+                        with CACHE_LOCK:
+                            CANDLE_CACHE.pop(key, None)
+                        time.sleep(0.25)
+                    rows = get_candles(item["symbol"], interval, 180)
+                    closed_rows = [
+                        row for row in rows
+                        if int(row["time"]) + seconds <= time.time()
+                    ]
+                    if len(closed_rows) < 30:
+                        raise RuntimeError(
+                            "Мало закрытых свечей: " + str(len(closed_rows)) + "/30"
+                        )
+                    last_closed = closed_rows[-1]
+                    age = max(0, time.time() - (int(last_closed["time"]) + seconds))
+                    max_age = max(90, seconds * 5)
+                    if age > max_age:
+                        raise RuntimeError(
+                            "Устаревшие котировки: последняя закрытая свеча старше " +
+                            str(int(age)) + " сек."
+                        )
+                    signal = analyze_rows(closed_rows)
+                    return {
+                        "symbol": item["symbol"], "name": item["name"],
+                        "signal": signal["signal"], "strength": signal["strength"],
+                        "score": signal["score"], "price": signal["price"],
+                        "payout": item.get("payout"),
+                        "candle_time": signal["candleTime"],
+                        "candle_age_seconds": round(age),
+                        "candles": len(closed_rows),
+                        "reasons": signal["reasons"]
+                    }
+                except Exception as exc:
+                    last_error = str(exc)[:140]
+            return {
+                "symbol": item["symbol"], "name": item["name"],
+                "signal": "NO_DATA", "strength": 0, "error": last_error
+            }
 
-        # Short-timeframe candles are aggregated from the read-only broker tick
-        # stream. Longer timeframes use broker-native candle history. Keep each
-        # path bounded to avoid overwhelming the single broker websocket.
-        workers = 4 if seconds >= 60 else 8
+        # One retry per asset, stale-candle rejection and bounded parallelism
+        # prevent a cached/partial response from becoming a false signal.
+        workers = 3 if seconds >= 60 else 6
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [pool.submit(scan_one, item) for item in subset]
             for future in as_completed(futures):
                 results.append(future.result())
 
-        results.sort(key=lambda x: (x["signal"] not in ("BUY", "SELL"), -x.get("confidence", 0)))
+        results.sort(key=lambda x: (
+            x["signal"] not in ("BUY", "SELL"),
+            -x.get("strength", 0),
+            -x.get("score", 0)
+        ))
         return jsonify({
             "scanned": len(results), "total": len(items),
             "buy": sum(x["signal"] == "BUY" for x in results),
             "sell": sum(x["signal"] == "SELL" for x in results),
-            "signals": sum(x["signal"] in ("BUY", "SELL") for x in results),
+            "wait": sum(x["signal"] == "WAIT" for x in results),
             "no_data": sum(x["signal"] == "NO_DATA" for x in results),
+            "signals": sum(x["signal"] in ("BUY", "SELL") for x in results),
+            "interval": interval, "freshness_checked": True,
             "results": results, "provider": "Pocket Option WebSocket"
         })
     except Exception as exc:
