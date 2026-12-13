@@ -368,7 +368,7 @@ class DemoAutoAgent:
                             "last_message": "Лучший рынок: " + candidate["asset"] + " · " +
                                 candidate["timeframe"] + " · " + candidate["signal"] +
                                 " · фильтр " + str(candidate["quality_score"]) + "/100 · " +
-                                "OOS " + str(candidate["validation"].get("win_rate")) + "% (нужно ≥85%, минимум 30 сделок).
+                                "OOS " + str(candidate["validation"].get("win_rate")) + "% (нужно ≥85%, минимум 30 сделок)." 
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
