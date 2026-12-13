@@ -530,7 +530,7 @@ class DemoAutoAgent:
                     })
                 except Exception as stats_exc:
                     with self._lock:
-                        self._state["last_message"] += " · Статистика БД не записана: " + str(stats_exc)[:100]
+                        self._state["last_message"] += " · Не удалось обновить статистику сессии: " + str(stats_exc)[:100]
                 if hit_loss_limit:
                     self.stop("Достигнут лимит убытка за сессию ($" + format(self.snapshot()["daily_loss"], ".2f") + ").")
                     break
