@@ -36,3 +36,9 @@
 .agent-stake-control input{width:112px;background:#0b141e;border:1px solid #2a394b;border-radius:5px;padding:10px;color:#e1e9f2;font:11px var(--mono);outline:none}
 .agent-stake-control input:focus{border-color:#39b987}
 .agent-stake-control input:disabled{opacity:.55}
+
+.agent-performance{margin-top:18px;padding-top:16px;border-top:1px solid var(--line,#263244)}
+.performance-list{display:grid;gap:8px;margin-top:12px}
+.performance-row{display:grid;grid-template-columns:minmax(120px,1fr) auto;gap:4px 12px;padding:10px 12px;border:1px solid var(--line,#263244);border-radius:9px}
+.performance-row small{grid-column:1/-1;color:var(--muted,#8b98a9)}
+.performance-row b{font-family:var(--mono,monospace);font-size:12px}
