@@ -127,9 +127,9 @@
         </div>
         <div class="agent-grid">
           <div class="agent-stat"><small>СОСТОЯНИЕ</small><b id="agentState">ОСТАНОВЛЕН</b></div>
-          <div class="agent-stat"><small>СДЕЛКИ СЕГОДНЯ</small><b id="agentTrades">0 / 10</b></div>
+          <div class="agent-stat"><small>СДЕЛКИ В СЕССИИ</small><b id="agentTrades">0 / 10</b></div>
           <div class="agent-stat"><small>WIN / LOSS / DRAW</small><b id="agentResults">0 / 0 / 0</b></div>
-          <div class="agent-stat"><small>ДНЕВНОЙ УБЫТОК</small><b id="agentLoss">$0.00 / $5.00</b></div>
+          <div class="agent-stat"><small>УБЫТОК В СЕССИИ</small><b id="agentLoss">$0.00 / $5.00</b></div>
         </div>
         <div class="agent-key-row"><label for="agentKey">КЛЮЧ УПРАВЛЕНИЯ (NOVA_AGENT_CONTROL_KEY В RENDER)</label><input id="agentKey" type="password" autocomplete="off" placeholder="Введи ключ, заданный в Render"></div>
         <div class="agent-controls">
@@ -139,7 +139,7 @@
         </div>
         <div class="agent-message" id="agentMessage">Для запуска требуется подключённая авторизованная DEMO-сессия Pocket Option.</div>
         <div class="agent-history" id="agentHistory"><span class="muted">История автоматических сделок появится здесь.</span></div>
-        <p class="agent-safety">Лимиты: фиксированная ставка $1 • максимум 10 сделок в день • стоп при $5 убытка • стоп после 3 убытков подряд • одна открытая сделка • пауза 60 секунд. При потере соединения агент останавливается.</p>
+        <p class="agent-safety">Лимиты: фиксированная ставка $1 • максимум 10 сделок за сессию • стоп при $5 убытка за сессию • стоп после 3 убытков подряд • одна открытая сделка • пауза 60 секунд. При потере соединения агент останавливается.</p>
       </section>
 
       <section class="method-strip panel" id="method">
