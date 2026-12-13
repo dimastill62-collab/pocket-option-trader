@@ -276,7 +276,25 @@ class PocketOptionWebSocketClient:
     def ticks_for(self, symbol, limit=1000):
         return list(self._ticks[self.normalize_symbol(symbol)])[-int(limit):]
 
+    async def _subscribe(self, symbol, period):
+        asset = self.normalize_symbol(symbol)
+        key = (asset, int(period))
+        if key in self.subscriptions:
+            return
+        await self.ws.send_str("42" + json.dumps(
+            ["changeSymbol", {"asset": asset, "period": int(period)}],
+            separators=(",", ":")
+        ))
+        await self.ws.send_str("42" + json.dumps(["subfor", asset], separators=(",", ":")))
+        self.subscriptions.add(key)
+
     def ticks(self, symbol, limit=1000):
+        if self.is_connected():
+            try:
+                self._submit(self._subscribe(symbol, 1), timeout=8)
+                time.sleep(0.35)
+            except Exception:
+                pass
         return self.ticks_for(symbol, limit)
 
     def candles(self, symbol, period=60, count=240, timeout=25):
@@ -292,8 +310,7 @@ class PocketOptionWebSocketClient:
         idx = self.request_index
         fut = self.loop.create_future()
         self.history_waiters[idx] = (key, fut)
-        await self.ws.send_str("42" + json.dumps(["changeSymbol", {"asset": asset, "period": period}], separators=(",", ":")))
-        await self.ws.send_str("42" + json.dumps(["subfor", asset], separators=(",", ":")))
+        await self._subscribe(asset, period)
         await asyncio.sleep(0.5)
         now = int(time.time())
         payload = {"asset": asset, "index": idx, "time": (now // period) * period,
