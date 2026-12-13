@@ -247,6 +247,9 @@ class PocketOptionWebSocketClient:
             for item in rows[:3]:
                 if isinstance(item, dict):
                     sample.append({k: item.get(k) for k in ("id", "asset", "symbol", "code", "name", "title", "isEnabled", "enabled", "type") if k in item})
+                elif isinstance(item, (list, tuple)):
+                    # Asset catalog rows are public market metadata, not credentials.
+                    sample.append([str(v)[:100] if isinstance(v, (str, int, float, bool)) or v is None else type(v).__name__ for v in item[:12]])
                 else:
                     sample.append(type(item).__name__)
             logger.warning("PO updateAssets parsed: payload_type=%s payload_keys=%s rows=%s sample=%s",
