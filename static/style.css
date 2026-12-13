@@ -22,3 +22,5 @@ select{background:#0b1423;border-color:#2b3a54;color:#e3eaf8}select:focus{border
 footer{border-color:#26344c}footer>span{color:#8997ad}
 
 #tvChart{width:100%;min-height:500px;overflow:hidden;border-radius:10px}#tvChart[hidden],#chart[hidden]{display:none!important}.tradingview-widget-container{width:100%;min-height:500px}.tradingview-widget-copyright{font-size:10px;text-align:right;padding:5px;color:#8290a8}.tradingview-widget-copyright a{color:#8294ff}
+
+.panel-actions{display:flex;gap:8px;flex-wrap:wrap}.scan-results{margin-top:16px;max-height:360px;overflow:auto}.scan-summary{position:sticky;top:0;padding:10px;background:var(--panel,#151a24);z-index:1}.scan-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:9px 4px;border-bottom:1px solid rgba(140,155,180,.14)}.scan-row b{font-family:inherit}.scan-row .green{color:#39c98a}.scan-row .red{color:#ff6678}
