@@ -444,8 +444,12 @@ class PocketOptionWebSocketClient:
         await self._subscribe(asset, period)
         await asyncio.sleep(0.5)
         now = int(time.time())
+        # Pocket Option interprets offset as a time span in seconds, not a candle count.
+        # The old max(count, 900) requested only 15 minutes for M1 (about 16 bars),
+        # which made every OTC asset fail the 30-closed-candle scanner requirement.
+        history_span_seconds = max(int(count) * period, 900)
         payload = {"asset": asset, "index": idx, "time": (now // period) * period,
-                   "offset": max(int(count), 900), "period": period}
+                   "offset": history_span_seconds, "period": period}
         await self.ws.send_str("42" + json.dumps(["loadHistoryPeriod", payload], separators=(",", ":")))
         try:
             return await asyncio.wait_for(fut, timeout=timeout)
