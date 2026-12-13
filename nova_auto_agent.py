@@ -226,6 +226,13 @@ class DemoAutoAgent:
             side, score = "SELL", sell_score
         else:
             side, score = "WAIT", max(buy_score, sell_score)
+        if side in ("BUY", "SELL"):
+            rsi_center = 60.0 if side == "BUY" else 40.0
+            rsi_quality = max(0.0, 1.0 - abs(rsi_value - rsi_center) / 8.0) * 5.0
+            adx_quality = min(max(adx - 18.0, 0.0), 22.0) * 0.35
+            body_quality = min(max(body_atr - 0.30, 0.0), 1.20) * 3.0
+            extension_quality = max(0.0, 1.20 - extension) / 1.20 * 3.0
+            score = min(100, 80 + int(rsi_quality + adx_quality + body_quality + extension_quality))
         return {
             "signal": side, "quality_score": int(score), "rsi": round(rsi_value, 2),
             "adx": round(adx, 2), "atr": atr, "body_atr": round(body_atr, 3),
