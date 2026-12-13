@@ -128,7 +128,7 @@
         </div>
         <div class="agent-grid">
           <div class="agent-stat"><small>СОСТОЯНИЕ</small><b id="agentState">ОСТАНОВЛЕН</b></div>
-          <div class="agent-stat"><small>СДЕЛКИ В СЕССИИ</small><b id="agentTrades">0 / 10</b></div>
+          <div class="agent-stat"><small>СДЕЛКИ В СЕССИИ</small><b id="agentTrades">0 / 5</b></div>
           <div class="agent-stat"><small>WIN / LOSS / DRAW</small><b id="agentResults">0 / 0 / 0</b></div>
           <div class="agent-stat"><small>УБЫТОК В СЕССИИ</small><b id="agentLoss">$0.00 / $5.00</b></div>
         </div>
@@ -136,6 +136,7 @@
         <div class="agent-controls">
           <div><small>РЕЖИМ ВЫБОРА РЫНКА</small><strong id="agentSelection">AUTO · поиск лучшего OTC-сигнала · 5s–1m</strong></div>
           <label class="agent-stake-control" for="agentStake"><small>СУММА ОДНОЙ СДЕЛКИ · USD</small><input id="agentStake" type="number" min="1" max="100" step="1" value="1" inputmode="decimal"></label>
+          <label class="agent-stake-control" for="agentMaxTrades"><small>КОЛИЧЕСТВО СДЕЛОК ЗА СЕССИЮ</small><select id="agentMaxTrades"><option value="1">1 сделка</option><option value="3">3 сделки</option><option value="5" selected>5 сделок</option><option value="10">10 сделок</option><option value="15">15 сделок</option><option value="20">20 сделок</option></select></label>
           <button class="agent-start" id="agentStart" type="button">ЗАПУСТИТЬ DEMO-АГЕНТА</button>
           <button class="agent-stop" id="agentStop" type="button" disabled>ОСТАНОВИТЬ</button>
         </div>
@@ -146,7 +147,7 @@
           <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">SESSION MEMORY</span></div>
           <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. Хранится в памяти до перезапуска сервиса.</span></div>
         </div>
-        <p class="agent-safety">Сканирование идёт партиями по 12 OTC-активов на четырёх таймфреймах: 5s, 15s, 30s и 1m; каталог обходится по кругу. Приоритет — качество сигнала, выплата используется только как дополнительный критерий. Оценка 80/100 — не вероятность выигрыша. Лимиты: до 10 сделок • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
+        <p class="agent-safety">Сканирование идёт партиями по 12 OTC-активов на четырёх таймфреймах: 5s, 15s, 30s и 1m; каталог обходится по кругу. Приоритет — качество сигнала, выплата используется только как дополнительный критерий. Оценка 80/100 — не вероятность выигрыша. Лимиты: выбранное количество сделок (1–20) • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
       </section>
 
       <section class="method-strip panel" id="method">
