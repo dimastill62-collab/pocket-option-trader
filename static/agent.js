@@ -44,7 +44,11 @@ function renderAgentState(data) {
     : agentMessage + " · " + details.join(" · ");
   agentEl("agentStart").disabled = !!data.running || !demo;
   agentEl("agentStop").disabled = !data.running;
-  agentEl("agentSelection").textContent = (selectedSymbol || "Актив не выбран") + " · " + agentEl("interval").value;
+  const best = data.best_candidate;
+  agentEl("agentSelection").textContent = best
+    ? "AUTO · " + best.asset + " · " + best.timeframe + " · " + best.signal + " · " + best.quality_score + "/100"
+    : "AUTO · сканирование OTC · 5s–1m" + (data.scanned_markets ? " · проверено " + data.scanned_markets : "");
+  if (data.stake) agentEl("agentStake").value = Number(data.stake).toFixed(2).replace(/\\.00$/, "");
 
   const history = agentEl("agentHistory");
   history.innerHTML = "";
@@ -84,9 +88,15 @@ agentEl("agentStart").addEventListener("click", async () => {
   button.disabled = true;
   button.textContent = "ПРОВЕРКА DEMO…";
   try {
+    const stake = Number(agentEl("agentStake").value);
+    if (!Number.isFinite(stake) || stake < 1 || stake > 100) {
+      throw new Error("Сумма сделки должна быть от $1 до $100.");
+    }
     await agentRequest("/api/agent/start", "POST", {
-      asset: selectedSymbol,
-      timeframe: agentEl("interval").value
+      asset: "AUTO",
+      timeframe: "AUTO",
+      stake,
+      auto_select: true
     });
   } catch (error) {
     agentEl("agentMessage").textContent = error.message;
