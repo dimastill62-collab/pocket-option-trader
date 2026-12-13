@@ -123,11 +123,34 @@ def get_broker_client():
         try:
             from BinaryOptionsToolsV2.pocketoption import PocketOption
             BROKER_CLIENT = PocketOption(credential)
-            if not BROKER_CLIENT.is_connected() or not BROKER_CLIENT.is_ssid_valid():
-                raise RuntimeError("Брокер не подтвердил сессию через торговый коннектор.")
+
+            # BinaryOptionsToolsV2 establishes its sync client on a background
+            # loop. Give the handshake time to finish before checking status.
+            deadline = time.monotonic() + 15
+            connected = False
+            ssid_valid = False
+            while time.monotonic() < deadline:
+                try:
+                    connected = bool(BROKER_CLIENT.is_connected())
+                    ssid_valid = bool(BROKER_CLIENT.is_ssid_valid())
+                except Exception:
+                    connected = False
+                    ssid_valid = False
+                if connected and ssid_valid:
+                    break
+                time.sleep(0.5)
+
+            if not connected or not ssid_valid:
+                raise RuntimeError(
+                    "Pocket Option не подтвердил соединение/SSID за 15 секунд."
+                )
+
+            demo_confirmed = BROKER_CLIENT.is_demo() is True
             logger = app.logger
-            logger.warning("NOVA broker bridge ready: connected=%s demo_confirmed=%s",
-                           BROKER_CLIENT.is_connected(), BROKER_CLIENT.is_demo() is True)
+            logger.warning(
+                "NOVA broker bridge ready: connected=%s ssid_valid=%s demo_confirmed=%s",
+                connected, ssid_valid, demo_confirmed
+            )
             return BROKER_CLIENT
         except Exception as exc:
             if BROKER_CLIENT is not None:
