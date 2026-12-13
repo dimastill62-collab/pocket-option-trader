@@ -475,7 +475,7 @@ class DemoAutoAgent:
                     raise RuntimeError("Не удалось однозначно подтвердить результат сделки; агент остановлен.")
                 if profit is None:
                     if outcome == "loss":
-                        loss_amount, profit_for_accounting = 1.0, -1.0
+                        loss_amount, profit_for_accounting = state["stake"], -state["stake"]
                     else:
                         loss_amount, profit_for_accounting = 0.0, 0.0
                 else:
