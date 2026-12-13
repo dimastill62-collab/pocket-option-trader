@@ -40,7 +40,7 @@ class PocketOptionWebSocketClient:
         self.last_message_at = 0.0
         self.last_error = None
         self.assets = []
-        self.ticks = defaultdict(lambda: deque(maxlen=5000))
+        self._ticks = defaultdict(lambda: deque(maxlen=5000))
         self.history = {}
         self.history_waiters = {}
         self.request_index = 0
@@ -174,7 +174,7 @@ class PocketOptionWebSocketClient:
                         t = float(stamp or time.time())
                         if t > 10**12:
                             t /= 1000
-                        self.ticks[str(symbol)].append((t, p))
+                        self._ticks[str(symbol)].append((t, p))
                 except (TypeError, ValueError):
                     pass
         elif name in ("updateHistoryNewFast", "updateHistory", "history", "history/success",
@@ -239,8 +239,8 @@ class PocketOptionWebSocketClient:
             self.history[key] = sorted(unique.values(), key=lambda x: x["time"])[-5000:]
         if idx is not None:
             waiter = self.history_waiters.get(int(idx))
-            if waiter and not waiter.done():
-                waiter.set_result(self.history[key])
+            if waiter and not waiter[1].done():
+                waiter[1].set_result(self.history[key])
 
     @staticmethod
     def normalize_symbol(symbol):
@@ -274,7 +274,7 @@ class PocketOptionWebSocketClient:
         raise PocketOptionWebSocketError("AUTH принят, но updateAssets не получен.")
 
     def ticks_for(self, symbol, limit=1000):
-        return list(self.ticks[self.normalize_symbol(symbol)])[-int(limit):]
+        return list(self._ticks[self.normalize_symbol(symbol)])[-int(limit):]
 
     def ticks(self, symbol, limit=1000):
         return self.ticks_for(symbol, limit)
