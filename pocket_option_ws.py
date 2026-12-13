@@ -21,13 +21,21 @@ class PocketOptionWebSocketClient:
     DEFAULT_WS_URL = "wss://demo-api-eu.po.market/socket.io/?EIO=4&transport=websocket"
 
     def __init__(self, token, uid, lang="ru", current_url="cabinet", ws_url=None):
+        # Current Pocket Option browser AUTH dialect for this endpoint:
+        # {"session": "...", "isDemo": 1, "uid": 123, "platform": 2,
+        #  "isFastHistory": true, "isOptimized": true}
         self.token = str(token).strip()
         self.uid = str(uid).strip()
         self.lang = str(lang or "ru").strip()
         self.current_url = str(current_url or "cabinet").strip()
         self.ws_url = str(ws_url or self.DEFAULT_WS_URL).strip()
+        try:
+            self.platform = int(os.environ.get("POCKET_OPTION_PLATFORM", "2"))
+            self.is_demo_auth = str(os.environ.get("POCKET_OPTION_IS_DEMO", "1")).strip().lower() in ("1", "true", "yes")
+        except (TypeError, ValueError):
+            raise PocketOptionWebSocketError("Проверь POCKET_OPTION_PLATFORM и POCKET_OPTION_IS_DEMO в Render Environment.")
         if not self.token or not self.uid:
-            raise PocketOptionWebSocketError("Нужны sessionToken и uid из браузерного AUTH.")
+            raise PocketOptionWebSocketError("Нужны session из AUTH и uid из того же браузерного AUTH.")
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self._run_loop, daemon=True, name="po-ws-loop")
         self.thread.start()
@@ -93,11 +101,12 @@ class PocketOptionWebSocketClient:
             raise PocketOptionWebSocketError("Не подтверждён Socket.IO CONNECT.")
         self.reader_task = asyncio.create_task(self._reader())
         auth = {
-            "sessionToken": self.token,
-            "uid": self.uid,
-            "lang": self.lang,
-            "currentUrl": self.current_url,
-            "isChart": 1,
+            "session": self.token,
+            "isDemo": 1 if self.is_demo_auth else 0,
+            "uid": int(self.uid),
+            "platform": self.platform,
+            "isFastHistory": True,
+            "isOptimized": True,
         }
         await self.ws.send_str("42" + json.dumps(["auth", auth], separators=(",", ":"), ensure_ascii=False))
         deadline = time.monotonic() + 25
@@ -172,11 +181,11 @@ class PocketOptionWebSocketClient:
             self.authenticated = False
 
     async def _event(self, name, data):
-        if name in ("auth/success", "successauth", "successAuth"):
+        if name in ("auth/success", "successauth", "successAuth", "authenticated", "user_ready"):
             self.authenticated = True
             self.connected = True
             self.last_error = None
-        elif name in ("auth/fail", "auth/error", "NotAuthorized"):
+        elif name in ("auth/fail", "auth/error", "auth_error", "NotAuthorized"):
             self.last_error = "Pocket Option отклонил AUTH."
         elif name == "updateAssets":
             rows = data if isinstance(data, list) else (data.get("assets", []) if isinstance(data, dict) else [])
