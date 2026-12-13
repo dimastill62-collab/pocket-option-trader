@@ -45,9 +45,19 @@ function renderAgentState(data) {
   agentEl("agentStart").disabled = !!data.running || !demo;
   agentEl("agentStop").disabled = !data.running;
   const best = data.best_candidate;
+  const validation = best && best.validation;
   agentEl("agentSelection").textContent = best
-    ? "AUTO · " + best.asset + " · " + best.timeframe + " · " + best.signal + " · " + best.quality_score + "/100"
+    ? "AUTO · " + best.asset + " · " + best.timeframe + " · " + best.signal + " · фильтр " +
+      best.quality_score + "/100 · walk-forward " + validation.win_rate + "% (" +
+      validation.wins + "W/" + validation.losses + "L/" + validation.draws + "D)"
     : "AUTO · сканирование OTC · 5s–1m" + (data.scanned_markets ? " · проверено " + data.scanned_markets : "");
+  const accuracy = data.accuracy_summary || {};
+  const accuracyEl = agentEl("agentAccuracy");
+  if (accuracyEl) {
+    accuracyEl.textContent = "WALK-FORWARD OOS · PASS " + (accuracy.pass || 0) +
+      " · WEAK " + (accuracy.weak || 0) + " · МАЛО ДАННЫХ " + (accuracy.insufficient || 0) +
+      " · минимум 8 проверочных исходов; DRAW исключается из WIN RATE";
+  }
 
   const perfStorage = agentEl("performanceStorage");
   if (perfStorage) perfStorage.textContent = data.performance_storage || "SESSION MEMORY";
