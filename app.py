@@ -484,57 +484,60 @@ def stream_api():
         return jsonify({"error": "Актив не найден в OTC-каталоге Pocket Option."}), 400
 
     def generate():
-        stream = None
         try:
-            client = get_client()
-            stream = client.get_candles_live(
-                symbol, TIMEFRAMES[interval], hours=2.0, max_rows=240
-            )
-            for closed, forming in stream:
-                rows = [normalize_candle(x) for x in (closed or [])]
-                rows.sort(key=lambda x: x["time"])
-                chart_rows = list(rows)
-                live_price = rows[-1]["close"] if rows else None
-                if forming:
-                    current = normalize_candle(forming)
-                    live_price = current["close"]
-                    if chart_rows and chart_rows[-1]["time"] == current["time"]:
-                        chart_rows[-1] = current
-                    else:
-                        chart_rows.append(current)
-                payload = {
-                    "symbol": symbol, "interval": interval,
-                    "price": live_price, "candles": chart_rows[-100:],
-                    "provider": "Pocket Option WebSocket • live candle stream",
-                    "marketSource": "pocket-option-otc",
-                    "updatedAt": datetime.now(timezone.utc).isoformat()
-                }
-                if len(rows) >= 30:
-                    payload.update(analyze_rows(rows))
-                    payload["price"] = live_price
-                    try:
-                        payload["payout"] = client.payout(symbol)
-                    except Exception:
+            seconds = TIMEFRAMES[interval]
+            last_signature = None
+            # Use the same broker-native candle loader as analysis and the DEMO agent.
+            # The old read-only stream path returned only a short rolling window (often
+            # 15 bars), which kept the terminal below the 120-bar validation threshold.
+            while True:
+                rows = get_candles(symbol, interval, 240)
+                rows = sorted(
+                    (normalize_candle(row) for row in (rows or [])),
+                    key=lambda row: row["time"]
+                )
+                now = time.time()
+                closed_rows = [row for row in rows if row["time"] + seconds <= now]
+                live_row = rows[-1] if rows else None
+                live_price = live_row["close"] if live_row else None
+                chart_rows = rows[-100:]
+
+                signature = (
+                    len(rows),
+                    live_row["time"] if live_row else None,
+                    live_row["close"] if live_row else None
+                )
+                if signature != last_signature:
+                    payload = {
+                        "symbol": symbol, "interval": interval,
+                        "price": live_price, "candles": chart_rows,
+                        "provider": "Pocket Option broker-native candles",
+                        "marketSource": "pocket-option-otc",
+                        "updatedAt": datetime.now(timezone.utc).isoformat()
+                    }
+                    if len(closed_rows) >= 30:
+                        payload.update(analyze_rows(closed_rows))
+                        payload["price"] = live_price
+                        payload["candles"] = chart_rows
                         payload["payout"] = None
-                else:
-                    payload.update({
-                        "signal": "WAIT", "confidence": 0, "rsi": None,
-                        "ema9": None, "ema21": None, "ema50": None,
-                        "macd": None, "macdSignal": None,
-                        "reasons": ["Получаем историю свечей от брокера."]
-                    })
-                yield "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+                    else:
+                        payload.update({
+                            "signal": "WAIT", "confidence": 0, "rsi": None,
+                            "ema9": None, "ema21": None, "ema50": None,
+                            "macd": None, "macdSignal": None,
+                            "reasons": [
+                                "Получаем закрытые свечи от брокера: " +
+                                str(len(closed_rows)) + "/120."
+                            ]
+                        })
+                    yield "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+                    last_signature = signature
+                time.sleep(2)
         except GeneratorExit:
             raise
         except Exception as exc:
-            message = {"error": str(exc)[:300], "provider": "Pocket Option WebSocket"}
+            message = {"error": str(exc)[:300], "provider": "Pocket Option broker-native candles"}
             yield "event: feed_error\ndata: " + json.dumps(message, ensure_ascii=False) + "\n\n"
-        finally:
-            if stream is not None:
-                try:
-                    stream.close()
-                except Exception:
-                    pass
 
     return Response(
         generate(), mimetype="text/event-stream",
