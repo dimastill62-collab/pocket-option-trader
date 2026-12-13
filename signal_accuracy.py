@@ -63,7 +63,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=8,
     for index in positions:
         outcome = _outcome(rows, index, signal_fn, min_score)
         if outcome:
-            historical_stats[outcome + "s"] += 1
+            historical_stats[{"win": "wins", "loss": "losses", "draw": "draws"}[outcome]] += 1
 
     for fold_index in range(fold_count):
         segment = oos_positions[fold_index * fold_size:(fold_index + 1) * fold_size]
@@ -73,8 +73,8 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=8,
         for index in segment:
             outcome = _outcome(rows, index, signal_fn, min_score)
             if outcome:
-                fold_stats[outcome + "s"] += 1
-                oos_stats[outcome + "s"] += 1
+                fold_stats[{"win": "wins", "loss": "losses", "draw": "draws"}[outcome]] += 1
+                oos_stats[{"win": "wins", "loss": "losses", "draw": "draws"}[outcome]] += 1
         fold_rows.append({"fold": fold_index + 1, **_metrics(fold_stats)})
 
     oos = _metrics(oos_stats)
