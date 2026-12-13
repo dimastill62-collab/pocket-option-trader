@@ -37,7 +37,7 @@ class DemoAutoAgent:
             "daily_loss": 0.0, "net_profit": 0.0, "consecutive_losses": 0, "open_trade": None,
             "last_signal": None, "last_candle": None, "last_trade_at": None,
             "last_message": "Агент остановлен. Нужна авторизованная DEMO-сессия.",
-            "history": [], "started_at": None
+            "history": [], "started_at": None, "first_entry_due_at": None, "first_entry_pending": False
         }
 
     def configure(self, get_client, get_markets, get_candles, analyze):
@@ -77,7 +77,9 @@ class DemoAutoAgent:
                 "running": True, "asset": asset, "timeframe": timeframe,
                 "expiry_seconds": TIMEFRAME_SECONDS[timeframe],
                 "started_at": datetime.now(timezone.utc).isoformat(),
-                "last_message": "DEMO подтверждён. Ожидаем новую закрытую свечу."
+                "first_entry_due_at": time.time() + ENTRY_DELAY_SECONDS,
+                "first_entry_pending": True,
+                "last_message": "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
             })
             self._thread = threading.Thread(target=self._run, daemon=True, name="nova-demo-agent")
             self._thread.start()
@@ -240,6 +242,13 @@ class DemoAutoAgent:
                     self.stop("Достигнут лимит последовательных убытков.")
                     break
 
+                first_entry_check = bool(state.get("first_entry_pending"))
+                if first_entry_check:
+                    remaining = float(state.get("first_entry_due_at") or 0) - time.time()
+                    if remaining > 0:
+                        self._stop.wait(min(remaining, 1.0))
+                        continue
+
                 raw_rows = self._get_candles(state["asset"], state["timeframe"], 240)
                 rows = self._closed_candles(raw_rows, state["timeframe"])
                 if len(rows) < MIN_CLOSED_CANDLES:
@@ -250,6 +259,12 @@ class DemoAutoAgent:
                         )
                     self._stop.wait(5)
                     continue
+
+                if first_entry_check:
+                    with self._lock:
+                        self._state["first_entry_pending"] = False
+                        self._state["last_message"] = "10 секунд после запуска прошло. Выполняем первую проверку OTC-сигнала."
+                    state = self.snapshot()
 
                 signal = self._quality_signal(rows)
                 candle_key = str(signal.get("candleTime") or rows[-1].get("time"))
@@ -284,16 +299,24 @@ class DemoAutoAgent:
                     self._stop.wait(2)
                     continue
 
-                # Wait 10 seconds after the closed-bar signal, then re-fetch and revalidate.
-                with self._lock:
-                    self._state["last_message"] = (
-                        signal["signal"] + " подтверждён (" + str(signal["quality_score"]) +
-                        "/100). Повторная проверка через 10 секунд."
-                    )
-                if self._stop.wait(ENTRY_DELAY_SECONDS):
-                    break
-                if self._stop.is_set():
-                    break
+                # The launch delay already elapsed for the first entry; later entries wait
+                # 10 seconds after a signal before a fresh validation.
+                if first_entry_check:
+                    with self._lock:
+                        self._state["last_message"] = (
+                            "Первая проверка через 10 секунд: " + signal["signal"] +
+                            " (" + str(signal["quality_score"]) + "/100). Проверяем котировки перед DEMO-входом."
+                        )
+                else:
+                    with self._lock:
+                        self._state["last_message"] = (
+                            signal["signal"] + " подтверждён (" + str(signal["quality_score"]) +
+                            "/100). Повторная проверка через 10 секунд."
+                        )
+                    if self._stop.wait(ENTRY_DELAY_SECONDS):
+                        break
+                    if self._stop.is_set():
+                        break
 
                 client = self._get_client()
                 if not client.is_connected() or client.is_demo() is not True:
