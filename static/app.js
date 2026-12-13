@@ -82,7 +82,7 @@ function startLiveStream(){
  $('signalText').textContent='СБОР ДАННЫХ';$('signalIcon').textContent='…';
  $('updated').textContent='НАКАПЛИВАЕМ СЕКУНДНЫЕ СВЕЧИ';$('source').textContent='OTCFeed live sampled stream';
  liveSource=new EventSource('/api/live-stream?symbol='+encodeURIComponent(symbol));
- liveSource.addEventListener('tick',(event)=>{
+ const handleStreamUpdate=(event)=>{
   try{
    const p=JSON.parse(event.data), ts=parseStreamTime(p.at??p.timestamp??p.time), price=Number(p.close??p.price);
    if(!Number.isFinite(price)||price<=0)return;
@@ -96,6 +96,9 @@ function startLiveStream(){
    if(liveCandles.length<60)$('signalText').textContent='СБОР '+Math.max(0,needed);
   }catch(e){}
  };
+ // OTCFeed currently emits ordinary SSE "message" events; also accept named "tick" events for compatibility.
+ liveSource.onmessage=handleStreamUpdate;
+ liveSource.addEventListener('tick',handleStreamUpdate);
  liveSource.onerror=()=>{$('updated').textContent='ПЕРЕПОДКЛЮЧЕНИЕ К OTCFEED...'};
 }
 async function analyze(){
