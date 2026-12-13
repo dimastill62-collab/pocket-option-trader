@@ -1,10 +1,11 @@
 import os
+import json
 import time
 import threading
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, Response
 
 app = Flask(__name__)
 
@@ -314,6 +315,74 @@ def candles_api():
         })
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 400
+
+
+@app.get("/api/stream")
+def stream_api():
+    symbol = request.args.get("symbol", "")
+    interval = request.args.get("interval", "1m")
+    if interval not in TIMEFRAMES:
+        return jsonify({"error": "Неподдерживаемый таймфрейм."}), 400
+    if symbol not in {x["symbol"] for x in markets()}:
+        return jsonify({"error": "Актив не найден в OTC-каталоге Pocket Option."}), 400
+
+    def generate():
+        stream = None
+        try:
+            client = get_client()
+            stream = client.get_candles_live(
+                symbol, TIMEFRAMES[interval], hours=2.0, max_rows=240
+            )
+            for closed, forming in stream:
+                rows = [normalize_candle(x) for x in (closed or [])]
+                rows.sort(key=lambda x: x["time"])
+                chart_rows = list(rows)
+                live_price = rows[-1]["close"] if rows else None
+                if forming:
+                    current = normalize_candle(forming)
+                    live_price = current["close"]
+                    if chart_rows and chart_rows[-1]["time"] == current["time"]:
+                        chart_rows[-1] = current
+                    else:
+                        chart_rows.append(current)
+                payload = {
+                    "symbol": symbol, "interval": interval,
+                    "price": live_price, "candles": chart_rows[-100:],
+                    "provider": "Pocket Option WebSocket • live candle stream",
+                    "marketSource": "pocket-option-otc",
+                    "updatedAt": datetime.now(timezone.utc).isoformat()
+                }
+                if len(rows) >= 30:
+                    payload.update(analyze_rows(rows))
+                    payload["price"] = live_price
+                    try:
+                        payload["payout"] = client.payout(symbol)
+                    except Exception:
+                        payload["payout"] = None
+                else:
+                    payload.update({
+                        "signal": "WAIT", "confidence": 0, "rsi": None,
+                        "ema9": None, "ema21": None, "ema50": None,
+                        "macd": None, "macdSignal": None,
+                        "reasons": ["Получаем историю свечей от брокера."]
+                    })
+                yield "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+        except GeneratorExit:
+            raise
+        except Exception as exc:
+            message = {"error": str(exc)[:300], "provider": "Pocket Option WebSocket"}
+            yield "event: feed_error\ndata: " + json.dumps(message, ensure_ascii=False) + "\n\n"
+        finally:
+            if stream is not None:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+
+    return Response(
+        generate(), mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
 
 
 @app.get("/api/analyze")
