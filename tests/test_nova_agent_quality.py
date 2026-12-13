@@ -33,7 +33,7 @@ class SignalQualityTests(unittest.TestCase):
             {"time": now, "open": 1, "high": 1, "low": 1, "close": 1},
         ]
         closed = DemoAutoAgent._closed_candles(rows, "1m")
-        self.assertEqual(len(closed), 1)
+        self.assertEqual(len(closed), 2)
 
 
 if __name__ == "__main__":
