@@ -172,7 +172,15 @@ async function scan(){
    row.append(n,side,conf);row.addEventListener("click",()=>selectAsset(x.symbol));$("scanResults").appendChild(row);
   });
   if(!all.length)$("scanResults").textContent="Нет результатов.";
-  if(meta)meta.textContent="Готово: "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · "+interval+" · только закрытые свечи";
+  const waitRows=all.filter(x=>x.signal==="WAIT");
+  const noDataRows=all.filter(x=>x.signal==="NO_DATA");
+  const scoreCounts={};
+  waitRows.forEach(x=>{const k=String(x.score??0);scoreCounts[k]=(scoreCounts[k]||0)+1});
+  const scoreText=Object.entries(scoreCounts).sort((a,b)=>Number(a[0])-Number(b[0])).map(([k,v])=>k+":"+v).join(" ");
+  const examples=waitRows.slice().sort((a,b)=>Math.abs(b.score||0)-Math.abs(a.score||0)).slice(0,4)
+    .map(x=>(x.symbol||x.name)+" "+(x.score>0?"+":"")+(x.score??0)+"/5").join(" · ");
+  const errors=noDataRows.slice(0,3).map(x=>(x.symbol||"")+": "+(x.error||"нет данных")).join(" · ");
+  if(meta)meta.textContent="Готово: "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · баллы ["+(scoreText||"—")+"]"+(examples?" · ближе всего: "+examples:"")+(errors?" · ошибки: "+errors:"")+" · "+interval+" · только закрытые свечи";
  }catch(e){
   $("scanResults").textContent="Ошибка сканирования после "+all.length+" активов: "+e.message;
   if(meta)meta.textContent="Сканирование прервано на "+all.length+" / "+(total||"неизвестно");
