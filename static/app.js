@@ -91,7 +91,7 @@ function renderSignal(d){
  $("signalArrow").textContent=d.signal==="BUY"?"↗":d.signal==="SELL"?"↘":"—";
  $("signalOrb").className="signal-orb "+d.signal.toLowerCase();
  $("confidence").textContent=(d.strength??0)+" / 100";
- $("confidenceBar").style.width=d.confidence+"%";
+ $("confidenceBar").style.width=(d.strength??0)+"%";
  $("rsi").textContent=d.rsi;
  $("emaTrend").textContent=d.ema9>d.ema21?"BULLISH":d.ema9<d.ema21?"BEARISH":"NEUTRAL";
  $("macdTrend").textContent=d.macd>d.macdSignal?"BULLISH":"BEARISH";
