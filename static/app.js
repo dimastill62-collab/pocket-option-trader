@@ -141,7 +141,8 @@ $("analyzeButton").addEventListener("click",loadDashboard);
 $("scanButton").addEventListener("click",scan);
 $("clock").textContent=new Date().toLocaleTimeString();
 setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString(),1000);
-setInterval(()=>{if(selectedSymbol&&!document.hidden)loadDashboard()},$("interval").value.endsWith("s")?3500:8000);
+function scheduleRefresh(){setTimeout(async()=>{if(selectedSymbol&&!document.hidden)await loadDashboard();scheduleRefresh()},TF_SECONDS[$("interval").value]<60?3500:8000)}
+scheduleRefresh();
 window.addEventListener("resize",()=>{if(lastCandles.length)drawChart(lastCandles)});
 window.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();$("assetSearch").focus()}});
 loadMarkets();
