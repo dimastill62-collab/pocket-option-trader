@@ -2,6 +2,7 @@ import os
 import json
 import time
 import threading
+import hmac
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -521,6 +522,10 @@ def agent_status():
 
 @app.post("/api/agent/start")
 def agent_start():
+    control_key = os.environ.get("NOVA_AGENT_CONTROL_KEY", "").strip()
+    supplied_key = request.headers.get("X-NOVA-Agent-Key", "")
+    if not control_key or not hmac.compare_digest(supplied_key, control_key):
+        return jsonify({"ok": False, "error": "Укажи правильный ключ управления NOVA; он задаётся в Render Environment."}), 403
     body = request.get_json(silent=True) or {}
     try:
         state = agent.start(str(body.get("asset") or ""), str(body.get("timeframe") or "1m"))
@@ -530,6 +535,10 @@ def agent_start():
 
 @app.post("/api/agent/stop")
 def agent_stop():
+    control_key = os.environ.get("NOVA_AGENT_CONTROL_KEY", "").strip()
+    supplied_key = request.headers.get("X-NOVA-Agent-Key", "")
+    if not control_key or not hmac.compare_digest(supplied_key, control_key):
+        return jsonify({"ok": False, "error": "Укажи правильный ключ управления NOVA."}), 403
     return jsonify({"ok": True, "agent": agent.stop("Остановлено пользователем.")})
 
 if __name__ == "__main__":
