@@ -42,6 +42,18 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(result["status"], "INSUFFICIENT_SAMPLE")
         self.assertIsNone(result["win_rate"])
 
+    def test_backtest_respects_timeframe_cooldown(self):
+        rows = self.make_rows()
+
+        def signal(prefix):
+            return {"signal": "BUY", "quality_score": 90}
+
+        fast = walk_forward_validate(rows, signal, timeframe="5s")
+        slow = walk_forward_validate(rows, signal, timeframe="1m")
+        self.assertEqual(fast["cooldown_bars"], 13)
+        self.assertEqual(slow["cooldown_bars"], 2)
+        self.assertLess(fast["sample_count"], slow["sample_count"])
+
     def test_signal_function_never_receives_future_candles(self):
         rows = self.make_rows()
         seen_lengths = []
