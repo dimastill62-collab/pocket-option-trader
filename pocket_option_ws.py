@@ -350,13 +350,18 @@ class PocketOptionWebSocketClient:
             period = 60
         key = (str(symbol), int(period))
         candles.sort(key=lambda x: x["time"])
-        unique = {x["time"]: x for x in candles}
+        # Pocket Option sends a short indexed loadHistoryPeriodFast response
+        # alongside a larger updateHistoryNewFast history packet. Merge by candle
+        # timestamp instead of letting the short response overwrite the full history.
         with self.lock:
-            self.history[key] = sorted(unique.values(), key=lambda x: x["time"])[-5000:]
+            merged = {x["time"]: x for x in self.history.get(key, [])}
+            merged.update({x["time"]: x for x in candles})
+            self.history[key] = sorted(merged.values(), key=lambda x: x["time"])[-5000:]
+            resolved_history = list(self.history[key])
         if idx is not None:
             waiter = self.history_waiters.get(int(idx))
             if waiter and not waiter[1].done():
-                waiter[1].set_result(self.history[key])
+                waiter[1].set_result(resolved_history)
 
     @staticmethod
     def normalize_symbol(symbol):
