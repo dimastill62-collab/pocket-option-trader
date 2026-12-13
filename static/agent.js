@@ -34,13 +34,55 @@ function renderAgentState(data) {
   details.push("КОТИРОВКИ: " + (data.market_data_connected ? "ПОДКЛЮЧЕНЫ" : "НЕТ СОЕДИНЕНИЯ"));
   details.push("БРОКЕР: " + (data.broker_connected ? "ПОДКЛЮЧЕН" : "НЕТ СОЕДИНЕНИЯ"));
   if (data.connection_error) details.push(data.connection_error);
-  const agentMessage = data.last_message || "Агент остановлен.";
+  const lastSignal = data.last_signal;
+  const scoreText = lastSignal && Number.isFinite(Number(lastSignal.quality_score))
+    ? " · КАЧЕСТВО ФИЛЬТРА: " + lastSignal.quality_score + "/100 (не вероятность WIN)"
+    : "";
+  const agentMessage = (data.last_message || "Агент остановлен.") + scoreText;
   agentEl("agentMessage").textContent = data.connection_error
     ? details.join(" · ")
     : agentMessage + " · " + details.join(" · ");
   agentEl("agentStart").disabled = !!data.running || !demo;
   agentEl("agentStop").disabled = !data.running;
-  agentEl("agentSelection").textContent = (selectedSymbol || "Актив не выбран") + " · " + agentEl("interval").value;
+  const best = data.best_candidate;
+  const validation = best && best.validation;
+  agentEl("agentSelection").textContent = best
+    ? "AUTO · " + best.asset + " · " + best.timeframe + " · " + best.signal + " · фильтр " +
+      best.quality_score + "/100 · walk-forward " + validation.win_rate + "% (" +
+      validation.wins + "W/" + validation.losses + "L/" + validation.draws + "D)"
+    : "AUTO · сканирование OTC · 5s–1m" + (data.scanned_markets ? " · проверено " + data.scanned_markets : "");
+  const accuracy = data.accuracy_summary || {};
+  const accuracyEl = agentEl("agentAccuracy");
+  if (accuracyEl) {
+    accuracyEl.textContent = "WALK-FORWARD OOS · PASS " + (accuracy.pass || 0) +
+      " · WEAK " + (accuracy.weak || 0) + " · МАЛО ДАННЫХ " + (accuracy.insufficient || 0) +
+      " · минимум 8 проверочных исходов; DRAW исключается из WIN RATE";
+  }
+
+  const perfStorage = agentEl("performanceStorage");
+  if (perfStorage) perfStorage.textContent = data.performance_storage || "SESSION MEMORY";
+  const perf = agentEl("agentPerformance");
+  if (perf) {
+    perf.innerHTML = "";
+    const stats = data.performance || [];
+    if (!stats.length) {
+      perf.textContent = "Пока нет результатов. Статистика хранится в памяти текущего процесса и сбрасывается при перезапуске сервиса.";
+    } else {
+      stats.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "performance-row";
+        const market = document.createElement("span");
+        market.textContent = item.asset + " · " + item.timeframe;
+        const rate = document.createElement("b");
+        rate.textContent = item.win_rate.toFixed(1) + "% WIN";
+        const details = document.createElement("small");
+        details.textContent = item.wins + "W / " + item.losses + "L / " + item.draws + "D · " +
+          item.trades + " сделок · P/L $" + item.net_profit.toFixed(2);
+        row.append(market, rate, details);
+        perf.appendChild(row);
+      });
+    }
+  }
 
   const history = agentEl("agentHistory");
   history.innerHTML = "";
@@ -80,9 +122,15 @@ agentEl("agentStart").addEventListener("click", async () => {
   button.disabled = true;
   button.textContent = "ПРОВЕРКА DEMO…";
   try {
+    const stake = Number(agentEl("agentStake").value);
+    if (!Number.isFinite(stake) || stake < 1 || stake > 100) {
+      throw new Error("Сумма сделки должна быть от $1 до $100.");
+    }
     await agentRequest("/api/agent/start", "POST", {
-      asset: selectedSymbol,
-      timeframe: agentEl("interval").value
+      asset: "AUTO",
+      timeframe: "AUTO",
+      stake,
+      auto_select: true
     });
   } catch (error) {
     agentEl("agentMessage").textContent = error.message;
@@ -103,7 +151,7 @@ agentEl("agentStop").addEventListener("click", async () => {
 });
 
 agentEl("interval").addEventListener("change", () => {
-  agentEl("agentSelection").textContent = (selectedSymbol || "Актив не выбран") + " · " + agentEl("interval").value;
+  agentEl("agentSelection").textContent = "AUTO · поиск лучшего OTC-сигнала · 5s–1m";
 });
 
 setInterval(refreshAgentStatus, 10000);
