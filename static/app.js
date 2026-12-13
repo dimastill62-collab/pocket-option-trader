@@ -20,8 +20,11 @@ async function loadOtcMarkets(refresh=false){
  $('assetCount').textContent='ЗАГРУЗКА СПИСКА';
  try{
   const d=await get('/api/otc/markets'+(refresh?'?refresh=1':''));
+  // Frontend guard: render only Pocket Option's own OTC namespace.
+  const pocketSymbols=(d.symbols||[]).filter(x=>String(x.symbol||'').toLowerCase().startsWith('po.')&&String(x.symbol||'').toLowerCase().endsWith('_otc'));
+  if(!pocketSymbols.length)throw Error('В каталоге нет подтверждённых OTC-активов Pocket Option.');
   select.innerHTML='';
-  d.symbols.forEach(x=>{
+  pocketSymbols.forEach(x=>{
    const o=document.createElement('option');o.value=x.symbol;
    const raw=x.payout;
    const payoutValue=raw&&typeof raw==='object'?(raw.value??raw.percentage??raw.percent??raw.payout??raw.rate):raw;
@@ -30,11 +33,11 @@ async function loadOtcMarkets(refresh=false){
    o.textContent=(x.name||x.symbol)+' ['+x.symbol+']'+(x.open===false?' • закрыт':'')+(Number(x.historyBars)>=60?' • '+x.historyBars+' свечей':' • нет архива')+payout;
    select.appendChild(o)
   });
-  if(!d.symbols.length)throw Error('Pocket Option не вернул OTC-активы.');
+  if(!pocketSymbols.length)throw Error('Pocket Option не вернул OTC-активы.');
   // Start with a Pocket Option symbol that actually has enough archived candles.
   const first=d.symbols.find(x=>x.open!==false&&Number(x.historyBars)>=60)||d.symbols.find(x=>Number(x.historyBars)>=60)||d.symbols.find(x=>x.open!==false)||d.symbols[0];
   select.value=first.symbol;marketsLoaded=true;
-  $('assetCount').textContent=d.count+' OTC-АКТИВОВ • POCKET OPTION';
+  $('assetCount').textContent=pocketSymbols.length+' OTC-АКТИВОВ • POCKET OPTION';
   $('updated').textContent='СПИСОК ОБНОВЛЁН '+new Date().toLocaleTimeString();
   select.disabled=false;
   await analyze();
