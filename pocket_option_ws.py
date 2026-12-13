@@ -227,9 +227,31 @@ class PocketOptionWebSocketClient:
         elif name in ("auth/fail", "auth/error", "auth_error", "NotAuthorized"):
             self.last_error = "Pocket Option отклонил AUTH."
         elif name == "updateAssets":
-            rows = data if isinstance(data, list) else (data.get("assets", []) if isinstance(data, dict) else [])
+            # Pocket Option has sent the asset catalog in several envelope shapes.
+            # Unwrap only known catalog containers; retain the raw rows for diagnostics.
+            rows = data if isinstance(data, list) else []
+            if isinstance(data, dict):
+                for key in ("assets", "data", "items", "result", "instruments"):
+                    candidate = data.get(key)
+                    if isinstance(candidate, list):
+                        rows = candidate
+                        break
+                    if isinstance(candidate, dict):
+                        rows = list(candidate.values())
+                        break
+                if not rows and data and all(isinstance(v, dict) for v in data.values()):
+                    rows = list(data.values())
             with self.lock:
                 self.assets = rows
+            sample = []
+            for item in rows[:3]:
+                if isinstance(item, dict):
+                    sample.append({k: item.get(k) for k in ("id", "asset", "symbol", "code", "name", "title", "isEnabled", "enabled", "type") if k in item})
+                else:
+                    sample.append(type(item).__name__)
+            logger.warning("PO updateAssets parsed: payload_type=%s payload_keys=%s rows=%s sample=%s",
+                           type(data).__name__, list(data.keys())[:12] if isinstance(data, dict) else [],
+                           len(rows), sample)
         elif name == "updateStream":
             rows = data if isinstance(data, list) else [data]
             for row in rows:
