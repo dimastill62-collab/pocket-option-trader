@@ -39,6 +39,7 @@ class PocketOptionWebSocketClient:
         self.demo_confirmed = False
         self.last_message_at = 0.0
         self.last_error = None
+        self.pending_binary = None
         self.assets = []
         self._ticks = defaultdict(lambda: deque(maxlen=5000))
         self.history = {}
@@ -116,6 +117,25 @@ class PocketOptionWebSocketClient:
                     data = msg.data
                     if data == "2":
                         await self.ws.send_str("3")
+                    elif data.startswith("451-"):
+                        # Socket.IO binary event: 451-[event, {_placeholder:true,num:0}]
+                        # The actual JSON payload arrives in the next BINARY frame.
+                        try:
+                            dash = data.find("-")
+                            attachments = int(data[2:dash])
+                            packet = json.loads(data[dash + 1:])
+                            if isinstance(packet, list) and packet:
+                                self.pending_binary = {
+                                    "event": packet[0],
+                                    "remaining": attachments,
+                                    "parts": [],
+                                }
+                                if attachments == 0:
+                                    pending = self.pending_binary
+                                    self.pending_binary = None
+                                    await self._event(pending["event"], packet[1] if len(packet) > 1 else None)
+                        except (ValueError, TypeError, IndexError):
+                            self.pending_binary = None
                     elif data.startswith("42"):
                         try:
                             event = json.loads(data[2:])
@@ -128,6 +148,19 @@ class PocketOptionWebSocketClient:
                         self.authenticated = False
                         self.last_error = "Pocket Option Socket.IO DISCONNECT (41)."
                         break
+                elif msg.type == aiohttp.WSMsgType.BINARY:
+                    self.last_message_at = time.time()
+                    pending = self.pending_binary
+                    if pending is not None:
+                        try:
+                            raw = json.loads(msg.data.decode("utf-8"))
+                            pending["parts"].append(raw)
+                            if len(pending["parts"]) >= pending["remaining"]:
+                                self.pending_binary = None
+                                payload = pending["parts"][0] if len(pending["parts"]) == 1 else pending["parts"]
+                                await self._event(pending["event"], payload)
+                        except (UnicodeDecodeError, ValueError, TypeError):
+                            self.pending_binary = None
                 elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
                     break
         except asyncio.CancelledError:
