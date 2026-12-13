@@ -1,25 +1,34 @@
-# POCKET OPTION AI
+# NOVA — Pocket Option OTC Intelligence
 
-Standalone web dashboard for analysis of Pocket Option OTC instruments.
+NOVA is a read-only analytics terminal for Pocket Option OTC instruments.
 
-## Features
-- Loads the OTC instrument catalogue returned by Pocket Option's free guest demo session.
-- Shows OTC instruments only; no Binance or Yahoo Finance markets.
-- EMA, RSI, MACD, ATR and ADX based BUY / SELL / HOLD signal scoring.
-- Candlestick chart and historical candle replay/backtest for the selected OTC asset.
-- Read-only analysis: no account login, credentials, or automatic trade execution.
+## Data connection
 
-## Data source and limitations
-The app uses the unofficial open-source `BinaryOptionsToolsV2` client to connect to Pocket Option's guest demo session. The OTC list contains all instruments flagged as OTC by the platform response. Availability and historical data depend on Pocket Option's guest demo service and can change or be temporarily unavailable. Guest-session quotes may not exactly match a user's logged-in account.
+- Connects to Pocket Option through the `BinaryOptionsToolsV2` guest demo WebSocket client.
+- Reads the broker's active asset catalogue, OTC symbols, candles, ticks and payout metadata.
+- Does not use OTCFeed, Binance, Yahoo Finance or TradingView prices as a substitute for OTC quotes.
+- Uses only symbols whose broker identifier ends in `_otc`.
+- Does not request account credentials and does not place trades.
 
-This is not an official Pocket Option integration. Signals are technical analysis, not a guarantee of results.
+The guest demo session is created by Pocket Option and may be temporary or rate-limited. Availability, historical depth and supported candle intervals depend on the broker. The terminal reports connection/data errors instead of fabricating prices.
+
+## Analysis
+
+EMA 9/21/50, RSI 14, MACD and candle direction produce BUY / SELL / WAIT observations. These are technical indicators, not a guarantee of outcomes. The market scanner is rate-bounded to avoid excessive history requests.
+
+## Deploy on Render
+
+Connect this repository to Render as a Web Service. Render reads `render.yaml` and installs `BinaryOptionsToolsV2` from `requirements.txt`.
 
 ## Run locally
+
 ```bash
 pip install -r requirements.txt
 python app.py
 ```
-Open http://localhost:10000
 
-## Deploy
-Create a Render Web Service from this repository. Render detects `render.yaml` automatically.
+Open `http://localhost:10000`.
+
+## Important
+
+This is an independent, unofficial integration and is not affiliated with Pocket Option. The project is read-only; there is no automatic order execution.
