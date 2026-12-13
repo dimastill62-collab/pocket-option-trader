@@ -139,6 +139,15 @@ class PocketOptionWebSocketClient:
                                     "remaining": attachments,
                                     "parts": [],
                                 }
+                                # The successauth event name itself is the broker's
+                                # authentication acknowledgement. Its attachment may
+                                # contain non-JSON binary metadata, so do not make
+                                # successful authentication depend on decoding it.
+                                if packet[0] in ("auth/success", "successauth", "successAuth",
+                                                 "authenticated", "user_ready"):
+                                    self.authenticated = True
+                                    self.connected = True
+                                    self.last_error = None
                                 if attachments == 0:
                                     pending = self.pending_binary
                                     self.pending_binary = None
