@@ -142,14 +142,28 @@ async function loadDashboard(){
 }
 
 async function scan(){
- const b=$("scanButton");b.disabled=true;b.textContent="SCANNING…";
- $("scanResults").innerHTML='<div class="list-placeholder">Сканируем активы Pocket Option…</div>';
+ const b=$("scanButton"),interval=$("interval").value;
+ b.disabled=true;
+ const all=[];
+ let offset=0,total=0,buy=0,sell=0,wait=0,noData=0;
+ $("scanResults").innerHTML='<div class="list-placeholder">Сканируем OTC-активы Pocket Option…</div>';
+ const meta=$("scanMeta");
  try{
-  const d=await api("/api/scan?interval="+encodeURIComponent($("interval").value));
-  $("scanBuy").textContent=d.buy;$("scanSell").textContent=d.sell;$("scanTotal").textContent=d.scanned;
-  const meta=$("scanMeta");if(meta)meta.textContent=`WAIT ${d.wait??0} · NO DATA ${d.no_data??0} · ${d.interval||$("interval").value} · closed candles only`;
+  do{
+   b.textContent="SCANNING "+Math.min(offset+8,total||114)+"/"+(total||"…");
+   const d=await api("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=8");
+   total=d.total??total;
+   all.push(...(d.results||[]));
+   buy+=d.buy||0;sell+=d.sell||0;wait+=d.wait||0;noData+=d.no_data||0;
+   offset=d.next_offset??(offset+(d.results||[]).length);
+   $("scanBuy").textContent=buy;$("scanSell").textContent=sell;$("scanTotal").textContent=all.length;
+   if(meta)meta.textContent="Проверено "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · "+interval;
+   $("scanResults").innerHTML='<div class="list-placeholder">Проверено '+all.length+' из '+total+' OTC-активов…</div>';
+   if(!(d.results||[]).length)break;
+  }while(offset<total);
+  all.sort((a,b)=>((a.signal!=="BUY"&&a.signal!=="SELL")-(b.signal!=="BUY"&&b.signal!=="SELL"))||((b.strength||0)-(a.strength||0)));
   $("scanResults").innerHTML="";
-  (d.results||[]).forEach(x=>{
+  all.forEach(x=>{
    const row=document.createElement("div");row.className="scan-row";
    const n=document.createElement("div"),s=document.createElement("strong"),sub=document.createElement("small");
    s.textContent=x.name||x.symbol;sub.textContent=x.symbol;n.append(s,sub);
@@ -157,9 +171,12 @@ async function scan(){
    const conf=document.createElement("span");conf.className="scan-conf";conf.textContent=x.strength!=null?x.strength+"/100":"—";
    row.append(n,side,conf);row.addEventListener("click",()=>selectAsset(x.symbol));$("scanResults").appendChild(row);
   });
-  if(!d.results?.length)$("scanResults").textContent="Нет результатов.";
- }catch(e){$("scanResults").textContent=e.message}
- finally{b.disabled=false;b.textContent="SCAN ALL ↗"}
+  if(!all.length)$("scanResults").textContent="Нет результатов.";
+  if(meta)meta.textContent="Готово: "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · "+interval+" · только закрытые свечи";
+ }catch(e){
+  $("scanResults").textContent="Ошибка сканирования после "+all.length+" активов: "+e.message;
+  if(meta)meta.textContent="Сканирование прервано на "+all.length+" / "+(total||"неизвестно");
+ }finally{b.disabled=false;b.textContent="SCAN ALL ↗"}
 }
 $("assetSearch").addEventListener("input",renderAssets);
 $("interval").addEventListener("change",loadDashboard);
