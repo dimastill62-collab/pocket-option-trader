@@ -51,35 +51,47 @@ def get_client():
                 "Не настроена авторизация Pocket Option. Добавь POCKET_OPTION_SSID "
                 "в Environment Variables сервиса Render. Сам SSID не отправляй в чат."
             )
-        # Pocket Option's browser currently sends sessionToken, while
-        # BinaryOptionsToolsV2 validates the Socket.IO auth field named session.
-        # Convert the user's own captured AUTH envelope in memory only.
-        if not ssid.startswith("42["):
-            raise RuntimeError(
-                "POCKET_OPTION_SSID имеет неверный формат. Нужна полная Socket.IO AUTH-строка, начинающаяся с 42[."
-            )
+        # Accept either a library-compatible AUTH packet or the raw
+        # po_session cookie value. The browser's sessionToken AUTH frame is
+        # a different credential and must never be relabelled as session.
         try:
-            auth_packet = json.loads(ssid[2:])
-            if not isinstance(auth_packet, list) or len(auth_packet) < 2 or auth_packet[0] != "auth":
-                raise ValueError("not an auth event")
-            auth_data = auth_packet[1]
-            if not isinstance(auth_data, dict):
-                raise ValueError("auth payload is not an object")
-            # BinaryOptionsToolsV2 expects the broker SSID AUTH payload with
-            # "session", not the browser's newer "sessionToken" frame.
-            # Do not relabel sessionToken: it is a different credential.
-            if auth_data.get("sessionToken") and not auth_data.get("session"):
-                raise ValueError("AUTH frame contains sessionToken, not the required session field")
-            if not auth_data.get("session") or not auth_data.get("uid"):
-                raise ValueError("missing required SSID fields: session and uid")
-            ssid = "42" + json.dumps(["auth", auth_data], separators=(",", ":"), ensure_ascii=False)
-        except Exception:
-            raise RuntimeError(
-                "Неверный формат POCKET_OPTION_SSID: нужен AUTH-пакет Pocket Option "
-                "с полем session и uid. Пакет с sessionToken не подходит для "
-                "BinaryOptionsToolsV2. В Network → WS проверь другие Socket-соединения "
-                "и найди AUTH, где указано session (не sessionToken). Не отправляй секрет в чат."
-            )
+            if ssid.startswith("42["):
+                auth_packet = json.loads(ssid[2:])
+                if not isinstance(auth_packet, list) or len(auth_packet) < 2 or auth_packet[0] != "auth":
+                    raise ValueError("not an auth event")
+                auth_data = auth_packet[1]
+                if not isinstance(auth_data, dict):
+                    raise ValueError("auth payload is not an object")
+                if auth_data.get("sessionToken") and not auth_data.get("session"):
+                    raise ValueError("browser AUTH contains sessionToken, not po_session")
+                if not auth_data.get("session") or auth_data.get("uid") is None:
+                    raise ValueError("AUTH packet must contain session and uid")
+                # uid=0 is intentionally allowed by the library login helper.
+                ssid = "42" + json.dumps(["auth", auth_data], separators=(",", ":"), ensure_ascii=False)
+            else:
+                # The supported login helper obtains the po_session cookie and
+                # emits this exact DEMO auth envelope (uid=0, platform=2).
+                cookie_value = ssid.strip()
+                if not cookie_value or len(cookie_value) < 10:
+                    raise ValueError("po_session cookie is empty or too short")
+                auth_data = {"session": cookie_value, "isDemo": 1, "uid": 0, "platform": 2}
+                ssid = "42" + json.dumps(["auth", auth_data], separators=(",", ":"), ensure_ascii=False)
+        except Exception as exc:
+            detail = str(exc)
+            if "sessionToken" in detail:
+                message = (
+                    "В Render указана браузерная AUTH-строка с sessionToken. "
+                    "Она не является SSID. Нужна только cookie po_session "
+                    "из Application → Cookies → pocketoption.com либо полный "
+                    "AUTH-пакет, содержащий session и uid. Не отправляй секрет в чат."
+                )
+            else:
+                message = (
+                    "POCKET_OPTION_SSID должен содержать raw po_session cookie "
+                    "или полный AUTH-пакет с полями session и uid. "
+                    "Не используй sessionToken и не отправляй секрет в чат."
+                )
+            raise RuntimeError(message) from None
         try:
             from BinaryOptionsToolsV2 import PocketOption
         except Exception as exc:
