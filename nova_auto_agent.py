@@ -144,110 +144,186 @@ class DemoAutoAgent:
 
     @classmethod
     def _quality_signal(cls, rows):
-        """Strict OTC confluence filter. quality_score is a score, NOT a win probability."""
+        """Vote across 20 technical indicators. Scores are votes, never win probabilities."""
         if len(rows) < MIN_CLOSED_CANDLES:
-            return {"signal": "WAIT", "quality_score": 0, "reason": "Нужно минимум 120 закрытых свечей."}
+            return {"signal": "WAIT", "quality_score": 0, "indicator_count": 20,
+                    "buy_votes": 0, "sell_votes": 0, "reason": "Нужно минимум 120 закрытых свечей."}
 
         closes = [float(x["close"]) for x in rows]
         highs = [float(x["high"]) for x in rows]
         lows = [float(x["low"]) for x in rows]
         opens = [float(x["open"]) for x in rows]
-        e9 = cls._ema(closes, 9)
-        e21 = cls._ema(closes, 21)
-        e50 = cls._ema(closes, 50)
-        e12 = cls._ema(closes, 12)
-        e26 = cls._ema(closes, 26)
-        macd = [a - b for a, b in zip(e12, e26)]
-        macd_signal = cls._ema(macd, 9)
-        hist = [a - b for a, b in zip(macd, macd_signal)]
+        volumes = [max(0.0, float(x.get("volume") or x.get("vol") or 0.0)) for x in rows]
+        n = len(rows)
+        i = n - 1
 
-        gains, losses = [], []
-        for i in range(1, len(closes)):
-            change = closes[i] - closes[i - 1]
-            gains.append(max(change, 0.0))
-            losses.append(max(-change, 0.0))
-        avg_gain = sum(gains[-14:]) / 14.0
-        avg_loss = sum(losses[-14:]) / 14.0
-        rsi_value = 100.0 if avg_loss == 0 and avg_gain else (
-            50.0 if avg_gain == avg_loss == 0 else
-            100.0 - 100.0 / (1.0 + avg_gain / max(avg_loss, 1e-12))
-        )
+        def sma(values, period):
+            return sum(values[-period:]) / period
+
+        def rsi(period=14):
+            changes = [closes[j] - closes[j - 1] for j in range(1, n)]
+            gains = [max(v, 0.0) for v in changes[-period:]]
+            losses = [max(-v, 0.0) for v in changes[-period:]]
+            avg_gain, avg_loss = sum(gains) / period, sum(losses) / period
+            if avg_loss == 0:
+                return 100.0 if avg_gain else 50.0
+            return 100.0 - 100.0 / (1.0 + avg_gain / avg_loss)
+
+        def rolling_high(values, period, exclude_last=False):
+            part = values[-period-1:-1] if exclude_last else values[-period:]
+            return max(part)
+
+        def rolling_low(values, period, exclude_last=False):
+            part = values[-period-1:-1] if exclude_last else values[-period:]
+            return min(part)
+
+        e9 = cls._ema(closes, 9)
+        e12 = cls._ema(closes, 12)
+        e20 = cls._ema(closes, 20)
+        e21 = cls._ema(closes, 21)
+        e26 = cls._ema(closes, 26)
+        e50 = cls._ema(closes, 50)
+        macd_line = [a - b for a, b in zip(e12, e26)]
+        macd_sig = cls._ema(macd_line, 9)
+        macd_hist = [a - b for a, b in zip(macd_line, macd_sig)]
 
         true_ranges, plus_dm, minus_dm = [], [], []
-        for i in range(1, len(rows)):
-            up = highs[i] - highs[i - 1]
-            down = lows[i - 1] - lows[i]
-            true_ranges.append(max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1])))
+        for j in range(1, n):
+            up = highs[j] - highs[j - 1]
+            down = lows[j - 1] - lows[j]
+            true_ranges.append(max(highs[j] - lows[j], abs(highs[j] - closes[j - 1]),
+                                   abs(lows[j] - closes[j - 1])))
             plus_dm.append(up if up > down and up > 0 else 0.0)
             minus_dm.append(down if down > up and down > 0 else 0.0)
-        atr = sum(true_ranges[-14:]) / 14.0
-        dx_values = []
-        for end in range(14, len(true_ranges) + 1):
-            tr_sum = sum(true_ranges[end - 14:end])
-            if tr_sum <= 0:
-                continue
-            pdi = 100.0 * sum(plus_dm[end - 14:end]) / tr_sum
-            mdi = 100.0 * sum(minus_dm[end - 14:end]) / tr_sum
-            denom = pdi + mdi
-            if denom > 0:
-                dx_values.append(100.0 * abs(pdi - mdi) / denom)
-        adx = sum(dx_values[-14:]) / max(1, len(dx_values[-14:]))
+        atr = sum(true_ranges[-14:]) / max(1, len(true_ranges[-14:]))
+        tr14 = sum(true_ranges[-14:])
+        pdi = 100.0 * sum(plus_dm[-14:]) / max(tr14, 1e-12)
+        mdi = 100.0 * sum(minus_dm[-14:]) / max(tr14, 1e-12)
+        dx = 100.0 * abs(pdi - mdi) / max(pdi + mdi, 1e-12)
+        adx = dx
 
-        i = len(rows) - 1
-        body = closes[i] - opens[i]
-        body_atr = abs(body) / max(atr, 1e-12)
-        extension = abs(closes[i] - e9[i]) / max(atr, 1e-12)
-        macd_up = hist[i] > 0 and hist[i] > hist[i - 1]
-        macd_down = hist[i] < 0 and hist[i] < hist[i - 1]
-        trend_up = e9[i] > e21[i] > e50[i] and closes[i] > e21[i]
-        trend_down = e9[i] < e21[i] < e50[i] and closes[i] < e21[i]
-        momentum_up = closes[i] > closes[i - 3]
-        momentum_down = closes[i] < closes[i - 3]
-        candle_up = body > 0 and body_atr >= 0.30
-        candle_down = body < 0 and body_atr >= 0.30
-        trend_strength_ok = adx >= 18.0
-        extension_ok = extension <= 1.20
+        # Indicator 6: Stochastic oscillator.
+        lo14, hi14 = rolling_low(lows, 14), rolling_high(highs, 14)
+        stoch_k = 100.0 * (closes[i] - lo14) / max(hi14 - lo14, 1e-12)
+        prev_lo14, prev_hi14 = rolling_low(lows[:-1], 14), rolling_high(highs[:-1], 14)
+        prev_k = 100.0 * (closes[i-1] - prev_lo14) / max(prev_hi14 - prev_lo14, 1e-12)
 
-        buy_score = (
-            (25 if trend_up else 0) +
-            (15 if 52.0 <= rsi_value <= 68.0 else 0) +
-            (20 if macd_up else 0) +
-            (15 if candle_up else 0) +
-            (15 if trend_strength_ok else 0) +
-            (10 if momentum_up else 0)
-        )
-        sell_score = (
-            (25 if trend_down else 0) +
-            (15 if 32.0 <= rsi_value <= 48.0 else 0) +
-            (20 if macd_down else 0) +
-            (15 if candle_down else 0) +
-            (15 if trend_strength_ok else 0) +
-            (10 if momentum_down else 0)
-        )
+        # Indicator 7: CCI(20).
+        typical = [(highs[j] + lows[j] + closes[j]) / 3.0 for j in range(n)]
+        tp_mean = sma(typical, 20)
+        mean_dev = sum(abs(v - tp_mean) for v in typical[-20:]) / 20.0
+        cci = (typical[-1] - tp_mean) / max(0.015 * mean_dev, 1e-12)
 
-        buy_rsi_ok = 52.0 <= rsi_value <= 68.0
-        sell_rsi_ok = 32.0 <= rsi_value <= 48.0
-        if extension_ok and buy_rsi_ok and buy_score >= MIN_QUALITY_SCORE and trend_up and candle_up and macd_up and momentum_up and trend_strength_ok:
-            side, score = "BUY", buy_score
-        elif extension_ok and sell_rsi_ok and sell_score >= MIN_QUALITY_SCORE and trend_down and candle_down and macd_down and momentum_down and trend_strength_ok:
-            side, score = "SELL", sell_score
+        # Indicator 8: Williams %R(14).
+        williams_r = -100.0 * (hi14 - closes[-1]) / max(hi14 - lo14, 1e-12)
+
+        # Indicators 9-10: ROC and momentum.
+        roc = (closes[-1] / max(closes[-11], 1e-12) - 1.0) * 100.0
+        momentum = closes[-1] - closes[-11]
+
+        # Indicator 11: ADX + directional index.
+        trend_strength = adx >= 18.0
+
+        # Indicator 12: Bollinger position.
+        bb_mid = sma(closes, 20)
+        bb_sd = (sum((v - bb_mid) ** 2 for v in closes[-20:]) / 20.0) ** 0.5
+        bb_upper, bb_lower = bb_mid + 2.0 * bb_sd, bb_mid - 2.0 * bb_sd
+        bb_percent_b = (closes[-1] - bb_lower) / max(bb_upper - bb_lower, 1e-12)
+
+        # Indicator 13: Donchian breakout.
+        donchian_up = closes[-1] > rolling_high(highs, 20, exclude_last=True)
+        donchian_down = closes[-1] < rolling_low(lows, 20, exclude_last=True)
+
+        # Indicator 14: ATR-normalized candle impulse.
+        body_atr = (closes[-1] - opens[-1]) / max(atr, 1e-12)
+
+        # Indicator 15: OBV slope, using real broker volume when present.
+        obv = [0.0]
+        for j in range(1, n):
+            vol = volumes[j] if volumes[j] > 0 else 1.0
+            obv.append(obv[-1] + (vol if closes[j] > closes[j-1] else
+                                  -vol if closes[j] < closes[j-1] else 0.0))
+        obv_up = obv[-1] > obv[-6]
+        obv_down = obv[-1] < obv[-6]
+
+        # Indicator 16: Money Flow Index; neutral if broker omits volume.
+        pos_flow, neg_flow = 0.0, 0.0
+        for j in range(n - 14, n):
+            flow = typical[j] * (volumes[j] if volumes[j] > 0 else 1.0)
+            if typical[j] > typical[j-1]:
+                pos_flow += flow
+            elif typical[j] < typical[j-1]:
+                neg_flow += flow
+        mfi = 100.0 if neg_flow == 0 else 100.0 - 100.0 / (1.0 + pos_flow / neg_flow)
+
+        # Indicator 17: rolling VWAP (neutral if volume is unavailable).
+        vol_sum = sum(volumes[-20:])
+        vwap = (sum(typical[j] * volumes[j] for j in range(n-20, n)) / vol_sum
+                if vol_sum > 0 else bb_mid)
+
+        # Indicator 18: Ichimoku conversion/base relationship.
+        tenkan = (rolling_high(highs, 9) + rolling_low(lows, 9)) / 2.0
+        kijun = (rolling_high(highs, 26) + rolling_low(lows, 26)) / 2.0
+
+        # Indicator 19: Keltner channel.
+        keltner_mid = e20[-1]
+        keltner_up, keltner_down = keltner_mid + 1.5 * atr, keltner_mid - 1.5 * atr
+
+        # Indicator 20: short-term range expansion / volatility direction.
+        range_now = highs[-1] - lows[-1]
+        range_prev = sum((highs[j] - lows[j]) for j in range(n-6, n-1)) / 5.0
+
+        # Exactly 20 directional votes. Every item contributes at most one vote.
+        votes = [
+            1 if e9[-1] > e21[-1] else -1,
+            1 if e21[-1] > e50[-1] else -1,
+            1 if sma(closes, 20) > sma(closes, 50) else -1,
+            1 if macd_hist[-1] > 0 and macd_hist[-1] >= macd_hist[-2] else
+                -1 if macd_hist[-1] < 0 and macd_hist[-1] <= macd_hist[-2] else 0,
+            1 if 50.0 < rsi() < 70.0 else -1 if 30.0 < rsi() < 50.0 else 0,
+            1 if stoch_k > prev_k and stoch_k < 80.0 else
+                -1 if stoch_k < prev_k and stoch_k > 20.0 else 0,
+            1 if cci > 100.0 else -1 if cci < -100.0 else 0,
+            1 if williams_r > -50.0 else -1 if williams_r < -50.0 else 0,
+            1 if roc > 0 else -1 if roc < 0 else 0,
+            1 if momentum > 0 else -1 if momentum < 0 else 0,
+            1 if trend_strength and pdi > mdi else -1 if trend_strength and mdi > pdi else 0,
+            1 if closes[-1] > bb_mid else -1 if closes[-1] < bb_mid else 0,
+            1 if donchian_up else -1 if donchian_down else 0,
+            1 if body_atr >= 0.30 else -1 if body_atr <= -0.30 else 0,
+            1 if obv_up else -1 if obv_down else 0,
+            1 if mfi > 55.0 else -1 if mfi < 45.0 else 0,
+            1 if closes[-1] > vwap else -1 if closes[-1] < vwap else 0,
+            1 if tenkan > kijun else -1 if tenkan < kijun else 0,
+            1 if closes[-1] > keltner_up else -1 if closes[-1] < keltner_down else 0,
+            1 if range_now > range_prev and closes[-1] > opens[-1] else
+                -1 if range_now > range_prev and closes[-1] < opens[-1] else 0,
+        ]
+        buy_votes = votes.count(1)
+        sell_votes = votes.count(-1)
+        neutral_votes = votes.count(0)
+        dominant_votes = max(buy_votes, sell_votes)
+        quality_score = int(round(dominant_votes * 100.0 / 20.0))
+        extension = abs(closes[-1] - e9[-1]) / max(atr, 1e-12)
+
+        if buy_votes >= 16 and buy_votes > sell_votes and extension <= 1.20:
+            side = "BUY"
+        elif sell_votes >= 16 and sell_votes > buy_votes and extension <= 1.20:
+            side = "SELL"
         else:
-            side, score = "WAIT", max(buy_score, sell_score)
-        if side in ("BUY", "SELL"):
-            rsi_center = 60.0 if side == "BUY" else 40.0
-            rsi_quality = max(0.0, 1.0 - abs(rsi_value - rsi_center) / 8.0) * 5.0
-            adx_quality = min(max(adx - 18.0, 0.0), 22.0) * 0.35
-            body_quality = min(max(body_atr - 0.30, 0.0), 1.20) * 3.0
-            extension_quality = max(0.0, 1.20 - extension) / 1.20 * 3.0
-            score = min(100, 80 + int(rsi_quality + adx_quality + body_quality + extension_quality))
+            side = "WAIT"
+
         return {
-            "signal": side, "quality_score": int(score), "rsi": round(rsi_value, 2),
+            "signal": side, "quality_score": quality_score,
+            "indicator_count": 20, "buy_votes": buy_votes, "sell_votes": sell_votes,
+            "neutral_votes": neutral_votes, "rsi": round(rsi(), 2),
             "adx": round(adx, 2), "atr": atr, "body_atr": round(body_atr, 3),
-            "extension_atr": round(extension, 3), "price": closes[i],
-            "candleTime": rows[i]["time"],
-            "reason": "Подтверждена строгая совокупность тренда, RSI, MACD, импульса и силы движения."
+            "extension_atr": round(extension, 3), "price": closes[-1],
+            "candleTime": rows[-1]["time"],
+            "reason": ("Совпали " + str(dominant_votes) + "/20 индикаторов в сторону " + side + ".")
                 if side in ("BUY", "SELL") else
-                "Нет полного совпадения фильтров; вход пропущен."
+                ("Недостаточно согласия: BUY " + str(buy_votes) + "/20, SELL " +
+                 str(sell_votes) + "/20; требуется минимум 16/20.")
         }
 
     def _scan_best_market(self):
@@ -307,7 +383,9 @@ class DemoAutoAgent:
                     candidate = {
                         "asset": symbol, "name": market.get("name", symbol),
                         "timeframe": timeframe, "signal": signal["signal"],
-                        "quality_score": score, "payout": payout,
+                        "quality_score": score, "buy_votes": signal.get("buy_votes"),
+                        "sell_votes": signal.get("sell_votes"), "indicator_count": signal.get("indicator_count"),
+                        "payout": payout,
                         "validation": validation,
                         "live_win_rate": live_row.get("win_rate") if live_row else None,
                         "live_resolved_trades": live_resolved,
@@ -367,7 +445,8 @@ class DemoAutoAgent:
                             "expiry_seconds": TIMEFRAME_SECONDS[candidate["timeframe"]],
                             "last_message": "Лучший рынок: " + candidate["asset"] + " · " +
                                 candidate["timeframe"] + " · " + candidate["signal"] +
-                                " · фильтр " + str(candidate["quality_score"]) + "/100 · " +
+                                " · " + str(candidate.get("buy_votes")) + "/20 BUY · " +
+                                str(candidate.get("sell_votes")) + "/20 SELL · " +
                                 "OOS " + str(candidate["validation"].get("win_rate")) + "% (нужно ≥85%, минимум 30 сделок)." 
                         })
                     state = self.snapshot()
@@ -398,6 +477,8 @@ class DemoAutoAgent:
                     self._state["last_signal"] = {
                         "signal": signal.get("signal"),
                         "quality_score": signal.get("quality_score"),
+                        "buy_votes": signal.get("buy_votes"), "sell_votes": signal.get("sell_votes"),
+                        "indicator_count": signal.get("indicator_count"),
                         "rsi": signal.get("rsi"), "adx": signal.get("adx"),
                         "price": signal.get("price"), "candleTime": candle_key
                     }
