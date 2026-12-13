@@ -89,6 +89,7 @@ def get_client():
             raise RuntimeError("Подключение Pocket Option не подтверждено: " + str(exc)[:220]) from None
 
 def normalize_assets(raw):
+    """Normalize Pocket Option catalogue rows (dicts and broker's positional arrays)."""
     if isinstance(raw, dict):
         raw = raw.get("assets", raw.get("data", list(raw.values())))
     result = []
@@ -103,11 +104,21 @@ def normalize_assets(raw):
             name = str(item.get("name") or item.get("title") or symbol).strip()
             active = item.get("is_active", item.get("active", item.get("enabled", item.get("isEnabled", True))))
             payout = item.get("payout", item.get("profitability"))
+        elif isinstance(item, (list, tuple)) and len(item) >= 3:
+            # Observed updateAssets row: [id, "#AAPL_otc", "Apple OTC", ...,
+            # payout at index 5, ...]. Use broker-provided symbol/name/payout.
+            symbol = str(item[1] or "").strip()
+            name = str(item[2] or symbol).strip()
+            active = True
+            payout = item[5] if len(item) > 5 else None
         else:
             continue
+        symbol = symbol.lstrip("#").strip()
         if symbol.upper().endswith(" OTC"):
             symbol = symbol[:-4].upper().replace("/", "") + "_otc"
         elif symbol.upper().endswith("_OTC"):
+            symbol = symbol[:-4].upper().replace("/", "") + "_otc"
+        elif symbol.lower().endswith("_otc"):
             symbol = symbol[:-4].upper().replace("/", "") + "_otc"
         if not symbol.lower().endswith("_otc"):
             continue
