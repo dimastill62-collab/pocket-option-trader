@@ -1,7 +1,7 @@
 """Demo-only Pocket Option auto-trading worker for NOVA.
 
 The worker refuses to start unless the connected broker session reports demo mode.
-It uses one fixed stake, one open trade at a time, and hard session limits.
+It uses a user-selected stake, one open trade at a time, and hard session limits.
 """
 import threading
 import time
@@ -31,7 +31,7 @@ class DemoAutoAgent:
     def _fresh_state(self):
         return {
             "running": False, "mode": "DEMO_ONLY", "asset": None, "timeframe": None,
-            "stake": 1.0, "expiry_seconds": None, "max_trades": 10,
+            "expiry_seconds": None, "max_trades": 10,
             "daily_loss_limit": 5.0, "max_consecutive_losses": 3,
             "trades_today": 0, "wins": 0, "losses": 0, "draws": 0,
             "daily_loss": 0.0, "net_profit": 0.0, "consecutive_losses": 0, "open_trade": None,
