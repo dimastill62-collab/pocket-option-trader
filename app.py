@@ -22,6 +22,8 @@ MARKETS_CACHE = {"until": 0, "items": []}
 MARKETS_LOCK = threading.Lock()
 CANDLE_CACHE = {}
 CACHE_LOCK = threading.Lock()
+BROKER_CLIENT = None
+BROKER_CLIENT_LOCK = threading.RLock()
 
 
 def get_client():
@@ -87,6 +89,55 @@ def get_client():
         except Exception as exc:
             CLIENT = None
             raise RuntimeError("Подключение Pocket Option не подтверждено: " + str(exc)[:220]) from None
+
+def get_broker_client():
+    """Create the official BinaryOptionsToolsV2 bridge for broker history and DEMO orders."""
+    global BROKER_CLIENT
+    with BROKER_CLIENT_LOCK:
+        if BROKER_CLIENT is not None:
+            try:
+                if BROKER_CLIENT.is_connected() and BROKER_CLIENT.is_responsive(90):
+                    return BROKER_CLIENT
+                BROKER_CLIENT.close()
+            except Exception:
+                pass
+            BROKER_CLIENT = None
+
+        credential = os.environ.get("POCKET_OPTION_SSID", "").strip()
+        if not credential:
+            raise RuntimeError("Не задан POCKET_OPTION_SSID в Render Environment.")
+        if credential.startswith("42["):
+            try:
+                packet = json.loads(credential[2:])
+                if not isinstance(packet, list) or len(packet) < 2 or packet[0] != "auth":
+                    raise ValueError()
+                auth = packet[1]
+                if not isinstance(auth, dict):
+                    raise ValueError()
+                credential = str(auth.get("session") or auth.get("sessionToken") or "").strip()
+                if not credential:
+                    raise ValueError()
+            except Exception:
+                raise RuntimeError("AUTH-пакет не распознан для брокерского коннектора.") from None
+
+        try:
+            from BinaryOptionsToolsV2.pocketoption import PocketOption
+            BROKER_CLIENT = PocketOption(credential)
+            if not BROKER_CLIENT.is_connected() or not BROKER_CLIENT.is_ssid_valid():
+                raise RuntimeError("Брокер не подтвердил сессию через торговый коннектор.")
+            logger = app.logger
+            logger.warning("NOVA broker bridge ready: connected=%s demo_confirmed=%s",
+                           BROKER_CLIENT.is_connected(), BROKER_CLIENT.is_demo() is True)
+            return BROKER_CLIENT
+        except Exception as exc:
+            if BROKER_CLIENT is not None:
+                try:
+                    BROKER_CLIENT.close()
+                except Exception:
+                    pass
+            BROKER_CLIENT = None
+            raise RuntimeError("Брокерский коннектор не готов: " + str(exc)[:220]) from None
+
 
 def normalize_assets(raw):
     """Normalize Pocket Option catalogue rows (dicts and broker's positional arrays)."""
@@ -228,7 +279,7 @@ def get_candles(symbol, interval, count=240):
         # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
         base_period = 300 if seconds >= 300 and seconds % 300 == 0 else 60
         base_count = min(1500, max(count * (seconds // base_period + 3), 240))
-        raw = client.candles(symbol, base_period, base_count)
+        raw = get_broker_client().candles(symbol, base_period, base_count)
         rows = [normalize_candle(c) for c in raw or []]
         rows.sort(key=lambda x: x["time"])
         result = rows if seconds == base_period else aggregate(rows, seconds)
@@ -516,13 +567,13 @@ def scan_api():
 # --- NOVA demo-only automatic execution ---
 from nova_auto_agent import agent
 
-agent.configure(get_client, markets, get_candles, analyze_rows)
+agent.configure(get_broker_client, markets, get_candles, analyze_rows)
 
 @app.get("/api/agent/status")
 def agent_status():
     state = agent.snapshot()
     try:
-        client = get_client()
+        client = get_broker_client()
         state["broker_connected"] = bool(client.is_connected())
         state["demo_confirmed"] = client.is_demo() is True
         state["account_mode"] = "DEMO" if state["demo_confirmed"] else "NOT_DEMO"
