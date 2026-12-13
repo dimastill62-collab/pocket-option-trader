@@ -48,7 +48,7 @@ def _evaluate(rows, positions, signal_fn, min_score, cooldown_bars):
 
 
 def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
-                          min_win_rate=85.0, min_score=80,
+                          min_win_rate=85.0, min_score=80, folds=3,
                           timeframe="1m"):
     """Run full-history backtest plus three chronological out-of-sample folds."""
     rows = list(rows or [])
