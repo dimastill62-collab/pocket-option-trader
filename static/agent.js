@@ -48,7 +48,6 @@ function renderAgentState(data) {
   agentEl("agentSelection").textContent = best
     ? "AUTO · " + best.asset + " · " + best.timeframe + " · " + best.signal + " · " + best.quality_score + "/100"
     : "AUTO · сканирование OTC · 5s–1m" + (data.scanned_markets ? " · проверено " + data.scanned_markets : "");
-  if (data.stake) agentEl("agentStake").value = Number(data.stake).toFixed(2).replace(/\\.00$/, "");
 
   const history = agentEl("agentHistory");
   history.innerHTML = "";
@@ -117,7 +116,7 @@ agentEl("agentStop").addEventListener("click", async () => {
 });
 
 agentEl("interval").addEventListener("change", () => {
-  agentEl("agentSelection").textContent = (selectedSymbol || "Актив не выбран") + " · " + agentEl("interval").value;
+  agentEl("agentSelection").textContent = "AUTO · поиск лучшего OTC-сигнала · 5s–1m";
 });
 
 setInterval(refreshAgentStatus, 10000);
