@@ -30,7 +30,7 @@ class DemoAutoAgent:
             "stake": 1.0, "expiry_seconds": None, "max_trades": 10,
             "daily_loss_limit": 5.0, "max_consecutive_losses": 3,
             "trades_today": 0, "wins": 0, "losses": 0, "draws": 0,
-            "daily_loss": 0.0, "consecutive_losses": 0, "open_trade": None,
+            "daily_loss": 0.0, "net_profit": 0.0, "consecutive_losses": 0, "open_trade": None,
             "last_signal": None, "last_candle": None, "last_trade_at": None,
             "last_message": "Агент остановлен. Нужна авторизованная DEMO-сессия.",
             "history": [], "started_at": None
@@ -191,23 +191,54 @@ class DemoAutoAgent:
                     profit = None
                 if outcome not in ("win", "loss", "draw"):
                     raise RuntimeError("Не удалось однозначно подтвердить результат сделки; агент остановлен.")
+                # Use the broker's settled P/L, not a hard-coded $1 loss.
+                # If the broker omits P/L on a LOSS, conservatively count the full stake.
+                if profit is None:
+                    if outcome == "loss":
+                        loss_amount = 1.0
+                        profit_for_accounting = -1.0
+                    else:
+                        loss_amount = 0.0
+                        profit_for_accounting = 0.0
+                else:
+                    profit_for_accounting = profit
+                    loss_amount = max(0.0, -profit)
+
                 with self._lock:
                     self._state["open_trade"] = None
+                    self._state["net_profit"] += profit_for_accounting
+                    self._state["daily_loss"] += loss_amount
                     if outcome == "win":
                         self._state["wins"] += 1
                         self._state["consecutive_losses"] = 0
                     elif outcome == "loss":
                         self._state["losses"] += 1
                         self._state["consecutive_losses"] += 1
-                        self._state["daily_loss"] += 1.0
                     else:
                         self._state["draws"] += 1
-                    self._state["last_message"] = "Результат сделки: " + outcome.upper()
+                    if profit is None:
+                        self._state["last_message"] = (
+                            "Результат: " + outcome.upper() +
+                            ". Брокер не вернул P/L; применён консервативный учёт."
+                        )
+                    else:
+                        self._state["last_message"] = (
+                            "Результат: " + outcome.upper() +
+                            " · P/L $" + format(profit, ".2f")
+                        )
+                    hit_loss_limit = self._state["daily_loss"] >= self._state["daily_loss_limit"]
+                    hit_loss_streak = self._state["consecutive_losses"] >= self._state["max_consecutive_losses"]
                 self._append_history({
                     "time": datetime.now(timezone.utc).isoformat(), "asset": state["asset"],
                     "direction": direction, "stake": 1.0, "status": outcome.upper(),
                     "profit": profit, "trade_id": str(trade_id)
                 })
+                if hit_loss_limit:
+                    self.stop("Достигнут лимит убытка за сессию ($" + format(self.snapshot()["daily_loss"], ".2f") + ").")
+                    break
+                if hit_loss_streak:
+                    self.stop("Достигнут лимит последовательных убытков.")
+                    break
                 self._stop.wait(3)
             except Exception as exc:
                 self.stop("Аварийная остановка: " + str(exc)[:220])
