@@ -90,7 +90,7 @@ function renderSignal(d){
  $("signalState").textContent=d.signal==="WAIT"?"NEUTRAL":d.signal;
  $("signalArrow").textContent=d.signal==="BUY"?"↗":d.signal==="SELL"?"↘":"—";
  $("signalOrb").className="signal-orb "+d.signal.toLowerCase();
- $("confidence").textContent=d.confidence+" / 100";
+ $("confidence").textContent=(d.strength??0)+" / 100";
  $("confidenceBar").style.width=d.confidence+"%";
  $("rsi").textContent=d.rsi;
  $("emaTrend").textContent=d.ema9>d.ema21?"BULLISH":d.ema9<d.ema21?"BEARISH":"NEUTRAL";
@@ -146,14 +146,14 @@ async function scan(){
  $("scanResults").innerHTML='<div class="list-placeholder">Сканируем активы Pocket Option…</div>';
  try{
   const d=await api("/api/scan?interval="+encodeURIComponent($("interval").value));
-  $("scanBuy").textContent=d.buy;$("scanSell").textContent=d.sell;$("scanTotal").textContent=d.scanned;
+  $("scanBuy").textContent=d.buy;$("scanSell").textContent=d.sell;$("scanTotal").textContent=d.scanned;\n  const meta=$("scanMeta");if(meta)meta.textContent=`WAIT ${d.wait??0} · NO DATA ${d.no_data??0} · ${d.interval||$("interval").value} · closed candles only`;
   $("scanResults").innerHTML="";
   (d.results||[]).forEach(x=>{
    const row=document.createElement("div");row.className="scan-row";
    const n=document.createElement("div"),s=document.createElement("strong"),sub=document.createElement("small");
    s.textContent=x.name||x.symbol;sub.textContent=x.symbol;n.append(s,sub);
    const side=document.createElement("span");side.className="scan-side "+String(x.signal).toLowerCase();side.textContent=x.signal;
-   const conf=document.createElement("span");conf.className="scan-conf";conf.textContent=x.confidence?x.confidence+"/100":"—";
+   const conf=document.createElement("span");conf.className="scan-conf";conf.textContent=x.strength!=null?x.strength+"/100":"—";
    row.append(n,side,conf);row.addEventListener("click",()=>selectAsset(x.symbol));$("scanResults").appendChild(row);
   });
   if(!d.results?.length)$("scanResults").textContent="Нет результатов.";
