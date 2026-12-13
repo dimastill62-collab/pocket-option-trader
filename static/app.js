@@ -27,11 +27,12 @@ async function loadOtcMarkets(refresh=false){
    const payoutValue=raw&&typeof raw==='object'?(raw.value??raw.percentage??raw.percent??raw.payout??raw.rate):raw;
    const payoutNumber=typeof payoutValue==='string'?Number(payoutValue.replace('%','').trim()):Number(payoutValue);
    const payout=Number.isFinite(payoutNumber)&&payoutValue!==null&&payoutValue!==''?' • '+payoutNumber+'%':'';
-   o.textContent=(x.name||x.symbol)+' ['+x.symbol+']'+(x.open===false?' • закрыт':'')+payout;
+   o.textContent=(x.name||x.symbol)+' ['+x.symbol+']'+(x.open===false?' • закрыт':'')+(Number(x.historyBars)>=60?' • '+x.historyBars+' свечей':' • нет архива')+payout;
    select.appendChild(o)
   });
   if(!d.symbols.length)throw Error('Pocket Option не вернул OTC-активы.');
-  const first=d.symbols.find(x=>x.open!==false)||d.symbols[0];
+  // Start with a Pocket Option symbol that actually has enough archived candles.
+  const first=d.symbols.find(x=>x.open!==false&&Number(x.historyBars)>=60)||d.symbols.find(x=>Number(x.historyBars)>=60)||d.symbols.find(x=>x.open!==false)||d.symbols[0];
   select.value=first.symbol;marketsLoaded=true;
   $('assetCount').textContent=d.count+' OTC-АКТИВОВ • POCKET OPTION';
   $('updated').textContent='СПИСОК ОБНОВЛЁН '+new Date().toLocaleTimeString();
