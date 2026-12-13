@@ -15,5 +15,9 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: pip install -r requirements.txt
+      - name: Check Python syntax
+        run: python -m py_compile app.py nova_auto_agent.py
+      - name: Check browser script syntax
+        run: node --check static/agent.js
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
