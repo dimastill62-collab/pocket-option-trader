@@ -44,25 +44,32 @@ def get_client():
         ws_url = os.environ.get("POCKET_OPTION_WS_URL", "").strip() or None
         if not credential:
             raise RuntimeError(
-                "Добавь sessionToken в Render → Environment → POCKET_OPTION_SSID. "
+                "Добавь поле session из браузерного AUTH в Render → Environment → POCKET_OPTION_SSID. "
                 "Сам токен не отправляй в чат."
             )
-        # Accept the browser AUTH frame or the token by itself. UID remains a
-        # separate field; it is never guessed from po_uiid/ci_session.
+        # Accept either the complete current browser AUTH frame or the raw
+        # session value. Never substitute po_uiid or ci_session.
         if credential.startswith("42["):
             try:
                 packet = json.loads(credential[2:])
                 if not isinstance(packet, list) or len(packet) < 2 or packet[0] != "auth":
                     raise ValueError()
                 auth = packet[1]
-                if not isinstance(auth, dict) or not auth.get("sessionToken"):
+                if not isinstance(auth, dict):
                     raise ValueError()
-                credential = str(auth["sessionToken"])
+                session_value = auth.get("session") or auth.get("sessionToken")
+                if not session_value:
+                    raise ValueError()
+                credential = str(session_value)
                 uid = str(auth.get("uid", uid)).strip()
+                if auth.get("platform") is not None:
+                    os.environ["POCKET_OPTION_PLATFORM"] = str(auth["platform"])
+                if auth.get("isDemo") is not None:
+                    os.environ["POCKET_OPTION_IS_DEMO"] = str(auth["isDemo"])
                 lang = str(auth.get("lang", lang)).strip() or lang
                 current_url = str(auth.get("currentUrl", current_url)).strip() or current_url
             except Exception:
-                raise RuntimeError("AUTH-пакет не распознан. Нужен браузерный формат с sessionToken и uid.") from None
+                raise RuntimeError("AUTH-пакет не распознан. Нужны поля session и uid (или старый sessionToken).") from None
         if not uid:
             raise RuntimeError(
                 "Не задан POCKET_OPTION_UID. Укажи UID из того же браузерного AUTH; "
