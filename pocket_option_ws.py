@@ -4,6 +4,7 @@ This connector is deliberately DEMO/read-only: no order methods are implemented.
 """
 import asyncio
 import json
+import logging
 import os
 import threading
 import time
@@ -11,6 +12,9 @@ from collections import defaultdict, deque
 from concurrent.futures import TimeoutError as FutureTimeout
 
 import aiohttp
+
+
+logger = logging.getLogger("nova.pocket_option_ws")
 
 
 class PocketOptionWebSocketError(RuntimeError):
@@ -108,6 +112,7 @@ class PocketOptionWebSocketClient:
             "isFastHistory": True,
             "isOptimized": True,
         }
+        logger.info("PO WS sending AUTH: session_present=%s uid_present=%s isDemo=%s platform=%s fast_history=%s optimized=%s", bool(self.token), bool(self.uid), auth["isDemo"], auth["platform"], auth["isFastHistory"], auth["isOptimized"])
         await self.ws.send_str("42" + json.dumps(["auth", auth], separators=(",", ":"), ensure_ascii=False))
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
@@ -124,6 +129,28 @@ class PocketOptionWebSocketClient:
                 if msg.type == aiohttp.WSMsgType.TEXT:
                     self.last_message_at = time.time()
                     data = msg.data
+                    # Safe protocol trace: event names only, never payloads or credentials.
+                    if data.startswith("41"):
+                        logger.warning("PO WS received Socket.IO DISCONNECT frame")
+                    elif data.startswith("40"):
+                        logger.info("PO WS received Socket.IO CONNECT acknowledgement")
+                    elif data.startswith("451-"):
+                        try:
+                            dash = data.find("-")
+                            header = json.loads(data[dash + 1:])
+                            event_name = header[0] if isinstance(header, list) and header else "unknown"
+                            logger.info("PO WS received binary event header: event=%s", event_name)
+                        except Exception:
+                            logger.warning("PO WS received unparseable binary event header")
+                    elif data.startswith("42"):
+                        try:
+                            packet = json.loads(data[2:])
+                            event_name = packet[0] if isinstance(packet, list) and packet else "unknown"
+                            logger.info("PO WS received event: %s", event_name)
+                        except Exception:
+                            logger.warning("PO WS received unparseable event frame")
+                    elif data.startswith("0"):
+                        logger.info("PO WS received Engine.IO OPEN frame")
                     if data == "2":
                         await self.ws.send_str("3")
                     elif data.startswith("451-"):
@@ -169,6 +196,7 @@ class PocketOptionWebSocketClient:
                 elif msg.type == aiohttp.WSMsgType.BINARY:
                     self.last_message_at = time.time()
                     pending = self.pending_binary
+                    logger.info("PO WS received binary attachment: bytes=%s pending_event=%s", len(msg.data), pending.get("event") if pending else "none")
                     if pending is not None:
                         try:
                             raw = json.loads(msg.data.decode("utf-8"))
@@ -180,12 +208,15 @@ class PocketOptionWebSocketClient:
                         except (UnicodeDecodeError, ValueError, TypeError):
                             self.pending_binary = None
                 elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                    logger.warning("PO WS transport ended: message_type=%s close_code=%s exception_type=%s", msg.type, getattr(self.ws, "close_code", None), type(msg.data).__name__ if msg.type == aiohttp.WSMsgType.ERROR else "none")
                     break
         except asyncio.CancelledError:
             raise
         except Exception as exc:
+            logger.exception("PO WS reader failed: %s", type(exc).__name__)
             self.last_error = "WebSocket reader error: " + type(exc).__name__
         finally:
+            logger.warning("PO WS reader stopped: authenticated=%s connected=%s close_code=%s", self.authenticated, self.connected, getattr(self.ws, "close_code", None))
             self.connected = False
             self.authenticated = False
 
