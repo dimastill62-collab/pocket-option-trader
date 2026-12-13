@@ -42,3 +42,5 @@
 .performance-row{display:grid;grid-template-columns:minmax(120px,1fr) auto;gap:4px 12px;padding:10px 12px;border:1px solid var(--line,#263244);border-radius:9px}
 .performance-row small{grid-column:1/-1;color:var(--muted,#8b98a9)}
 .performance-row b{font-family:var(--mono,monospace);font-size:12px}
+
+.scan-meta{margin:10px 0 12px;color:var(--muted,#8290a1);font-size:11px;letter-spacing:.04em}
