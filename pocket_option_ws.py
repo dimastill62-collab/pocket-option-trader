@@ -449,7 +449,7 @@ class PocketOptionWebSocketClient:
         effective_timeout = float(timeout)
         if deep and count > 150:
             page_budget = min(20, (count + 99) // 100 + 2)
-            effective_timeout = max(effective_timeout, min(180.0, 15.0 + page_budget * 8.0))
+            effective_timeout = max(effective_timeout, min(100.0, 15.0 + page_budget * 5.0))
         return self._submit(
             self._candles(symbol, period, count, effective_timeout, deep=deep),
             timeout=effective_timeout + 5
