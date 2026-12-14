@@ -699,14 +699,14 @@ def scan_api():
         def scan_one(item):
             last_error = "Свечи брокера недоступны"
             try:
-                rows = get_candles(item["symbol"], interval, 180)
+                rows = get_candles(item["symbol"], interval, 300)
                 closed_rows = [
                     row for row in rows
                     if int(row["time"]) + seconds <= time.time()
                 ]
-                if len(closed_rows) < 30:
+                if len(closed_rows) < 120:
                     raise RuntimeError(
-                        "Мало закрытых свечей: " + str(len(closed_rows)) + "/30"
+                        "Недостаточно закрытых свечей для 50-факторного анализа: " + str(len(closed_rows)) + "/120"
                     )
                 last_closed = closed_rows[-1]
                 age = max(0, time.time() - (int(last_closed["time"]) + seconds))
@@ -724,6 +724,8 @@ def scan_api():
                     "buy_votes": signal.get("buy_votes"), "sell_votes": signal.get("sell_votes"),
                     "indicator_count": signal.get("indicator_count"),
                     "available_factors": signal.get("available_factors"),
+                    "neutral_votes": signal.get("neutral_votes"),
+                    "unavailable_factors": signal.get("unavailable_factors"),
                     "payout": item.get("payout"),
                     "candle_time": signal["candleTime"],
                     "candle_age_seconds": round(age),
