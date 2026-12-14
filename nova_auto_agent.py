@@ -711,6 +711,31 @@ class DemoAutoAgent:
                     state = self.snapshot()
 
                 signal = self._quality_signal(rows)
+
+                # Enforce the same out-of-sample 85% gate in BOTH auto-select and
+                # manually selected asset/timeframe modes. The scanner's vote score
+                # is confluence, not a probability; only the chronological OOS test
+                # can authorize an entry.
+                validation = None
+                if signal.get("signal") in ("BUY", "SELL"):
+                    if state.get("auto_select"):
+                        candidate = state.get("best_candidate") or {}
+                        validation = candidate.get("validation")
+                    else:
+                        validation = walk_forward_validate(
+                            rows, self._quality_signal, timeframe=state["timeframe"]
+                        )
+                    if not validation or validation.get("status") != "PASS":
+                        with self._lock:
+                            self._state["last_message"] = (
+                                "Сигнал " + signal.get("signal", "") + " найден, но вход заблокирован: "
+                                "историческая OOS-проверка не подтвердила ≥85% минимум на 30 сделках "
+                                "(результат: " + str((validation or {}).get("win_rate")) + "%, "
+                                "сделок: " + str((validation or {}).get("wins", 0) + (validation or {}).get("losses", 0)) + ")."
+                            )
+                        self._stop.wait(3)
+                        continue
+
                 candle_key = state["asset"] + "|" + state["timeframe"] + "|" + str(signal.get("candleTime") or rows[-1].get("time"))
                 with self._lock:
                     self._state["last_signal"] = {
