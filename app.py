@@ -689,7 +689,7 @@ def scan_api():
         # Process the TradingView Forex catalogue in small HTTP pages. A single 114-asset
         # request can exceed the platform request deadline even when WS is healthy.
         offset = max(0, int(request.args.get("offset", 0)))
-        page_size = min(12, max(1, int(request.args.get("limit", 8))))
+        page_size = min(4, max(1, int(request.args.get("limit", 4))))
         seconds = TIMEFRAMES[interval]
         subset = items[offset:offset + page_size]
         results = []
@@ -743,7 +743,7 @@ def scan_api():
 
         # One retry per asset, stale-candle rejection and bounded parallelism
         # prevent a cached/partial response from becoming a false signal.
-        workers = min(len(subset) or 1, 3 if seconds >= 60 else 4)
+        workers = min(len(subset) or 1, 2 if seconds >= 60 else 3)
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [pool.submit(scan_one, item) for item in subset]
             for future in as_completed(futures):
