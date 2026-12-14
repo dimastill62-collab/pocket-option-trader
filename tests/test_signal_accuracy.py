@@ -66,7 +66,7 @@ class WalkForwardTests(unittest.TestCase):
         self.assertGreaterEqual(one_minute["win_rate"], 85.0)
         self.assertGreaterEqual(one_minute["wins"] + one_minute["losses"], 30)
         self.assertEqual(five_seconds["status"], "INSUFFICIENT_SAMPLE")
-        self.assertLess(five_seconds["resolved_trades"], 30)
+        self.assertLess(five_seconds["wins"] + five_seconds["losses"], 30)
 
     def test_signal_function_never_receives_future_candles(self):
         rows = self.make_rows()
