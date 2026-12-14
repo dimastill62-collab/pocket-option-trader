@@ -388,7 +388,7 @@ class DemoAutoAgent:
                     payout_bonus = min(max(payout or 0.0, 0.0), 100.0) / 20.0
                     candidate = {
                         "asset": symbol, "name": market.get("name", symbol),
-                        "asset_type": market.get("assetType", "OTC"),
+                        "asset_type": market.get("assetType", "FOREX"),
                         "timeframe": timeframe, "signal": signal["signal"],
                         "quality_score": score, "buy_votes": signal.get("buy_votes"),
                         "sell_votes": signal.get("sell_votes"), "indicator_count": signal.get("indicator_count"),
