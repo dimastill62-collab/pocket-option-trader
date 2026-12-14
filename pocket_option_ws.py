@@ -76,7 +76,7 @@ class PocketOptionWebSocketClient:
             "Pragma": "no-cache",
         }
         self.session = aiohttp.ClientSession(headers=headers)
-        self.ws = await self.session.ws_connect(self.ws_url, heartbeat=None, autoping=False, receive_timeout=None)
+        self.ws = await self.session.ws_connect(self.ws_url, heartbeat=None, autoping=True, receive_timeout=None)
         opened = False
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
