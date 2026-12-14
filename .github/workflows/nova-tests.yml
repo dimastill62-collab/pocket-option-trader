@@ -18,6 +18,8 @@ jobs:
       - name: Check Python syntax
         run: python -m py_compile app.py nova_auto_agent.py
       - name: Check browser script syntax
-        run: node --check static/agent.js
+        run: |
+          node --check static/app.js
+          node --check static/agent.js
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
