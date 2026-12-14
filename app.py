@@ -486,17 +486,19 @@ def analyze_rows(rows):
 
     result = DemoAutoAgent._quality_signal(rows)
     closes = [float(x["close"]) for x in rows]
-    e9, e21, e50 = ema(closes, 9), ema(closes, 21), ema(closes, 50)
-    e12, e26 = ema(closes, 12), ema(closes, 26)
-    macd = e12 - e26
-    macd_signal = 0.0
-    if len(closes) >= 26:
-        # Display-only MACD signal; directional decision comes from the 50-factor engine.
-        macd_series = []
-        for i in range(len(closes)):
-            macd_series.append(ema(closes[:i+1], 12) - ema(closes[:i+1], 26))
-        macd_signal = ema(macd_series, 9)
 
+    def ema_series(values, period):
+        alpha = 2.0 / (period + 1.0)
+        out, current = [], None
+        for value in values:
+            current = value if current is None else alpha * value + (1.0 - alpha) * current
+            out.append(current)
+        return out
+
+    e9, e21, e50 = ema_series(closes, 9), ema_series(closes, 21), ema_series(closes, 50)
+    e12, e26 = ema_series(closes, 12), ema_series(closes, 26)
+    macd_series = [x-y for x, y in zip(e12, e26)]
+    macd_signal = ema_series(macd_series, 9)[-1]
     votes = int(result.get("buy_votes", 0)) - int(result.get("sell_votes", 0))
     reasons = [result.get("reason", "Нет подтверждения.")]
     reasons.append(
@@ -519,7 +521,7 @@ def analyze_rows(rows):
         "rsi": result.get("rsi"),
         "adx": result.get("adx"),
         "ema9": e9[-1], "ema21": e21[-1], "ema50": e50[-1],
-        "macd": macd, "macdSignal": macd_signal,
+        "macd": macd_series[-1], "macdSignal": macd_signal,
         "reasons": reasons,
         "candleTime": result.get("candleTime")
     }
