@@ -105,7 +105,7 @@ class DemoAutoAgent:
                 "started_at": datetime.now(timezone.utc).isoformat(),
                 "first_entry_due_at": time.time() + ENTRY_DELAY_SECONDS,
                 "first_entry_pending": True,
-                "last_message": "DEMO подтверждён. Через 10 секунд начнём сканировать OTC-рынки и выбирать лучший сигнал." if auto_select else "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
+                "last_message": "DEMO подтверждён. Через 10 секунд начнём сканировать Forex и OTC-рынки и выбирать лучший сигнал." if auto_select else "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
             })
             self._thread = threading.Thread(target=self._run, daemon=True, name="nova-demo-agent")
             self._thread.start()
@@ -333,9 +333,9 @@ class DemoAutoAgent:
         }
 
     def _scan_best_market(self):
-        """Rotate through OTC assets and rank real broker signals across 5s–1m."""
+        """Rotate through broker-listed OTC instruments and regular Forex pairs across 5s–1m."""
         markets = [m for m in (self._get_markets() or [])
-                   if str(m.get("symbol", "")).lower().endswith("_otc")]
+                   if (str(m.get("symbol", "")).lower().endswith("_otc") or m.get("assetType") == "FOREX")]
         if not markets:
             return None, 0
         batch_size = min(12, len(markets))
@@ -388,6 +388,7 @@ class DemoAutoAgent:
                     payout_bonus = min(max(payout or 0.0, 0.0), 100.0) / 20.0
                     candidate = {
                         "asset": symbol, "name": market.get("name", symbol),
+                        "asset_type": market.get("assetType", "OTC"),
                         "timeframe": timeframe, "signal": signal["signal"],
                         "quality_score": score, "buy_votes": signal.get("buy_votes"),
                         "sell_votes": signal.get("sell_votes"), "indicator_count": signal.get("indicator_count"),
@@ -442,7 +443,7 @@ class DemoAutoAgent:
                         with self._lock:
                             self._state["first_entry_pending"] = False
                             self._state["last_message"] = ("Проверено " + str(scanned) +
-                                " комбинаций OTC/таймфреймов: сильного сигнала пока нет. Продолжаем поиск.")
+                                " комбинаций Forex/OTC и таймфреймов: сильного сигнала пока нет. Продолжаем поиск.")
                         self._stop.wait(3)
                         continue
                     with self._lock:
