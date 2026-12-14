@@ -68,6 +68,17 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(five_seconds["status"], "INSUFFICIENT_SAMPLE")
         self.assertLess(five_seconds["wins"] + five_seconds["losses"], 30)
 
+    def test_walk_forward_sampling_is_bounded_and_cooldown_safe(self):
+        rows = self.make_rows(1500)
+
+        def consistent_buy(prefix):
+            return {"signal": "BUY", "quality_score": 90}
+
+        result = walk_forward_validate(rows, consistent_buy, timeframe="5s")
+        self.assertLessEqual(result["validation_samples"], 60)
+        self.assertGreaterEqual(result["sampling_step_bars"], result["cooldown_bars"])
+        self.assertEqual(result["validation_bars"], int(len(rows) - max(119, int(len(rows) * 0.55)) - 1))
+
     def test_signal_function_never_receives_future_candles(self):
         rows = self.make_rows()
         seen_lengths = []
