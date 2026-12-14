@@ -2,7 +2,7 @@ name: NOVA tests
 
 on:
   push:
-    branches: [nova-agent-quality-v2]
+    branches: [nova-pocketoption-rebuild]
   pull_request:
 
 jobs:
