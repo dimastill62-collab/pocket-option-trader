@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090d14">
-  <title>NOVA — TradingView Forex Intelligence</title>
+  <title>NOVA — Forex + OTC Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -32,8 +32,8 @@
 
     <main class="main">
       <header class="topbar">
-        <div class="mobile-brand">NOVA <span>FOREX TERMINAL</span></div>
-        <div class="crumb">Markets <span>/</span> <b>Forex Workspace</b></div>
+        <div class="mobile-brand">NOVA <span>FOREX + OTC TERMINAL</span></div>
+        <div class="crumb">Markets <span>/</span> <b>Forex + OTC Workspace</b></div>
         <div class="top-actions">
           <span class="live-status"><i></i> LIVE DATA</span>
           <span class="clock" id="clock">--:--:--</span>
@@ -43,11 +43,11 @@
 
       <section class="page-heading" id="terminal">
         <div>
-          <div class="eyebrow"><span></span> TRADINGVIEW · FOREX MARKETS</div>
+          <div class="eyebrow"><span></span> TRADINGVIEW FOREX · POCKET OPTION OTC</div>
           <h1>Trading <em>intelligence.</em></h1>
           <p>Котировки и свечи напрямую из WebSocket Pocket Option. Без сторонних рыночных подмен.</p>
         </div>
-        <div class="market-counter"><strong id="assetCount">—</strong><span>FOREX PAIRS</span></div>
+        <div class="market-counter"><strong id="assetCount">—</strong><span>FOREX + OTC MARKETS</span></div>
       </section>
 
       <section class="workspace">
@@ -55,7 +55,7 @@
           <div class="panel-top">
             <div class="asset-ident">
               <div class="asset-icon">PO</div>
-              <div><div class="asset-name" id="assetName">Выберите Forex-пару</div><div class="asset-symbol" id="assetSymbol">TradingView · Forex</div></div>
+              <div><div class="asset-name" id="assetName">Выберите Forex или OTC-актив</div><div class="asset-symbol" id="assetSymbol">Forex / OTC</div></div>
             </div>
             <div class="chart-tools">
               <span class="feed-label"><i></i> BROKER FEED</span>
@@ -106,14 +106,14 @@
 
       <section class="lower-grid">
         <div class="panel asset-panel">
-          <div class="section-head"><div><div class="eyebrow">MARKET DIRECTORY</div><h2>Forex instruments</h2></div><span class="count-pill" id="visibleCount">—</span></div>
+          <div class="section-head"><div><div class="eyebrow">MARKET DIRECTORY</div><h2>Forex + OTC instruments</h2></div><span class="count-pill" id="visibleCount">—</span></div>
           <div class="asset-search"><span>⌕</span><input id="assetSearch" placeholder="Поиск актива, например EURUSD..." autocomplete="off"><kbd>⌘ K</kbd></div>
           <div class="asset-list-head"><span>INSTRUMENT</span><span>TYPE</span><span>STATUS</span></div>
           <div class="asset-list" id="assetList"><div class="list-placeholder">Загрузка каталога Pocket Option…</div></div>
         </div>
         <div class="panel scanner-panel" id="scanner">
-          <div class="section-head"><div><div class="eyebrow">MARKET SCANNER</div><h2>Signal radar</h2></div><button class="outline-button" id="scanButton">SCAN FOREX ↗</button></div>
-          <p class="panel-description">Проверка Forex-пар TradingView по свежим котировкам Pocket Option. Повторный запрос при сбое; устаревшие данные исключаются.</p>
+          <div class="section-head"><div><div class="eyebrow">MARKET SCANNER</div><h2>Signal radar</h2></div><button class="outline-button" id="scanButton">SCAN FOREX + OTC ↗</button></div>
+          <p class="panel-description">Проверка Forex и OTC по свежим закрытым свечам Pocket Option. Список Forex-пар сверяется с TradingView. Повторный запрос при сбое; устаревшие данные исключаются.</p>
           <div class="scan-metrics"><div><b id="scanBuy">—</b><small>BUY</small></div><div><b id="scanSell">—</b><small>SELL</small></div><div><b id="scanTotal">—</b><small>SCANNED</small></div></div>
           <div class="scan-meta" id="scanMeta">Сила индикаторного сигнала, не вероятность выигрыша.</div>
           <div class="scan-list" id="scanResults"><div class="list-placeholder">Запусти сканирование, чтобы увидеть сигналы.</div></div>
@@ -123,7 +123,7 @@
       <section class="agent-section panel" id="auto-agent">
         <div class="agent-head">
           <div><div class="eyebrow">04 / NOVA AUTO AGENT</div><h2>Автоматическая торговля <em>только DEMO</em></h2>
-          <p>Автоматически сканирует Forex-пары TradingView, доступные у Pocket Option, выбирает лучший подтверждённый сигнал и таймфрейм от 5 секунд до 1 минуты. Сумму сделки задаёшь сам. Только DEMO.</p></div>
+          <p>Автоматически сканирует Forex-пары TradingView и OTC-активы Pocket Option, выбирает лучший подтверждённый сигнал и таймфрейм от 5 секунд до 1 минуты. Сумму сделки задаёшь сам. Только DEMO.</p></div>
           <span class="agent-badge" id="agentMode">DEMO CHECK…</span>
         </div>
         <div class="agent-grid">
@@ -134,7 +134,7 @@
         </div>
         <div class="agent-key-row"><label for="agentKey">КЛЮЧ УПРАВЛЕНИЯ (NOVA_AGENT_CONTROL_KEY В RENDER)</label><input id="agentKey" type="password" autocomplete="off" placeholder="Введи ключ, заданный в Render"></div>
         <div class="agent-controls">
-          <div><small>РЕЖИМ ВЫБОРА РЫНКА</small><strong id="agentSelection">AUTO · поиск лучшего Forex-сигнала · 5s–1m</strong></div>
+          <div><small>РЕЖИМ ВЫБОРА РЫНКА</small><strong id="agentSelection">AUTO · поиск лучшего Forex/OTC-сигнала · 5s–1m</strong></div>
           <label class="agent-stake-control" for="agentStake"><small>СУММА ОДНОЙ СДЕЛКИ · USD</small><input id="agentStake" type="number" min="1" max="100" step="1" value="1" inputmode="decimal"></label>
           <label class="agent-stake-control" for="agentMaxTrades"><small>КОЛИЧЕСТВО СДЕЛОК ЗА СЕССИЮ</small><select id="agentMaxTrades"><option value="1">1 сделка</option><option value="3">3 сделки</option><option value="5" selected>5 сделок</option><option value="10">10 сделок</option><option value="15">15 сделок</option><option value="20">20 сделок</option></select></label>
           <button class="agent-start" id="agentStart" type="button">ЗАПУСТИТЬ DEMO-АГЕНТА</button>
@@ -147,12 +147,12 @@
           <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">SESSION MEMORY</span></div>
           <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. Хранится в памяти до перезапуска сервиса.</span></div>
         </div>
-        <p class="agent-safety">Сканирование идёт партиями по 12 Forex-пар на четырёх таймфреймах: 5s, 15s, 30s и 1m; каталог обходится по кругу. Приоритет — качество сигнала, выплата используется только как дополнительный критерий. Оценка 80/100 — не вероятность выигрыша. Лимиты: выбранное количество сделок (1–20) • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
+        <p class="agent-safety">Сканирование идёт партиями по 12 Forex/OTC-активов на четырёх таймфреймах: 5s, 15s, 30s и 1m; каталог обходится по кругу. Приоритет — качество сигнала, выплата используется только как дополнительный критерий. Оценка 80/100 — не вероятность выигрыша. Лимиты: выбранное количество сделок (1–20) • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
       </section>
 
       <section class="method-strip panel" id="method">
         <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>EMA 9/21/50 · RSI 14 · MACD · ATR · ADX · закрытые свечи · 10s recheck</p></div>
-        <div class="method-tags"><span>Broker-native data</span><span>Forex only</span><span>Demo Auto</span><span>No Binance</span></div>
+        <div class="method-tags"><span>Broker-native data</span><span>Forex + OTC</span><span>Demo Auto</span><span>No Binance</span></div>
       </section>
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
