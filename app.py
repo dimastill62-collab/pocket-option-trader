@@ -420,19 +420,13 @@ def get_candles(symbol, interval, count=240):
             return cached[1]
     client = get_client()
     if seconds < 60:
-        # Build short candles from actual broker ticks, never from an external FX feed.
-        ticks = client.ticks(symbol, max(900, seconds * min(count, 1500)))
-        rows = []
-        for tick in ticks or []:
-            if isinstance(tick, dict):
-                stamp = _timestamp(tick.get("time", tick.get("timestamp")))
-                price = float(tick.get("price", tick.get("close")))
-            else:
-                stamp, price = int(tick[0]), float(tick[1])
-                stamp = _timestamp(stamp)
-            rows.append({"time": stamp, "open": price, "high": price, "low": price, "close": price, "volume": 0})
-        rows.sort(key=lambda x: x["time"])
-        result = aggregate(rows, seconds)
+        # Request broker-native 5s/15s/30s candle history. The live tick stream
+        # is not historical: subscribing to it only yields a handful of recent
+        # ticks and cannot build the 120 closed candles required by NOVA.
+        # Never synthesize short candles from 1m data or an external quote feed.
+        raw = client.candles(symbol, seconds, min(1500, max(count, 240)))
+        result = [normalize_candle(c) for c in raw or []]
+        result.sort(key=lambda x: x["time"])
     else:
         # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
         base_period = 300 if seconds >= 300 and seconds % 300 == 0 else 60
