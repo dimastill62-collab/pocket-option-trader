@@ -405,14 +405,14 @@ def aggregate(rows, seconds):
     return out
 
 
-def get_candles(symbol, interval, count=240):
+def get_candles(symbol, interval, count=240, deep=False):
     if interval not in TIMEFRAMES:
         raise ValueError("Неподдерживаемый таймфрейм.")
     available = {x["symbol"] for x in markets()}
     if symbol not in available:
         raise ValueError("Актив отсутствует в каталоге Forex/OTC Pocket Option.")
     seconds = TIMEFRAMES[interval]
-    key = (symbol, interval, count)
+    key = (symbol, interval, count, bool(deep))
     now = time.time()
     with CACHE_LOCK:
         cached = CANDLE_CACHE.get(key)
@@ -424,7 +424,7 @@ def get_candles(symbol, interval, count=240):
         # is not historical: subscribing to it only yields a handful of recent
         # ticks and cannot build the 120 closed candles required by NOVA.
         # Never synthesize short candles from 1m data or an external quote feed.
-        raw = client.candles(symbol, seconds, min(1500, max(count, 240)))
+        raw = client.candles(symbol, seconds, min(1500, max(count, 240)), deep=deep)
         result = [normalize_candle(c) for c in raw or []]
         result.sort(key=lambda x: x["time"])
     else:
@@ -434,7 +434,7 @@ def get_candles(symbol, interval, count=240):
         # Use the same authenticated, read-only Pocket Option market socket as
         # the live chart. The order-capable DEMO bridge may return only a single
         # candle on some broker history requests; it remains isolated to order execution.
-        raw = get_client().candles(symbol, base_period, base_count)
+        raw = get_client().candles(symbol, base_period, base_count, deep=deep)
         rows = [normalize_candle(c) for c in raw or []]
         rows.sort(key=lambda x: x["time"])
         result = rows if seconds == base_period else aggregate(rows, seconds)
@@ -564,10 +564,14 @@ def candles_api():
     try:
         symbol = request.args.get("symbol", "")
         interval = request.args.get("interval", "1m")
-        rows = get_candles(symbol, interval, min(500, max(60, int(request.args.get("count", 240)))))
+        requested_count = min(1500, max(60, int(request.args.get("count", 240))))
+        deep = request.args.get("deep", "0").strip().lower() in ("1", "true", "yes")
+        rows = get_candles(symbol, interval, requested_count, deep=deep)
         return jsonify({
             "symbol": symbol, "interval": interval, "candles": rows,
-            "lastPrice": rows[-1]["close"], "provider": "Pocket Option WebSocket",
+            "requestedCount": requested_count, "returnedCount": len(rows),
+            "deepHistory": deep, "lastPrice": rows[-1]["close"],
+            "provider": "Pocket Option WebSocket",
             "updatedAt": datetime.now(timezone.utc).isoformat()
         })
     except Exception as exc:

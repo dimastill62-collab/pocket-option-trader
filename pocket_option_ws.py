@@ -444,39 +444,124 @@ class PocketOptionWebSocketClient:
                 pass
         return self.ticks_for(symbol, limit)
 
-    def candles(self, symbol, period=60, count=240, timeout=25):
-        return self._submit(self._candles(symbol, period, count, timeout), timeout=timeout + 5)
+    def candles(self, symbol, period=60, count=240, timeout=25, deep=False):
+        count = int(count)
+        effective_timeout = float(timeout)
+        if deep and count > 150:
+            page_budget = min(20, (count + 99) // 100 + 2)
+            effective_timeout = max(effective_timeout, min(180.0, 15.0 + page_budget * 8.0))
+        return self._submit(
+            self._candles(symbol, period, count, effective_timeout, deep=deep),
+            timeout=effective_timeout + 5
+        )
 
-    async def _candles(self, symbol, period, count, timeout):
-        if not self.is_connected():
-            raise PocketOptionWebSocketError("Нет авторизованного WebSocket-соединения.")
-        asset = self.normalize_symbol(symbol)
-        period = int(period)
-        key = (asset, period)
+    async def _request_history_page(self, asset, period, end_time, offset_seconds, timeout):
+        """Fetch one broker history window ending at end_time (offset is seconds)."""
+        key = (asset, int(period))
         self.request_index += 1
         idx = self.request_index
         fut = self.loop.create_future()
         self.history_waiters[idx] = (key, fut)
         await self._subscribe(asset, period)
-        await asyncio.sleep(0.5)
-        now = int(time.time())
-        # Pocket Option interprets offset as a time span in seconds, not a candle count.
-        # The old max(count, 900) requested only 15 minutes for M1 (about 16 bars),
-        # which made every OTC asset fail the 30-closed-candle scanner requirement.
-        history_span_seconds = max(int(count) * period, 900)
-        payload = {"asset": asset, "index": idx, "time": (now // period) * period,
-                   "offset": history_span_seconds, "period": period}
+        await asyncio.sleep(0.35)
+        payload = {
+            "asset": asset,
+            "index": idx,
+            "time": int(end_time),
+            "offset": int(offset_seconds),
+            "period": int(period),
+        }
         await self.ws.send_str("42" + json.dumps(["loadHistoryPeriod", payload], separators=(",", ":")))
         try:
             return await asyncio.wait_for(fut, timeout=timeout)
         except asyncio.TimeoutError:
             with self.lock:
-                cached = self.history.get(key, [])
+                cached = list(self.history.get(key, []))
             if cached:
-                return cached[-int(count):]
+                return cached
             raise PocketOptionWebSocketError("Pocket Option не вернул историю свечей для " + asset)
         finally:
             self.history_waiters.pop(idx, None)
+
+    async def _candles_paginated(self, asset, period, count, timeout):
+        """Walk broker history backwards until count candles or the time budget is reached."""
+        if not self.is_connected():
+            raise PocketOptionWebSocketError("Нет авторизованного WebSocket-соединения.")
+        period = int(period)
+        count = int(count)
+        deadline = time.monotonic() + float(timeout)
+        page_span_seconds = max(period * 200, 900)
+        max_pages = min(20, max(1, (count + 99) // 100 + 2))
+        end_time = (int(time.time()) // period) * period
+        collected = {}
+        previous_oldest = None
+
+        for page_number in range(max_pages):
+            remaining = deadline - time.monotonic()
+            if remaining <= 1.0:
+                break
+            try:
+                page_rows = await self._request_history_page(
+                    asset, period, end_time, page_span_seconds,
+                    min(18.0, max(2.0, remaining))
+                )
+            except Exception as exc:
+                if not collected:
+                    raise
+                logger.warning(
+                    "PO deep history stopped: asset=%s period=%s page=%s reason=%s",
+                    asset, period, page_number + 1, type(exc).__name__
+                )
+                break
+
+            for row in page_rows or []:
+                try:
+                    stamp = int(row.get("time"))
+                    if stamp <= end_time:
+                        collected[stamp] = row
+                except (AttributeError, TypeError, ValueError):
+                    continue
+
+            if len(collected) >= count:
+                break
+            if not collected:
+                break
+
+            oldest = min(collected)
+            if previous_oldest is not None and oldest >= previous_oldest:
+                logger.warning(
+                    "PO deep history made no backward progress: asset=%s period=%s page=%s rows=%s",
+                    asset, period, page_number + 1, len(collected)
+                )
+                break
+            previous_oldest = oldest
+            next_end_time = oldest - period
+            if next_end_time >= end_time:
+                break
+            end_time = next_end_time
+
+        rows = [collected[key] for key in sorted(collected)]
+        if len(rows) < count:
+            logger.warning(
+                "PO deep history incomplete: asset=%s period=%s requested=%s received=%s",
+                asset, period, count, len(rows)
+            )
+        return rows[-count:]
+
+    async def _candles(self, symbol, period, count, timeout, deep=False):
+        if not self.is_connected():
+            raise PocketOptionWebSocketError("Нет авторизованного WebSocket-соединения.")
+        asset = self.normalize_symbol(symbol)
+        period = int(period)
+        count = int(count)
+        if deep and count > 150:
+            return await self._candles_paginated(asset, period, count, timeout)
+
+        now = (int(time.time()) // period) * period
+        history_span_seconds = max(count * period, 900)
+        return await self._request_history_page(
+            asset, period, now, history_span_seconds, timeout
+        )
 
     def candles_many(self, symbols, period=60, count=240, timeout=90):
         result = {}

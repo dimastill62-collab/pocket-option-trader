@@ -95,15 +95,15 @@ class SignalQualityTests(unittest.TestCase):
                 {"symbol": "EURUSD_otc", "name": "EUR/USD OTC", "assetType": "OTC", "payout": 92},
                 {"symbol": "AAPL", "name": "Apple", "assetType": "STOCK", "payout": 90},
             ],
-            get_candles=lambda symbol, timeframe, count: calls.append((symbol, timeframe, count)) or [],
+            get_candles=lambda symbol, timeframe, count, deep=False: calls.append((symbol, timeframe, count, deep)) or [],
             analyze=lambda rows: {},
         )
         best, scanned = agent._scan_best_market()
         self.assertIsNone(best)
         self.assertEqual(scanned, 12)
-        self.assertEqual({timeframe for _, timeframe, _ in calls}, {"5s", "15s", "30s", "1m"})
-        self.assertEqual({symbol for symbol, _, _ in calls}, {"EURUSD", "GBPJPY", "EURUSD_otc"})
-        self.assertTrue(all(count == 1500 for _, _, count in calls))
+        self.assertEqual({timeframe for _, timeframe, _, _ in calls}, {"5s", "15s", "30s", "1m"})
+        self.assertEqual({symbol for symbol, _, _, _ in calls}, {"EURUSD", "GBPJPY", "EURUSD_otc"})
+        self.assertTrue(all(count == 300 and not deep for _, _, count, deep in calls))
 
 
 if __name__ == "__main__":

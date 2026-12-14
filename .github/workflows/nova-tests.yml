@@ -16,7 +16,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Check Python syntax
-        run: python -m py_compile app.py nova_auto_agent.py
+        run: python -m py_compile app.py nova_auto_agent.py pocket_option_ws.py scripts/live_market_audit.py
       - name: Check browser script syntax
         run: |
           node --check static/app.js

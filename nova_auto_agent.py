@@ -621,7 +621,9 @@ class DemoAutoAgent:
                 if self._stop.is_set():
                     break
                 try:
-                    raw = self._get_candles(symbol, timeframe, 1500)
+                    # Fast pass on the broker's recent window. Deep history is fetched
+                    # only when the 50-factor engine finds a qualifying direction.
+                    raw = self._get_candles(symbol, timeframe, 300)
                     rows = self._closed_candles(raw, timeframe)
                     scanned += 1
                     if len(rows) < MIN_CLOSED_CANDLES:
@@ -632,6 +634,20 @@ class DemoAutoAgent:
                     score = int(signal.get("quality_score") or 0)
                     if score < MIN_QUALITY_SCORE:
                         continue
+
+                    deep_raw = self._get_candles(symbol, timeframe, 1500, deep=True)
+                    deep_rows = self._closed_candles(deep_raw, timeframe)
+                    if len(deep_rows) < MIN_CLOSED_CANDLES:
+                        accuracy_counts["insufficient"] += 1
+                        continue
+                    deep_signal = self._quality_signal(deep_rows)
+                    if (
+                        deep_signal.get("signal") != signal.get("signal") or
+                        int(deep_signal.get("quality_score") or 0) < MIN_QUALITY_SCORE
+                    ):
+                        continue
+                    rows, signal = deep_rows, deep_signal
+                    score = int(signal.get("quality_score") or 0)
                     validation = walk_forward_validate(
                         rows, self._quality_signal, timeframe=timeframe,
                         required_side=signal.get("signal")
@@ -730,10 +746,14 @@ class DemoAutoAgent:
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
-                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 1500)
+                    raw_rows = self._get_candles(
+                        state["asset"], state["timeframe"], 1500, deep=True
+                    )
                     rows = self._closed_candles(raw_rows, state["timeframe"])
                 else:
-                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 1500)
+                    # Manual mode also starts with a cheap recent window. It will
+                    # request deep broker history only after a strong signal appears.
+                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 300)
                     rows = self._closed_candles(raw_rows, state["timeframe"])
                 if len(rows) < MIN_CLOSED_CANDLES:
                     with self._lock:
@@ -751,6 +771,26 @@ class DemoAutoAgent:
                     state = self.snapshot()
 
                 signal = self._quality_signal(rows)
+                if (
+                    not state.get("auto_select") and
+                    signal.get("signal") in ("BUY", "SELL") and
+                    int(signal.get("quality_score") or 0) >= MIN_QUALITY_SCORE
+                ):
+                    deep_raw = self._get_candles(
+                        state["asset"], state["timeframe"], 1500, deep=True
+                    )
+                    deep_rows = self._closed_candles(deep_raw, state["timeframe"])
+                    if len(deep_rows) >= MIN_CLOSED_CANDLES:
+                        rows = deep_rows
+                        signal = self._quality_signal(rows)
+                    else:
+                        with self._lock:
+                            self._state["last_message"] = (
+                                "Сильный сигнал найден, но глубокая история Pocket Option "
+                                "недоступна: " + str(len(deep_rows)) + "/120 свечей. Вход заблокирован."
+                            )
+                        self._stop.wait(3)
+                        continue
 
                 # Enforce the same out-of-sample 85% gate in BOTH auto-select and
                 # manually selected asset/timeframe modes. The scanner's vote score
@@ -852,7 +892,9 @@ class DemoAutoAgent:
                 client = self._get_client()
                 if not client.is_connected() or client.is_demo() is not True:
                     raise RuntimeError("Соединение или DEMO-подтверждение потеряно перед ордером.")
-                confirm_raw = self._get_candles(state["asset"], state["timeframe"], 1500)
+                confirm_raw = self._get_candles(
+                    state["asset"], state["timeframe"], 1500, deep=True
+                )
                 confirm_rows = self._closed_candles(confirm_raw, state["timeframe"])
                 if len(confirm_rows) < MIN_CLOSED_CANDLES:
                     with self._lock:

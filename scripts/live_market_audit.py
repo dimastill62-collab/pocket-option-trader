@@ -16,14 +16,20 @@ INTERVALS = ("5s", "15s", "30s", "1m")
 REQUEST_TIMEOUT = 75
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+from nova_auto_agent import DemoAutoAgent
+from signal_accuracy import walk_forward_validate
 
-def get_json(path):
+
+def get_json(path, timeout=REQUEST_TIMEOUT):
     request = urllib.request.Request(
         BASE_URL + path,
         headers={"Accept": "application/json", "User-Agent": "NOVA-PocketOption-Live-Audit/1.1"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read()
             return response.status, json.loads(raw.decode("utf-8"))
     except urllib.error.HTTPError as exc:
@@ -46,6 +52,7 @@ def main():
         "broker_status": {},
         "catalog": {},
         "scans": {},
+        "validations": [],
         "issues": [],
     }
 
@@ -168,6 +175,64 @@ def main():
             flush=True,
         )
 
+    # Only strong scan candidates trigger the slower deep-history request.
+    # This keeps the broad market audit inexpensive while checking the actual
+    # 85% / 30 resolved OOS-trade gate on broker candles.
+    for interval, summary in report["scans"].items():
+        for candidate in summary["results"]:
+            side = candidate.get("signal")
+            if side not in ("BUY", "SELL"):
+                continue
+            query = urllib.parse.urlencode({
+                "symbol": candidate["symbol"], "interval": interval,
+                "count": 1500, "deep": 1
+            })
+            code, payload = get_json("/api/candles?" + query, timeout=180)
+            closed = DemoAutoAgent._closed_candles(payload.get("candles", []) if isinstance(payload, dict) else [], interval) if code == 200 else []
+            current = DemoAutoAgent._quality_signal(closed) if len(closed) >= 120 else {
+                "signal": "WAIT", "quality_score": 0, "buy_votes": 0,
+                "sell_votes": 0, "available_factors": 0, "factors": []
+            }
+            if code != 200:
+                status = "HISTORY_ERROR"
+                validation = {}
+            elif current.get("signal") != side or int(current.get("quality_score") or 0) < 80:
+                status = "SIGNAL_CHANGED"
+                validation = {}
+            else:
+                validation = walk_forward_validate(
+                    closed, DemoAutoAgent._quality_signal,
+                    timeframe=interval, required_side=side
+                )
+                status = validation.get("status", "UNKNOWN")
+            result = {
+                "symbol": candidate["symbol"],
+                "interval": interval,
+                "shallow_signal": side,
+                "deep_signal": current.get("signal"),
+                "deep_candles": len(closed),
+                "available_factors": current.get("available_factors"),
+                "quality_score": current.get("quality_score"),
+                "buy_votes": current.get("buy_votes"),
+                "sell_votes": current.get("sell_votes"),
+                "status": status,
+                "win_rate": validation.get("win_rate"),
+                "resolved_trades": int(validation.get("wins", 0) + validation.get("losses", 0)),
+                "required_win_rate": validation.get("required_win_rate", 85.0),
+                "minimum_resolved_trades": validation.get("minimum_resolved_trades", 30),
+                "folds": validation.get("folds", []),
+                "history_http_status": code,
+                "error": payload.get("error") if isinstance(payload, dict) else None,
+            }
+            report["validations"].append(result)
+            print(
+                "OOS " + candidate["symbol"] + " " + interval +
+                " status=" + status + " win_rate=" + str(result["win_rate"]) +
+                " resolved=" + str(result["resolved_trades"]) +
+                " deep_candles=" + str(result["deep_candles"]),
+                flush=True,
+            )
+
     if forex == 0:
         report["issues"].append("В каталоге нет Forex-активов.")
     if otc == 0:
@@ -180,6 +245,15 @@ def main():
         report["issues"].append("Отдельное брокерское соединение для DEMO не подтверждено.")
     if report["broker_status"].get("demo_confirmed") is not True:
         report["issues"].append("DEMO-режим не подтверждён; сделки не запускались.")
+
+    for item in report["validations"]:
+        if item["status"] != "PASS":
+            report["issues"].append(
+                item["symbol"] + " " + item["interval"] +
+                ": OOS-проверка не пройдена (" + str(item["status"]) +
+                ", " + str(item["win_rate"]) + "%, " +
+                str(item["resolved_trades"]) + " разрешённых сделок)."
+            )
 
     for interval, summary in report["scans"].items():
         if summary["completed"] != summary["total"]:
