@@ -6,12 +6,14 @@ single-position rule and 60-second post-settlement cooldown.
 """
 
 
-def _outcome(rows, index, signal_fn, min_score):
+def _outcome(rows, index, signal_fn, min_score, required_side=None):
     try:
         result = signal_fn(rows[:index + 1]) or {}
         side = str(result.get("signal", "WAIT")).upper()
         score = int(result.get("quality_score") or 0)
         if side not in ("BUY", "SELL") or score < min_score:
+            return None
+        if required_side and side != str(required_side).upper():
             return None
         entry = float(rows[index]["close"])
         exit_price = float(rows[index + 1]["close"])
@@ -34,13 +36,13 @@ def _metrics(stats):
     }
 
 
-def _evaluate(rows, positions, signal_fn, min_score, cooldown_bars):
+def _evaluate(rows, positions, signal_fn, min_score, cooldown_bars, required_side=None):
     stats = {"wins": 0, "losses": 0, "draws": 0}
     next_allowed = -1
     for index in positions:
         if index < next_allowed:
             continue
-        outcome = _outcome(rows, index, signal_fn, min_score)
+        outcome = _outcome(rows, index, signal_fn, min_score, required_side)
         if outcome:
             stats[{"win": "wins", "loss": "losses", "draw": "draws"}[outcome]] += 1
             next_allowed = index + cooldown_bars
@@ -49,7 +51,7 @@ def _evaluate(rows, positions, signal_fn, min_score, cooldown_bars):
 
 def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
                           min_win_rate=85.0, min_score=80, folds=3,
-                          timeframe="1m"):
+                          timeframe="1m", required_side=None):
     """Run full-history backtest plus three chronological out-of-sample folds."""
     rows = list(rows or [])
     empty_stats = {"wins": 0, "losses": 0, "draws": 0}
@@ -81,7 +83,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
     if not positions or not oos_positions:
         return empty
 
-    historical_stats = _evaluate(rows, positions, signal_fn, min_score, cooldown_bars)
+    historical_stats = _evaluate(rows, positions, signal_fn, min_score, cooldown_bars, required_side)
 
     fold_count = max(1, min(int(folds), len(oos_positions)))
     fold_size = (len(oos_positions) + fold_count - 1) // fold_count
@@ -116,5 +118,6 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         "validation_samples": len(oos_positions), "sampling_step_bars": oos_step,
         "cooldown_bars": cooldown_bars,
         "required_win_rate": float(min_win_rate), "minimum_resolved_trades": int(min_trades),
-        "method": "cooldown-safe evenly sampled full-history backtest + 3 chronological out-of-sample folds; next candle close; threshold applies to out-of-sample results"
+        "required_side": str(required_side).upper() if required_side else "BOTH",
+        "method": "cooldown-safe evenly sampled full-history backtest + 3 chronological out-of-sample folds; next candle close; threshold applies to out-of-sample results; direction-specific when required_side is set"
     }
