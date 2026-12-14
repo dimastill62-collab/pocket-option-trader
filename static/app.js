@@ -24,7 +24,7 @@ function renderAssets(){
   const row=document.createElement("div");row.className="asset-row"+(x.symbol===selectedSymbol?" selected":"");
   const name=document.createElement("div");const strong=document.createElement("strong");strong.textContent=x.name;
   const sub=document.createElement("small");sub.textContent=x.symbol;name.append(strong,sub);
-  const type=document.createElement("span");type.className="asset-type";type.textContent="OTC";
+  const type=document.createElement("span");type.className="asset-type";type.textContent=x.assetType||"FOREX";
   const status=document.createElement("span");status.className="asset-status";status.textContent="● ACTIVE";
   row.append(name,type,status);row.addEventListener("click",()=>selectAsset(x.symbol));$("assetList").appendChild(row);
  });
@@ -38,8 +38,8 @@ async function loadMarkets(refresh=false){
   const d=await api("/api/bootstrap"+(refresh?"?refresh=1":""));
   assets=d.symbols||[];
   $("assetCount").textContent=assets.length;
-  setConnection(true,"Pocket Option · guest demo");
-  if(!assets.length)throw new Error("Каталог OTC пуст.");
+  setConnection(true,"TradingView Forex · Pocket Option quotes");
+  if(!assets.length)throw new Error("Каталог Forex TradingView / Pocket Option пуст.");
   if(!selectedSymbol||!assets.some(x=>x.symbol===selectedSymbol))selectedSymbol=assets[0].symbol;
   renderAssets();await loadDashboard();
  }catch(e){
@@ -80,9 +80,9 @@ function renderSignal(d){
  currentSignal=d;lastCandles=d.candles||[];
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
- $("assetSymbol").textContent=selectedSymbol+" · POCKET OPTION OTC";
+ $("assetSymbol").textContent=selectedSymbol+" · FOREX · TRADINGVIEW";
  $("lastPrice").textContent=fmt(d.price);
- $("priceChange").textContent="BROKER OTC QUOTE";
+ $("priceChange").textContent="POCKET OPTION FOREX QUOTE";
  $("sourceLabel").textContent="POCKET OPTION WEBSOCKET";
  $("updatedAt").textContent=new Date().toLocaleTimeString();
  $("signalWord").textContent=d.signal==="BUY"?"BUY":d.signal==="SELL"?"SELL":"WAIT";
