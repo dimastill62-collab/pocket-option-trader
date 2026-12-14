@@ -1,0 +1,38 @@
+name: Pocket Option live market audit
+
+on:
+  push:
+    branches: [nova-pocketoption-rebuild]
+    paths:
+      - "scripts/live_market_audit.py"
+      - ".github/workflows/live-market-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-pocketoption-live-audit
+  cancel-in-progress: false
+
+jobs:
+  live-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run read-only Pocket Option audit (4 agent timeframes × full market catalog)
+        env:
+          NOVA_BASE_URL: https://nova-pocketoption.onrender.com
+        run: python scripts/live_market_audit.py
+      - name: Upload full audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-option-live-audit
+          path: artifacts/pocket_option_live_audit.json
+          if-no-files-found: warn
+          retention-days: 7
