@@ -1,0 +1,43 @@
+name: NOVA candidate deep-history validation
+
+on:
+  push:
+    branches: [nova-pocketoption-deep-audit]
+    paths:
+      - "scripts/deep_history_validation.py"
+      - ".github/workflows/nova-deep-history-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-pocketoption-deep-history-validation
+  cancel-in-progress: false
+
+jobs:
+  deep-oos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Check Python syntax
+        run: python -m py_compile pocket_option_ws.py app.py nova_auto_agent.py scripts/deep_history_validation.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate deep Pocket Option history and OOS accuracy
+        env:
+          NOVA_BASE_URL: https://nova-pocketoption.onrender.com
+        run: python scripts/deep_history_validation.py
+      - name: Upload deep OOS report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-deep-history-oos-validation
+          path: artifacts/deep_history_validation.json
+          if-no-files-found: warn
+          retention-days: 7
