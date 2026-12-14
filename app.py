@@ -623,6 +623,7 @@ def stream_api():
                         "symbol": symbol, "interval": interval,
                         "price": live_price, "candles": chart_rows,
                         "provider": "Pocket Option broker-native candles",
+                        "assetType": market_info.get("assetType", "OTC"),
                         "marketSource": market_info.get("marketSource", "Pocket Option"),
                         "quoteSource": "Pocket Option",
                         "updatedAt": datetime.now(timezone.utc).isoformat()
@@ -670,6 +671,7 @@ def analyze_api():
         result.update({
             "symbol": symbol, "interval": interval, "candles": rows[-100:],
             "provider": "Pocket Option WebSocket",
+            "assetType": market_info.get("assetType", "OTC"),
             "marketSource": market_info.get("marketSource", "Pocket Option"),
             "quoteSource": "Pocket Option"
         })
