@@ -105,7 +105,7 @@ class DemoAutoAgent:
                 "started_at": datetime.now(timezone.utc).isoformat(),
                 "first_entry_due_at": time.time() + ENTRY_DELAY_SECONDS,
                 "first_entry_pending": True,
-                "last_message": "DEMO подтверждён. Через 10 секунд начнём сканировать Forex-рынки TradingView и выбирать лучший сигнал." if auto_select else "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
+                "last_message": "DEMO подтверждён. Через 10 секунд начнём сканировать Forex и OTC (котировки Pocket Option) и выбирать лучший сигнал." if auto_select else "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
             })
             self._thread = threading.Thread(target=self._run, daemon=True, name="nova-demo-agent")
             self._thread.start()
@@ -443,7 +443,7 @@ class DemoAutoAgent:
                         with self._lock:
                             self._state["first_entry_pending"] = False
                             self._state["last_message"] = ("Проверено " + str(scanned) +
-                                " комбинаций Forex и таймфреймов: сильного сигнала пока нет. Продолжаем поиск.")
+                                " комбинаций Forex/OTC и таймфреймов: сильного сигнала пока нет. Продолжаем поиск.")
                         self._stop.wait(3)
                         continue
                     with self._lock:
@@ -475,7 +475,7 @@ class DemoAutoAgent:
                 if first_entry_check:
                     with self._lock:
                         self._state["first_entry_pending"] = False
-                        self._state["last_message"] = "10 секунд после запуска прошло. Выполняем первую проверку Forex-сигнала."
+                        self._state["last_message"] = "10 секунд после запуска прошло. Выполняем первую проверку Forex/OTC-сигнала."
                     state = self.snapshot()
 
                 signal = self._quality_signal(rows)
