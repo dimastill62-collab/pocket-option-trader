@@ -80,9 +80,9 @@ function renderSignal(d){
  currentSignal=d;lastCandles=d.candles||[];
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
- $("assetSymbol").textContent=selectedSymbol+" · "+(x.assetType||"FOREX");
+ $("assetSymbol").textContent=selectedSymbol+" · "+(asset?.assetType||"FOREX");
  $("lastPrice").textContent=fmt(d.price);
- $("priceChange").textContent="POCKET OPTION FOREX QUOTE";
+ $("priceChange").textContent="POCKET OPTION QUOTE";
  $("sourceLabel").textContent="POCKET OPTION WEBSOCKET";
  $("updatedAt").textContent=new Date().toLocaleTimeString();
  $("signalWord").textContent=d.signal==="BUY"?"BUY":d.signal==="SELL"?"SELL":"WAIT";
