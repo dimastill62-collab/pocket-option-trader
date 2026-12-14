@@ -1,21 +1,54 @@
-"""In-memory DEMO trade ledger and per-market performance aggregates.
+"""SQLite-backed DEMO trade ledger and per-market performance aggregates.
 
-No external database or paid storage is required. Statistics live for the lifetime
-of this Render process and reset when the service restarts or redeploys.
+Uses Python's standard-library sqlite3; no Supabase or external database.
+Set NOVA_DB_PATH to a mounted persistent-disk path for durable Render storage.
+The default /tmp path survives worker-thread activity but is ephemeral across
+instance replacement/redeploy on Render's free filesystem.
 """
+import json
+import os
+import sqlite3
 import threading
 
 
 class TradeStatsStore:
-    def __init__(self):
-        self.status = "SESSION_MEMORY_ONLY"
+    def __init__(self, db_path=None):
+        self.db_path = db_path or os.environ.get("NOVA_DB_PATH", "/tmp/nova_history.sqlite3")
+        self.status = "SQLITE_LOCAL_FILE"
         self._lock = threading.RLock()
-        self._trades = {}
-        self._markets = {}
+        self._initialize()
 
     @classmethod
     def from_environment(cls):
         return cls()
+
+    def _connect(self):
+        connection = sqlite3.connect(self.db_path, timeout=15)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout=15000")
+        return connection
+
+    def _initialize(self):
+        directory = os.path.dirname(os.path.abspath(self.db_path))
+        os.makedirs(directory, exist_ok=True)
+        with self._lock, self._connect() as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS demo_trades (
+                    trade_id TEXT PRIMARY KEY,
+                    asset TEXT NOT NULL,
+                    timeframe TEXT NOT NULL,
+                    outcome TEXT NOT NULL CHECK(outcome IN ('WIN','LOSS','DRAW')),
+                    profit REAL NOT NULL DEFAULT 0,
+                    quality_score REAL,
+                    payload TEXT NOT NULL,
+                    recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_demo_trades_market "
+                "ON demo_trades(asset, timeframe)"
+            )
 
     def record_trade(self, trade):
         trade_id = str(trade["trade_id"])
@@ -24,40 +57,50 @@ class TradeStatsStore:
         outcome = str(trade["outcome"]).upper()
         if outcome not in ("WIN", "LOSS", "DRAW"):
             raise ValueError("Unknown trade outcome")
-        key = (asset, timeframe)
-        with self._lock:
-            if trade_id in self._trades:
-                return False
-            self._trades[trade_id] = dict(trade)
-            row = self._markets.setdefault(key, {
-                "asset": asset, "timeframe": timeframe, "trades": 0,
-                "wins": 0, "losses": 0, "draws": 0, "net_profit": 0.0,
-                "quality_total": 0.0, "quality_count": 0
-            })
-            row["trades"] += 1
-            row[{"WIN": "wins", "LOSS": "losses", "DRAW": "draws"}[outcome]] += 1
-            row["net_profit"] += float(trade.get("profit") or 0)
-            score = trade.get("quality_score")
-            if score is not None:
-                row["quality_total"] += float(score)
-                row["quality_count"] += 1
-            return True
+        profit = float(trade.get("profit") or 0)
+        score = trade.get("quality_score")
+        score = float(score) if score is not None else None
+        payload = json.dumps(dict(trade), ensure_ascii=False, separators=(",", ":"), default=str)
+        with self._lock, self._connect() as connection:
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO demo_trades
+                   (trade_id, asset, timeframe, outcome, profit, quality_score, payload)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (trade_id, asset, timeframe, outcome, profit, score, payload),
+            )
+            return cursor.rowcount == 1
 
     def summary(self, limit=30):
-        with self._lock:
-            rows = []
-            for item in self._markets.values():
-                row = dict(item)
-                resolved = row["wins"] + row["losses"]
-                row["resolved_trades"] = resolved
-                row["win_rate"] = round(row["wins"] * 100.0 / resolved, 2) if resolved else 0.0
-                row["avg_quality"] = (
-                    round(row["quality_total"] / row["quality_count"], 2)
-                    if row["quality_count"] else None
-                )
-                row["net_profit"] = round(row["net_profit"], 4)
-                row.pop("quality_total", None)
-                row.pop("quality_count", None)
-                rows.append(row)
-            rows.sort(key=lambda x: (x["trades"], x["net_profit"]), reverse=True)
-            return rows[:max(0, int(limit))]
+        limit = max(0, int(limit))
+        with self._lock, self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT asset, timeframe, COUNT(*) AS trades,
+                       SUM(outcome='WIN') AS wins,
+                       SUM(outcome='LOSS') AS losses,
+                       SUM(outcome='DRAW') AS draws,
+                       ROUND(SUM(profit), 4) AS net_profit,
+                       AVG(quality_score) AS avg_quality
+                FROM demo_trades
+                GROUP BY asset, timeframe
+                ORDER BY trades DESC, net_profit DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        result = []
+        for item in rows:
+            row = dict(item)
+            row["wins"] = int(row["wins"] or 0)
+            row["losses"] = int(row["losses"] or 0)
+            row["draws"] = int(row["draws"] or 0)
+            row["trades"] = int(row["trades"] or 0)
+            row["resolved_trades"] = row["wins"] + row["losses"]
+            row["win_rate"] = (
+                round(row["wins"] * 100.0 / row["resolved_trades"], 2)
+                if row["resolved_trades"] else 0.0
+            )
+            row["avg_quality"] = round(row["avg_quality"], 2) if row["avg_quality"] is not None else None
+            row["net_profit"] = round(float(row["net_profit"] or 0), 4)
+            result.append(row)
+        return result
