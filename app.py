@@ -197,24 +197,25 @@ def get_broker_client():
 
 
 def normalize_assets(raw):
-    """Normalize Pocket Option catalogue rows (dicts and broker's positional arrays)."""
-    if isinstance(raw, dict):
-        raw = raw.get("assets", raw.get("data", list(raw.values())))
+    """Keep broker-listed OTC instruments and currently active regular FX pairs."""
     result = []
+    currencies = {
+        "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD",
+        "CNY", "HKD", "SGD", "TRY", "ZAR", "MXN", "NOK", "SEK",
+        "PLN", "RUB", "THB", "HUF", "CZK", "ILS"
+    }
+    if isinstance(raw, dict):
+        raw = raw.get("assets", raw.get("items", raw.get("data", [])))
     for item in raw or []:
         if isinstance(item, str):
             symbol, name, active, payout = item, item, True, None
         elif isinstance(item, dict):
-            symbol = str(
-                item.get("symbol") or item.get("asset") or item.get("code")
-                or item.get("ticker") or item.get("name") or ""
-            ).strip()
+            symbol = str(item.get("symbol") or item.get("asset") or item.get("code")
+                         or item.get("ticker") or item.get("name") or "").strip()
             name = str(item.get("name") or item.get("title") or symbol).strip()
             active = item.get("is_active", item.get("active", item.get("enabled", item.get("isEnabled", True))))
             payout = item.get("payout", item.get("profitability"))
         elif isinstance(item, (list, tuple)) and len(item) >= 3:
-            # Observed updateAssets row: [id, "#AAPL_otc", "Apple OTC", ...,
-            # payout at index 5, ...]. Use broker-provided symbol/name/payout.
             symbol = str(item[1] or "").strip()
             name = str(item[2] or symbol).strip()
             active = True
@@ -222,24 +223,27 @@ def normalize_assets(raw):
         else:
             continue
         symbol = symbol.lstrip("#").strip()
-        if symbol.upper().endswith(" OTC"):
-            symbol = symbol[:-4].upper().replace("/", "") + "_otc"
-        elif symbol.upper().endswith("_OTC"):
-            symbol = symbol[:-4].upper().replace("/", "") + "_otc"
-        elif symbol.lower().endswith("_otc"):
-            symbol = symbol[:-4].upper().replace("/", "") + "_otc"
-        if not symbol.lower().endswith("_otc"):
-            continue
+        is_otc = symbol.upper().endswith(" OTC") or symbol.upper().endswith("_OTC")
+        if is_otc:
+            if symbol.upper().endswith(" OTC"):
+                symbol = symbol[:-4]
+            else:
+                symbol = symbol[:-4]
+            symbol = symbol.upper().replace("/", "") + "_otc"
+            asset_type = "OTC"
+        else:
+            symbol = symbol.upper().replace("/", "").replace("_", "")
+            if len(symbol) != 6 or symbol[:3] not in currencies or symbol[3:] not in currencies:
+                continue
+            asset_type = "FOREX"
         if active is False or str(active).lower() in ("0", "false", "closed", "inactive"):
             continue
         try:
             payout = int(float(payout)) if payout is not None else None
         except (TypeError, ValueError):
             payout = None
-        result.append({
-            "symbol": symbol, "name": name, "assetType": "OTC",
-            "open": True, "payout": payout
-        })
+        result.append({"symbol": symbol, "name": name, "assetType": asset_type,
+                       "open": True, "payout": payout})
     unique = {x["symbol"]: x for x in result}
     return sorted(unique.values(), key=lambda x: x["name"].casefold())
 
@@ -251,7 +255,7 @@ def markets(force=False):
     client = get_client()
     items = normalize_assets(client.active_assets())
     if not items:
-        raise RuntimeError("Pocket Option подключён, но активные OTC-инструменты не найдены.")
+        raise RuntimeError("Pocket Option подключён, но активные Forex/OTC-инструменты не найдены.")
     with MARKETS_LOCK:
         MARKETS_CACHE.update({"until": now + 90, "items": items})
     return items
@@ -309,7 +313,7 @@ def get_candles(symbol, interval, count=240):
         raise ValueError("Неподдерживаемый таймфрейм.")
     available = {x["symbol"] for x in markets()}
     if symbol not in available:
-        raise ValueError("Актив не найден в актуальном OTC-каталоге Pocket Option.")
+        raise ValueError("Актив не найден в актуальном каталоге Forex/OTC Pocket Option.")
     seconds = TIMEFRAMES[interval]
     key = (symbol, interval, count)
     now = time.time()
@@ -443,7 +447,7 @@ def health():
         return jsonify({
             "status": "connected" if client.is_connected() else "disconnected",
             "provider": "Pocket Option WebSocket • authenticated session",
-            "venue": "Pocket Option OTC",
+            "venue": "Pocket Option Forex + OTC",
             "time": datetime.now(timezone.utc).isoformat()
         })
     except Exception as exc:
@@ -489,7 +493,7 @@ def stream_api():
     if interval not in TIMEFRAMES:
         return jsonify({"error": "Неподдерживаемый таймфрейм."}), 400
     if symbol not in {x["symbol"] for x in markets()}:
-        return jsonify({"error": "Актив не найден в OTC-каталоге Pocket Option."}), 400
+        return jsonify({"error": "Актив не найден в каталоге Forex/OTC Pocket Option."}), 400
 
     def generate():
         try:
