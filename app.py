@@ -227,9 +227,12 @@ def normalize_assets(raw):
             continue
         if active is False or str(active).lower() in ("0", "false", "closed", "inactive"):
             continue
-        raw_symbol = symbol.upper().strip().replace("/", "")
-        is_otc = ("OTC" in raw_symbol or "OTC" in name.upper())
-        compact = raw_symbol.replace("_", "").replace("#", "")
+        # Preserve Pocket Option's exact OTC suffix casing (commonly _otc).
+        # The websocket normalizer maps known OTC aliases to the broker's canonical key.
+        raw_symbol = symbol.strip().replace("/", "")
+        upper_symbol = raw_symbol.upper()
+        is_otc = ("OTC" in upper_symbol or "OTC" in name.upper())
+        compact = upper_symbol.replace("_", "").replace("#", "")
         if is_otc:
             normalized = raw_symbol.replace("#", "")
             if not normalized:
@@ -320,7 +323,12 @@ def markets(force=False):
     broker_items = normalize_assets(get_client().active_assets())
     if not broker_items:
         raise RuntimeError("Pocket Option не вернул активные рынки Forex/OTC.")
-    tv_catalog = tradingview_forex_catalog(force=force)
+    # OTC is a separate broker catalogue: a TradingView outage must not hide it.
+    try:
+        tv_catalog = tradingview_forex_catalog(force=force)
+    except RuntimeError as exc:
+        app.logger.warning("TradingView Forex catalogue unavailable; keeping Pocket Option OTC: %s", str(exc)[:180])
+        tv_catalog = {}
     items = []
     for broker_item in broker_items:
         if broker_item["assetType"] == "OTC":
@@ -550,8 +558,8 @@ def bootstrap():
         client = get_client()
         return jsonify({
             "status": "connected", "venue": "TradingView Forex + Pocket Option OTC",
-            "provider": "TradingView Forex screener + Pocket Option Forex/OTC quotes",
-            "marketListSource": "TradingView", "quoteSource": "Pocket Option",
+            "provider": "TradingView Forex screener (when available) + Pocket Option Forex/OTC quotes",
+            "marketListSource": "TradingView Forex + Pocket Option OTC", "quoteSource": "Pocket Option",
             "count": len(items), "forexCount": sum(x.get("assetType") == "FOREX" for x in items), "otcCount": sum(x.get("assetType") == "OTC" for x in items), "symbols": items,
             "timeframes": list(TIMEFRAMES.keys()),
             "serverTime": client.get_server_time()
@@ -763,7 +771,7 @@ def scan_api():
             "interval": interval, "freshness_checked": True,
             "offset": offset, "next_offset": offset + len(subset),
             "has_more": offset + len(subset) < len(items),
-            "results": results, "provider": "Pocket Option WebSocket", "marketListSource": "TradingView Forex"
+            "results": results, "provider": "Pocket Option WebSocket", "marketListSource": "TradingView Forex + Pocket Option OTC"
         })
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 503
