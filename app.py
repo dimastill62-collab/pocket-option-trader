@@ -412,7 +412,7 @@ def get_candles(symbol, interval, count=240):
         base_count = min(1500, max(count * (seconds // base_period + 3), 240))
         # Use the same authenticated, read-only Pocket Option market socket as
         # the live chart. The order-capable DEMO bridge may return only a single
-        # candle on OTC history requests; it remains isolated to order execution.
+        # candle on some broker history requests; it remains isolated to order execution.
         raw = get_client().candles(symbol, base_period, base_count)
         rows = [normalize_candle(c) for c in raw or []]
         rows.sort(key=lambda x: x["time"])
@@ -421,7 +421,7 @@ def get_candles(symbol, interval, count=240):
     if len(result) < 30:
         raise RuntimeError(
             "Недостаточно реальных свечей от Pocket Option для анализа (" +
-            str(len(result)) + "). Возможно, OTC-рынок закрыт или брокер ограничил историю."
+            str(len(result)) + "). Возможно, Forex-рынок закрыт или брокер ограничил историю."
         )
     with CACHE_LOCK:
         CANDLE_CACHE[key] = (now + (2 if seconds < 60 else 8), result)
@@ -655,7 +655,7 @@ def scan_api():
         if interval not in TIMEFRAMES:
             raise ValueError("Неподдерживаемый таймфрейм.")
         items = markets()
-        # Process the full OTC catalogue in small HTTP pages. A single 114-asset
+        # Process the TradingView Forex catalogue in small HTTP pages. A single 114-asset
         # request can exceed the platform request deadline even when WS is healthy.
         offset = max(0, int(request.args.get("offset", 0)))
         page_size = min(12, max(1, int(request.args.get("limit", 8))))
