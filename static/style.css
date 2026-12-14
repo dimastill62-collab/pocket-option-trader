@@ -44,3 +44,15 @@
 .performance-row b{font-family:var(--mono,monospace);font-size:12px}
 
 .scan-meta{margin:10px 0 12px;color:var(--muted,#8290a1);font-size:11px;letter-spacing:.04em}
+
+/* Transparent 50-factor audit */
+.factor-panel{padding:14px;max-height:430px;overflow:hidden;display:flex;flex-direction:column}
+.factor-count{font:10px var(--mono);color:#72dfb0}
+.factor-summary{font:9px var(--mono);color:#9eacbd;margin:9px 0 10px}
+.factor-list{display:grid;grid-template-columns:1fr 1fr;gap:5px;overflow:auto;padding-right:3px}
+.factor-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 7px;background:#0d151f;border:1px solid #202d3b;border-radius:4px;min-width:0}
+.factor-row small{font:8px var(--mono);color:#62748a}
+.factor-row span{font-size:9px;color:#c1ccda;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.factor-row b{font:7px var(--mono);letter-spacing:.3px}
+.factor-row.buy b{color:#5be0ac}.factor-row.sell b{color:#ff8493}.factor-row.neutral b{color:#c0a76e}.factor-row.unavailable b{color:#77869a}
+@media(max-width:600px){.factor-list{grid-template-columns:1fr}.factor-panel{max-height:360px}}
