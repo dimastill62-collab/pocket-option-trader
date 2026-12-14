@@ -3,6 +3,7 @@ import json
 import time
 import threading
 import hmac
+import urllib.request
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -19,6 +20,8 @@ TIMEFRAMES = {
 CLIENT = None
 CLIENT_LOCK = threading.RLock()
 MARKETS_CACHE = {"until": 0, "items": []}
+TV_FOREX_CACHE = {"until": 0, "items": {}}
+TV_FOREX_LOCK = threading.Lock()
 MARKETS_LOCK = threading.Lock()
 CANDLE_CACHE = {}
 CACHE_LOCK = threading.Lock()
@@ -197,7 +200,7 @@ def get_broker_client():
 
 
 def normalize_assets(raw):
-    """Keep broker-listed OTC instruments and currently active regular FX pairs."""
+    """Normalize only active, regular Forex pairs supplied by Pocket Option."""
     result = []
     currencies = {
         "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD",
@@ -222,44 +225,111 @@ def normalize_assets(raw):
             payout = item[5] if len(item) > 5 else None
         else:
             continue
-        symbol = symbol.lstrip("#").strip()
-        is_otc = symbol.upper().endswith(" OTC") or symbol.upper().endswith("_OTC")
-        if is_otc:
-            if symbol.upper().endswith(" OTC"):
-                symbol = symbol[:-4]
-            else:
-                symbol = symbol[:-4]
-            symbol = symbol.upper().replace("/", "") + "_otc"
-            asset_type = "OTC"
-        else:
-            symbol = symbol.upper().replace("/", "").replace("_", "")
-            if len(symbol) != 6 or symbol[:3] not in currencies or symbol[3:] not in currencies:
-                continue
-            asset_type = "FOREX"
+        symbol = symbol.upper().replace("/", "").replace("_", "").replace("#", "").strip()
+        if len(symbol) != 6 or symbol[:3] not in currencies or symbol[3:] not in currencies:
+            continue
         if active is False or str(active).lower() in ("0", "false", "closed", "inactive"):
             continue
         try:
             payout = int(float(payout)) if payout is not None else None
         except (TypeError, ValueError):
             payout = None
-        result.append({"symbol": symbol, "name": name, "assetType": asset_type,
+        result.append({"symbol": symbol, "name": name, "assetType": "FOREX",
                        "open": True, "payout": payout})
     unique = {x["symbol"]: x for x in result}
     return sorted(unique.values(), key=lambda x: x["name"].casefold())
 
+
+def tradingview_forex_catalog(force=False):
+    """Read the public TradingView Forex screener and return its FX pair universe."""
+    now = time.time()
+    with TV_FOREX_LOCK:
+        if not force and TV_FOREX_CACHE["until"] > now:
+            return TV_FOREX_CACHE["items"]
+    payload = {
+        "filter": [],
+        "options": {"lang": "en"},
+        "symbols": {"query": {"types": []}},
+        "columns": ["name", "description"],
+        "sort": {"sortBy": "name", "sortOrder": "asc"},
+        "range": [0, 1000]
+    }
+    request = urllib.request.Request(
+        "https://scanner.tradingview.com/forex/scan",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0 NOVA-Forex-Screener/1.0"
+        },
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError("TradingView Forex screener недоступен: " + str(exc)[:180]) from None
+    rows = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not rows:
+        raise RuntimeError("TradingView не вернул список Forex-инструментов.")
+    currencies = {
+        "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD",
+        "CNY", "HKD", "SGD", "TRY", "ZAR", "MXN", "NOK", "SEK",
+        "PLN", "RUB", "THB", "HUF", "CZK", "ILS"
+    }
+    catalog = {}
+    for row in rows:
+        try:
+            tv_symbol = str(row.get("s") or "").strip()
+            values = row.get("d") or []
+            pair = str(values[0] or tv_symbol.split(":")[-1]).upper().replace("/", "")
+            pair = pair.replace("_", "")
+            if len(pair) != 6 or pair[:3] not in currencies or pair[3:] not in currencies:
+                continue
+            description = str(values[1] or pair)
+            catalog.setdefault(pair, {
+                "symbol": pair, "name": description, "assetType": "FOREX",
+                "tradingviewSymbol": tv_symbol, "marketSource": "TradingView"
+            })
+        except (IndexError, TypeError, ValueError):
+            continue
+    if not catalog:
+        raise RuntimeError("В ответе TradingView не найдено валютных пар Forex.")
+    with TV_FOREX_LOCK:
+        TV_FOREX_CACHE.update({"until": now + 600, "items": catalog})
+    return catalog
+
+
 def markets(force=False):
+    """Use TradingView as the Forex universe; expose only pairs tradable at Pocket Option."""
     now = time.time()
     with MARKETS_LOCK:
         if not force and MARKETS_CACHE["until"] > now:
             return MARKETS_CACHE["items"]
-    client = get_client()
-    items = normalize_assets(client.active_assets())
+    broker_items = normalize_assets(get_client().active_assets())
+    if not broker_items:
+        raise RuntimeError("Pocket Option не вернул доступных обычных Forex-пар.")
+    tv_catalog = tradingview_forex_catalog(force=force)
+    broker_by_symbol = {item["symbol"]: item for item in broker_items}
+    items = []
+    for symbol, tv_item in tv_catalog.items():
+        broker_item = broker_by_symbol.get(symbol)
+        if not broker_item:
+            continue
+        items.append({
+            **broker_item,
+            "name": tv_item["name"],
+            "assetType": "FOREX",
+            "tradingviewSymbol": tv_item["tradingviewSymbol"],
+            "marketSource": "TradingView",
+            "quoteSource": "Pocket Option"
+        })
     if not items:
-        raise RuntimeError("Pocket Option подключён, но активные Forex/OTC-инструменты не найдены.")
+        raise RuntimeError("TradingView Forex-пары не совпали с доступными Forex-инструментами Pocket Option.")
+    items.sort(key=lambda x: x["name"].casefold())
     with MARKETS_LOCK:
         MARKETS_CACHE.update({"until": now + 90, "items": items})
     return items
-
 
 def _timestamp(value):
     if isinstance(value, (int, float)):
@@ -313,7 +383,7 @@ def get_candles(symbol, interval, count=240):
         raise ValueError("Неподдерживаемый таймфрейм.")
     available = {x["symbol"] for x in markets()}
     if symbol not in available:
-        raise ValueError("Актив не найден в актуальном каталоге Forex/OTC Pocket Option.")
+        raise ValueError("Актив отсутствует в каталоге Forex TradingView / Pocket Option.")
     seconds = TIMEFRAMES[interval]
     key = (symbol, interval, count)
     now = time.time()
@@ -447,7 +517,7 @@ def health():
         return jsonify({
             "status": "connected" if client.is_connected() else "disconnected",
             "provider": "Pocket Option WebSocket • authenticated session",
-            "venue": "Pocket Option Forex + OTC",
+            "venue": "TradingView Forex · Pocket Option tradable pairs",
             "time": datetime.now(timezone.utc).isoformat()
         })
     except Exception as exc:
@@ -460,8 +530,9 @@ def bootstrap():
         items = markets(force=request.args.get("refresh") == "1")
         client = get_client()
         return jsonify({
-            "status": "connected", "venue": "Pocket Option OTC",
-            "provider": "Pocket Option WebSocket • authenticated session",
+            "status": "connected", "venue": "TradingView Forex · Pocket Option",
+            "provider": "TradingView Forex screener + Pocket Option quotes",
+            "marketListSource": "TradingView", "quoteSource": "Pocket Option",
             "count": len(items), "symbols": items,
             "timeframes": list(TIMEFRAMES.keys()),
             "serverTime": client.get_server_time()
@@ -493,7 +564,7 @@ def stream_api():
     if interval not in TIMEFRAMES:
         return jsonify({"error": "Неподдерживаемый таймфрейм."}), 400
     if symbol not in {x["symbol"] for x in markets()}:
-        return jsonify({"error": "Актив не найден в каталоге Forex/OTC Pocket Option."}), 400
+        return jsonify({"error": "Актив отсутствует в Forex-каталоге TradingView / Pocket Option."}), 400
 
     def generate():
         try:
@@ -524,7 +595,7 @@ def stream_api():
                         "symbol": symbol, "interval": interval,
                         "price": live_price, "candles": chart_rows,
                         "provider": "Pocket Option broker-native candles",
-                        "marketSource": "pocket-option-otc",
+                        "marketSource": "tradingview-forex",
                         "updatedAt": datetime.now(timezone.utc).isoformat()
                     }
                     if len(closed_rows) >= 30:
@@ -566,7 +637,7 @@ def analyze_api():
         result = analyze_rows(rows)
         result.update({
             "symbol": symbol, "interval": interval, "candles": rows[-100:],
-            "provider": "Pocket Option WebSocket", "marketSource": "pocket-option-otc"
+            "provider": "Pocket Option WebSocket", "marketSource": "tradingview-forex"
         })
         try:
             result["payout"] = get_client().payout(symbol)
@@ -673,7 +744,7 @@ def scan_api():
             "interval": interval, "freshness_checked": True,
             "offset": offset, "next_offset": offset + len(subset),
             "has_more": offset + len(subset) < len(items),
-            "results": results, "provider": "Pocket Option WebSocket"
+            "results": results, "provider": "Pocket Option WebSocket", "marketListSource": "TradingView Forex"
         })
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 503
