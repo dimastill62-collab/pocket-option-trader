@@ -4,10 +4,24 @@ const TF_SECONDS = {"5s":5,"15s":15,"30s":30,"1m":60,"2m":120,"3m":180,"5m":300,
 const fmt = n => Number(n).toLocaleString("en-US",{maximumFractionDigits:6});
 const timeFmt = t => new Date(Number(t)*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:TF_SECONDS[$("interval").value]<60?"2-digit":undefined});
 async function api(url){
- const r=await fetch(url,{cache:"no-store"});
- let d={};try{d=await r.json()}catch(e){}
- if(!r.ok)throw new Error(d.error||"Ошибка запроса");
- return d;
+ let lastError;
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   const r=await fetch(url,{cache:"no-store"});
+   let d={};try{d=await r.json()}catch(e){}
+   if(!r.ok){
+    const error=new Error(d.error||"Ошибка запроса HTTP "+r.status);
+    error.retryable=[502,503,504].includes(r.status);
+    throw error;
+   }
+   return d;
+  }catch(error){
+   lastError=error;
+   if(error.retryable===false||attempt===2)throw error;
+   await new Promise(resolve=>setTimeout(resolve,700*(2**attempt)));
+  }
+ }
+ throw lastError||new Error("Сетевая ошибка");
 }
 function setConnection(ok, detail){
  $("connectionDot").classList.toggle("ok",!!ok);
@@ -150,8 +164,8 @@ async function scan(){
  const meta=$("scanMeta");
  try{
   do{
-   b.textContent="SCANNING "+Math.min(offset+8,total||114)+"/"+(total||"…");
-   const d=await api("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=8");
+   b.textContent="SCANNING "+Math.min(offset+4,total||119)+"/"+(total||"…");
+   const d=await api("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=4");
    total=d.total??total;
    all.push(...(d.results||[]));
    buy+=d.buy||0;sell+=d.sell||0;wait+=d.wait||0;noData+=d.no_data||0;
