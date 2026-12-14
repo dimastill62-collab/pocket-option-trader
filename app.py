@@ -200,7 +200,7 @@ def get_broker_client():
 
 
 def normalize_assets(raw):
-    """Normalize only active, regular Forex pairs supplied by Pocket Option."""
+    """Keep active OTC instruments from Pocket Option and regular currency pairs."""
     result = []
     currencies = {
         "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD",
@@ -225,19 +225,30 @@ def normalize_assets(raw):
             payout = item[5] if len(item) > 5 else None
         else:
             continue
-        symbol = symbol.upper().replace("/", "").replace("_", "").replace("#", "").strip()
-        if len(symbol) != 6 or symbol[:3] not in currencies or symbol[3:] not in currencies:
-            continue
         if active is False or str(active).lower() in ("0", "false", "closed", "inactive"):
             continue
+        raw_symbol = symbol.upper().strip().replace("/", "")
+        is_otc = ("OTC" in raw_symbol or "OTC" in name.upper())
+        compact = raw_symbol.replace("_", "").replace("#", "")
+        if is_otc:
+            normalized = raw_symbol.replace("#", "")
+            if not normalized:
+                continue
+            asset_type = "OTC"
+        else:
+            normalized = compact
+            if len(normalized) != 6 or normalized[:3] not in currencies or normalized[3:] not in currencies:
+                continue
+            asset_type = "FOREX"
         try:
             payout = int(float(payout)) if payout is not None else None
         except (TypeError, ValueError):
             payout = None
-        result.append({"symbol": symbol, "name": name, "assetType": "FOREX",
+        result.append({"symbol": normalized, "name": name, "assetType": asset_type,
                        "open": True, "payout": payout})
     unique = {x["symbol"]: x for x in result}
     return sorted(unique.values(), key=lambda x: x["name"].casefold())
+
 
 
 def tradingview_forex_catalog(force=False):
@@ -301,20 +312,26 @@ def tradingview_forex_catalog(force=False):
 
 
 def markets(force=False):
-    """Use TradingView as the Forex universe; expose only pairs tradable at Pocket Option."""
+    """Combine TradingView Forex pairs with all active OTC instruments from Pocket Option."""
     now = time.time()
     with MARKETS_LOCK:
         if not force and MARKETS_CACHE["until"] > now:
             return MARKETS_CACHE["items"]
     broker_items = normalize_assets(get_client().active_assets())
     if not broker_items:
-        raise RuntimeError("Pocket Option не вернул доступных обычных Forex-пар.")
+        raise RuntimeError("Pocket Option не вернул активные рынки Forex/OTC.")
     tv_catalog = tradingview_forex_catalog(force=force)
-    broker_by_symbol = {item["symbol"]: item for item in broker_items}
     items = []
-    for symbol, tv_item in tv_catalog.items():
-        broker_item = broker_by_symbol.get(symbol)
-        if not broker_item:
+    for broker_item in broker_items:
+        if broker_item["assetType"] == "OTC":
+            items.append({
+                **broker_item,
+                "marketSource": "Pocket Option",
+                "quoteSource": "Pocket Option"
+            })
+            continue
+        tv_item = tv_catalog.get(broker_item["symbol"])
+        if not tv_item:
             continue
         items.append({
             **broker_item,
@@ -325,11 +342,13 @@ def markets(force=False):
             "quoteSource": "Pocket Option"
         })
     if not items:
-        raise RuntimeError("TradingView Forex-пары не совпали с доступными Forex-инструментами Pocket Option.")
-    items.sort(key=lambda x: x["name"].casefold())
+        raise RuntimeError("TradingView Forex-пары и OTC-каталог Pocket Option не дали доступных рынков.")
+    items.sort(key=lambda x: (x["assetType"] != "FOREX", x["name"].casefold()))
     with MARKETS_LOCK:
         MARKETS_CACHE.update({"until": now + 90, "items": items})
     return items
+
+
 
 def _timestamp(value):
     if isinstance(value, (int, float)):
@@ -530,10 +549,10 @@ def bootstrap():
         items = markets(force=request.args.get("refresh") == "1")
         client = get_client()
         return jsonify({
-            "status": "connected", "venue": "TradingView Forex · Pocket Option",
-            "provider": "TradingView Forex screener + Pocket Option quotes",
+            "status": "connected", "venue": "TradingView Forex + Pocket Option OTC",
+            "provider": "TradingView Forex screener + Pocket Option Forex/OTC quotes",
             "marketListSource": "TradingView", "quoteSource": "Pocket Option",
-            "count": len(items), "symbols": items,
+            "count": len(items), "forexCount": sum(x.get("assetType") == "FOREX" for x in items), "otcCount": sum(x.get("assetType") == "OTC" for x in items), "symbols": items,
             "timeframes": list(TIMEFRAMES.keys()),
             "serverTime": client.get_server_time()
         })
