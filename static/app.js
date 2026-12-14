@@ -146,7 +146,7 @@ async function scan(){
  b.disabled=true;
  const all=[];
  let offset=0,total=0,buy=0,sell=0,wait=0,noData=0;
- $("scanResults").innerHTML='<div class="list-placeholder">Сканируем OTC-активы Pocket Option…</div>';
+ $("scanResults").innerHTML='<div class="list-placeholder">Сканируем Forex-пары TradingView…</div>';
  const meta=$("scanMeta");
  try{
   do{
@@ -158,7 +158,7 @@ async function scan(){
    offset=d.next_offset??(offset+(d.results||[]).length);
    $("scanBuy").textContent=buy;$("scanSell").textContent=sell;$("scanTotal").textContent=all.length;
    if(meta)meta.textContent="Проверено "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · "+interval;
-   $("scanResults").innerHTML='<div class="list-placeholder">Проверено '+all.length+' из '+total+' OTC-активов…</div>';
+   $("scanResults").innerHTML='<div class="list-placeholder">Проверено '+all.length+' из '+total+' Forex-пар…</div>';
    if(!(d.results||[]).length)break;
   }while(offset<total);
   all.sort((a,b)=>((a.signal!=="BUY"&&a.signal!=="SELL")-(b.signal!=="BUY"&&b.signal!=="SELL"))||((b.strength||0)-(a.strength||0)));
