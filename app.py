@@ -481,54 +481,47 @@ def rsi(values, period=14):
 
 
 def analyze_rows(rows):
-    closes = [x["close"] for x in rows]
+    """Use the same 50-factor confluence engine for terminal, scanner and auto-agent."""
+    from nova_auto_agent import DemoAutoAgent
+
+    result = DemoAutoAgent._quality_signal(rows)
+    closes = [float(x["close"]) for x in rows]
     e9, e21, e50 = ema(closes, 9), ema(closes, 21), ema(closes, 50)
     e12, e26 = ema(closes, 12), ema(closes, 26)
-    macd = [a-b for a, b in zip(e12, e26)]
-    macd_sig = ema(macd, 9)
-    rsis = rsi(closes)
-    i = len(rows) - 1
-    score, reasons = 0, []
-    if e9[i] > e21[i] > e50[i]:
-        score += 2
-        reasons.append("EMA 9/21/50: восходящий тренд")
-    elif e9[i] < e21[i] < e50[i]:
-        score -= 2
-        reasons.append("EMA 9/21/50: нисходящий тренд")
-    else:
-        reasons.append("EMA: смешанное направление")
-    if 52 <= rsis[i] <= 70:
-        score += 1
-        reasons.append("RSI поддерживает покупателей")
-    elif 30 <= rsis[i] <= 48:
-        score -= 1
-        reasons.append("RSI поддерживает продавцов")
-    else:
-        reasons.append("RSI вне рабочей зоны")
-    hist = macd[i] - macd_sig[i]
-    prev_hist = macd[i-1] - macd_sig[i-1]
-    if hist > 0 and hist >= prev_hist:
-        score += 1
-        reasons.append("MACD: положительный импульс")
-    elif hist < 0 and hist <= prev_hist:
-        score -= 1
-        reasons.append("MACD: отрицательный импульс")
-    else:
-        reasons.append("MACD: импульс не подтверждён")
-    body = rows[i]["close"] - rows[i]["open"]
-    if body > 0:
-        score += 1
-        reasons.append("Последняя свеча бычья")
-    elif body < 0:
-        score -= 1
-        reasons.append("Последняя свеча медвежья")
-    side = "BUY" if score >= 3 else "SELL" if score <= -3 else "WAIT"
+    macd = e12 - e26
+    macd_signal = 0.0
+    if len(closes) >= 26:
+        # Display-only MACD signal; directional decision comes from the 50-factor engine.
+        macd_series = []
+        for i in range(len(closes)):
+            macd_series.append(ema(closes[:i+1], 12) - ema(closes[:i+1], 26))
+        macd_signal = ema(macd_series, 9)
+
+    votes = int(result.get("buy_votes", 0)) - int(result.get("sell_votes", 0))
+    reasons = [result.get("reason", "Нет подтверждения.")]
+    reasons.append(
+        "Факторы: " + str(result.get("available_factors", 0)) + "/50 доступны; " +
+        str(result.get("buy_votes", 0)) + " BUY / " +
+        str(result.get("sell_votes", 0)) + " SELL."
+    )
     return {
-        "signal": side, "score": score, "strength": round(min(100, abs(score) * 20)),
-        "price": closes[i], "rsi": round(rsis[i], 2),
-        "ema9": e9[i], "ema21": e21[i], "ema50": e50[i],
-        "macd": macd[i], "macdSignal": macd_sig[i],
-        "reasons": reasons, "candleTime": rows[i]["time"]
+        "signal": result.get("signal", "WAIT"),
+        "score": votes,
+        "strength": int(result.get("quality_score", 0)),
+        "quality_score": int(result.get("quality_score", 0)),
+        "indicator_count": result.get("indicator_count", 50),
+        "available_factors": result.get("available_factors", 0),
+        "buy_votes": result.get("buy_votes", 0),
+        "sell_votes": result.get("sell_votes", 0),
+        "neutral_votes": result.get("neutral_votes", 0),
+        "unavailable_factors": result.get("unavailable_factors", 50),
+        "price": closes[-1],
+        "rsi": result.get("rsi"),
+        "adx": result.get("adx"),
+        "ema9": e9[-1], "ema21": e21[-1], "ema50": e50[-1],
+        "macd": macd, "macdSignal": macd_signal,
+        "reasons": reasons,
+        "candleTime": result.get("candleTime")
     }
 
 
@@ -730,6 +723,9 @@ def scan_api():
                         "symbol": item["symbol"], "name": item["name"],
                         "signal": signal["signal"], "strength": signal["strength"],
                         "score": signal["score"], "price": signal["price"],
+                        "buy_votes": signal.get("buy_votes"), "sell_votes": signal.get("sell_votes"),
+                        "indicator_count": signal.get("indicator_count"),
+                        "available_factors": signal.get("available_factors"),
                         "payout": item.get("payout"),
                         "candle_time": signal["candleTime"],
                         "candle_age_seconds": round(age),
