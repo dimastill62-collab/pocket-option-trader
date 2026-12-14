@@ -40,9 +40,9 @@ class SignalQualityTests(unittest.TestCase):
             })
         result = DemoAutoAgent._quality_signal(rows)
         self.assertEqual(result["indicator_count"], 50)
-        self.assertEqual(result["available_factors"], 42)
-        self.assertEqual(result["unavailable_factors"], 8)
-        self.assertEqual(result["buy_votes"] + result["sell_votes"] + result["neutral_votes"], 42)
+        self.assertEqual(result["available_factors"], 40)
+        self.assertEqual(result["unavailable_factors"], 10)
+        self.assertEqual(result["buy_votes"] + result["sell_votes"] + result["neutral_votes"], 40)
         if result["signal"] == "BUY":
             self.assertGreaterEqual(result["buy_votes"], 40)
             self.assertLessEqual(result["sell_votes"], 5)
