@@ -517,6 +517,7 @@ def analyze_rows(rows):
         "sell_votes": result.get("sell_votes", 0),
         "neutral_votes": result.get("neutral_votes", 0),
         "unavailable_factors": result.get("unavailable_factors", 50),
+        "factors": result.get("factors", []),
         "price": closes[-1],
         "rsi": result.get("rsi"),
         "adx": result.get("adx"),
