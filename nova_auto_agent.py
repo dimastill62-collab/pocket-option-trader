@@ -739,6 +739,20 @@ class DemoAutoAgent:
                             )
                         self._stop.wait(3)
                         continue
+                    live_row = next((x for x in self._stats_store.summary(limit=500)
+                                     if x.get("asset") == state["asset"] and
+                                     x.get("timeframe") == state["timeframe"]), None)
+                    live_resolved = int(live_row.get("wins", 0) + live_row.get("losses", 0)) if live_row else 0
+                    if (live_resolved >= MIN_VALIDATED_TRADES and
+                            float(live_row.get("win_rate") or 0) < MIN_VALIDATED_WIN_RATE):
+                        with self._lock:
+                            self._state["last_message"] = (
+                                "Вход заблокирован: фактическая DEMO-проходимость " +
+                                str(live_row.get("win_rate")) + "% ниже 85% на " +
+                                str(live_resolved) + " сделках."
+                            )
+                        self._stop.wait(3)
+                        continue
 
                 candle_key = state["asset"] + "|" + state["timeframe"] + "|" + str(signal.get("candleTime") or rows[-1].get("time"))
                 with self._lock:
