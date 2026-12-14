@@ -590,7 +590,8 @@ def stream_api():
     interval = request.args.get("interval", "1m")
     if interval not in TIMEFRAMES:
         return jsonify({"error": "Неподдерживаемый таймфрейм."}), 400
-    if symbol not in {x["symbol"] for x in markets()}:
+    market_info = next((x for x in markets() if x["symbol"] == symbol), None)
+    if market_info is None:
         return jsonify({"error": "Актив отсутствует в каталоге Forex/OTC Pocket Option."}), 400
 
     def generate():
@@ -622,7 +623,7 @@ def stream_api():
                         "symbol": symbol, "interval": interval,
                         "price": live_price, "candles": chart_rows,
                         "provider": "Pocket Option broker-native candles",
-                        "marketSource": "tradingview-forex",
+                        "marketSource": market_info.get("marketSource", "Pocket Option"),\n                        "quoteSource": "Pocket Option",
                         "updatedAt": datetime.now(timezone.utc).isoformat()
                     }
                     if len(closed_rows) >= 30:
@@ -660,11 +661,16 @@ def analyze_api():
     try:
         symbol = request.args.get("symbol", "")
         interval = request.args.get("interval", "1m")
+        market_info = next((x for x in markets() if x["symbol"] == symbol), None)
+        if market_info is None:
+            raise ValueError("Актив отсутствует в каталоге Forex/OTC Pocket Option.")
         rows = get_candles(symbol, interval, 240)
         result = analyze_rows(rows)
         result.update({
             "symbol": symbol, "interval": interval, "candles": rows[-100:],
-            "provider": "Pocket Option WebSocket", "marketSource": "tradingview-forex"
+            "provider": "Pocket Option WebSocket",
+            "marketSource": market_info.get("marketSource", "Pocket Option"),
+            "quoteSource": "Pocket Option"
         })
         try:
             result["payout"] = get_client().payout(symbol)
