@@ -726,6 +726,7 @@ def scan_api():
                     "available_factors": signal.get("available_factors"),
                     "neutral_votes": signal.get("neutral_votes"),
                     "unavailable_factors": signal.get("unavailable_factors"),
+                    "factors": signal.get("factors", []),
                     "payout": item.get("payout"),
                     "candle_time": signal["candleTime"],
                     "candle_age_seconds": round(age),
