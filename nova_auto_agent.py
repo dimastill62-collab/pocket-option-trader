@@ -244,29 +244,58 @@ class DemoAutoAgent:
                 value = (value * (period - 1) + item) / period
             return value
 
-        atr14 = wilder(true_ranges, 14)
-        plus14 = wilder(plus_dm, 14)
-        minus14 = wilder(minus_dm, 14)
+        def wilder_series(values, period):
+            """Wilder-smoothed series seeded by the first period's arithmetic mean."""
+            values = list(values)
+            out = [None] * len(values)
+            if len(values) < period:
+                return out
+            current = sum(values[:period]) / period
+            out[period - 1] = current
+            for idx in range(period, len(values)):
+                current = (current * (period - 1) + values[idx]) / period
+                out[idx] = current
+            return out
+
+        atr_series = wilder_series(true_ranges, 14)
+        plus_series = wilder_series(plus_dm, 14)
+        minus_series = wilder_series(minus_dm, 14)
+        atr14 = atr_series[-1] or 0.0
+        plus14 = plus_series[-1] or 0.0
+        minus14 = minus_series[-1] or 0.0
         pdi = 100.0 * safe_div(plus14, atr14)
         mdi = 100.0 * safe_div(minus14, atr14)
         dx_series = []
-        for j in range(14, len(true_ranges)):
-            trv = wilder(true_ranges[max(0, j-13):j+1], 14)
-            pv = wilder(plus_dm[max(0, j-13):j+1], 14)
-            mv = wilder(minus_dm[max(0, j-13):j+1], 14)
+        for trv, pv, mv in zip(atr_series, plus_series, minus_series):
+            if trv is None or pv is None or mv is None:
+                continue
             p = 100.0 * safe_div(pv, trv)
             m = 100.0 * safe_div(mv, trv)
             dx_series.append(100.0 * safe_div(abs(p-m), p+m))
-        adx = wilder(dx_series, 14) if dx_series else 0.0
+        adx_values = wilder_series(dx_series, 14)
+        adx = (adx_values[-1] or 0.0) if adx_values else 0.0
 
-        rsi_values = []
-        for period in (7, 14, 21):
-            changes = [closes[j] - closes[j - 1] for j in range(1, n)][-period:]
-            gain = sum(max(x, 0.0) for x in changes) / period
-            loss = sum(max(-x, 0.0) for x in changes) / period
-            rsi_values.append(100.0 if loss == 0 and gain else 50.0 if loss == gain == 0
-                              else 100.0 - 100.0 / (1.0 + gain / loss))
-        rsi7, rsi14, rsi21 = rsi_values
+        def rsi_series(values, period):
+            changes = [values[idx] - values[idx - 1] for idx in range(1, len(values))]
+            gains = [max(change, 0.0) for change in changes]
+            losses = [max(-change, 0.0) for change in changes]
+            avg_g = wilder_series(gains, period)
+            avg_l = wilder_series(losses, period)
+            result = [None] * len(values)
+            for idx in range(len(changes)):
+                gain, loss = avg_g[idx], avg_l[idx]
+                if gain is None or loss is None:
+                    continue
+                result[idx + 1] = (100.0 if loss == 0 and gain else
+                                   50.0 if loss == gain == 0 else
+                                   100.0 - 100.0 / (1.0 + gain / loss))
+            return result
+
+        rsi7_series = rsi_series(closes, 7)
+        rsi14_series = rsi_series(closes, 14)
+        rsi21_series = rsi_series(closes, 21)
+        rsi7, rsi14, rsi21 = rsi7_series[-1], rsi14_series[-1], rsi21_series[-1]
+        rsi14 = rsi14 if rsi14 is not None else 50.0
 
         lo14, hi14 = rolling_low(lows, 14), rolling_high(highs, 14)
         stoch_k = 100.0 * safe_div(closes[-1] - lo14, hi14 - lo14)
@@ -275,16 +304,13 @@ class DemoAutoAgent:
                              rolling_high(highs[:j+1], 14) - rolling_low(lows[:j+1], 14))
             for j in range(max(13, n-3), n)
         ], 3)
-        rsi_hist = []
-        for end in range(n-3, n):
-            changes = [closes[j] - closes[j-1] for j in range(1, end+1)][-14:]
-            gain = sum(max(x, 0.0) for x in changes) / max(1, len(changes))
-            loss = sum(max(-x, 0.0) for x in changes) / max(1, len(changes))
-            rsi_hist.append(100.0 if loss == 0 and gain else 50.0 if loss == gain == 0
-                            else 100.0 - 100.0 / (1.0 + gain / loss))
-        srsi_min, srsi_max = min(rsi_hist), max(rsi_hist)
-        stoch_rsi = 100.0 * safe_div(rsi14 - srsi_min, srsi_max - srsi_min)
-        prev_stoch_rsi = 100.0 * safe_div(rsi_hist[-2] - srsi_min, srsi_max - srsi_min)
+        rsi_hist = [value for value in rsi14_series[-14:] if value is not None]
+        if len(rsi_hist) >= 2:
+            srsi_min, srsi_max = min(rsi_hist), max(rsi_hist)
+            stoch_rsi = 100.0 * safe_div(rsi_hist[-1] - srsi_min, srsi_max - srsi_min)
+            prev_stoch_rsi = 100.0 * safe_div(rsi_hist[-2] - srsi_min, srsi_max - srsi_min)
+        else:
+            stoch_rsi = prev_stoch_rsi = 50.0
 
         tp_mean = mean(typical, 20)
         mean_dev = mean([abs(x - tp_mean) for x in typical[-20:]], 20)
