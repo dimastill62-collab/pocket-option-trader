@@ -175,6 +175,11 @@ def get_broker_client():
                 )
 
             demo_confirmed = BROKER_CLIENT.is_demo() is True
+            if not demo_confirmed:
+                raise RuntimeError(
+                    "Pocket Option не подтвердил DEMO-счёт. Брокерский клиент закрывается; ордера запрещены."
+                )
+
             logger = app.logger
             logger.warning(
                 "NOVA broker bridge ready: connected=%s ssid_valid=%s demo_confirmed=%s",
