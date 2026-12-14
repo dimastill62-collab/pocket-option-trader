@@ -535,10 +535,10 @@ class DemoAutoAgent:
             direction(body, 0.0) if abs(body) >= 0.15*max(atr14, 1e-12) else 0, # 26 ATR impulse
             direction(closes[-1], keltner_mid),                            # 27 Keltner
             1 if closes[-1] > donchian_hi else -1 if closes[-1] < donchian_lo else 0, # 28 Donchian
-            direction(std_now, std_prev) * direction(closes[-1], closes[-2]), # 29 StdDev expansion
-            direction(chaikin_vol, 0.0) * direction(closes[-1], closes[-2]), # 30 Chaikin Volatility
-            direction(hist_vol, hist_vol_prev) * direction(closes[-1], closes[-2]), # 31 Historical Volatility
-            direction(bb_width, prev_bb_width) * direction(closes[-1], bb_mid), # 32 Bollinger Bandwidth
+            direction(closes[-1], closes[-2]) if std_now > std_prev else 0, # 29 StdDev expansion confirms price direction only while expanding
+            direction(closes[-1], closes[-2]) if chaikin_vol > 0 else 0, # 30 Chaikin Volatility confirms direction only while range expands
+            direction(closes[-1], closes[-2]) if hist_vol > hist_vol_prev else 0, # 31 Historical Volatility confirms direction only while volatility expands
+            direction(closes[-1], bb_mid) if bb_width > prev_bb_width else 0, # 32 Bollinger Bandwidth confirms trend only while bands expand
             *volume_votes,                                                  # 33-40 Volume / money flow
             fib_vote,                                                       # 41 Fibonacci
             direction(closes[-1], pivot),                                   # 42 Pivot Points
