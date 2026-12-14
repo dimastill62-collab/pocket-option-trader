@@ -89,7 +89,7 @@ class DemoAutoAgent:
         if not auto_select:
             symbols = {x["symbol"] for x in self._get_markets()}
             if asset not in symbols:
-                raise ValueError("Выбранный актив отсутствует в OTC-каталоге Pocket Option.")
+                raise ValueError("Выбранный актив отсутствует в Forex-каталоге TradingView / Pocket Option.")
         with self._lock:
             if self._state["running"]:
                 raise RuntimeError("Агент уже работает.")
@@ -105,7 +105,7 @@ class DemoAutoAgent:
                 "started_at": datetime.now(timezone.utc).isoformat(),
                 "first_entry_due_at": time.time() + ENTRY_DELAY_SECONDS,
                 "first_entry_pending": True,
-                "last_message": "DEMO подтверждён. Через 10 секунд начнём сканировать Forex и OTC-рынки и выбирать лучший сигнал." if auto_select else "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
+                "last_message": "DEMO подтверждён. Через 10 секунд начнём сканировать Forex-рынки TradingView и выбирать лучший сигнал." if auto_select else "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
             })
             self._thread = threading.Thread(target=self._run, daemon=True, name="nova-demo-agent")
             self._thread.start()
@@ -333,9 +333,9 @@ class DemoAutoAgent:
         }
 
     def _scan_best_market(self):
-        """Rotate through broker-listed OTC instruments and regular Forex pairs across 5s–1m."""
+        """Rotate only through TradingView Forex pairs tradable at Pocket Option across 5s–1m."""
         markets = [m for m in (self._get_markets() or [])
-                   if (str(m.get("symbol", "")).lower().endswith("_otc") or m.get("assetType") == "FOREX")]
+                   if m.get("assetType") == "FOREX" and not str(m.get("symbol", "")).lower().endswith("_otc")]
         if not markets:
             return None, 0
         batch_size = min(12, len(markets))
@@ -443,7 +443,7 @@ class DemoAutoAgent:
                         with self._lock:
                             self._state["first_entry_pending"] = False
                             self._state["last_message"] = ("Проверено " + str(scanned) +
-                                " комбинаций Forex/OTC и таймфреймов: сильного сигнала пока нет. Продолжаем поиск.")
+                                " комбинаций Forex и таймфреймов: сильного сигнала пока нет. Продолжаем поиск.")
                         self._stop.wait(3)
                         continue
                     with self._lock:
@@ -475,7 +475,7 @@ class DemoAutoAgent:
                 if first_entry_check:
                     with self._lock:
                         self._state["first_entry_pending"] = False
-                        self._state["last_message"] = "10 секунд после запуска прошло. Выполняем первую проверку OTC-сигнала."
+                        self._state["last_message"] = "10 секунд после запуска прошло. Выполняем первую проверку Forex-сигнала."
                     state = self.snapshot()
 
                 signal = self._quality_signal(rows)
