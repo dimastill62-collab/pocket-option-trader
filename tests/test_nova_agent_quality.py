@@ -47,17 +47,19 @@ class SignalQualityTests(unittest.TestCase):
         agent.configure(
             get_client=lambda: None,
             get_markets=lambda: [
-                {"symbol": "EURUSD_otc", "name": "EUR/USD OTC", "payout": 92},
-                {"symbol": "EURUSD", "name": "EUR/USD", "payout": 90},
+                {"symbol": "EURUSD_otc", "name": "EUR/USD OTC", "assetType": "OTC", "payout": 92},
+                {"symbol": "EURUSD", "name": "EUR/USD", "assetType": "FOREX", "payout": 90},
+                {"symbol": "GBPJPY", "name": "GBP/JPY", "assetType": "FOREX", "payout": 88},
+                {"symbol": "AAPL", "name": "Apple", "assetType": "STOCK", "payout": 90},
             ],
             get_candles=lambda symbol, timeframe, count: calls.append((symbol, timeframe, count)) or [],
             analyze=lambda rows: {},
         )
         best, scanned = agent._scan_best_market()
         self.assertIsNone(best)
-        self.assertEqual(scanned, 4)
+        self.assertEqual(scanned, 12)
         self.assertEqual({timeframe for _, timeframe, _ in calls}, {"5s", "15s", "30s", "1m"})
-        self.assertTrue(all(symbol.endswith("_otc") for symbol, _, _ in calls))
+        self.assertEqual({symbol for symbol, _, _ in calls}, {"EURUSD_otc", "EURUSD", "GBPJPY"})
         self.assertTrue(all(count == 1500 for _, _, count in calls))
 
 
