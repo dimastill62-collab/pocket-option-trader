@@ -56,7 +56,7 @@ function renderAgentState(data) {
   if (accuracyEl) {
     accuracyEl.textContent = "WALK-FORWARD OOS · PASS " + (accuracy.pass || 0) +
       " · WEAK " + (accuracy.weak || 0) + " · МАЛО ДАННЫХ " + (accuracy.insufficient || 0) +
-      " · минимум 8 проверочных исходов; DRAW исключается из WIN RATE";
+      " · минимум 30 разрешённых OOS-исходов; DRAW исключается; оценка по следующей закрытой свече, не гарантия реального WIN RATE";
   }
 
   const perfStorage = agentEl("performanceStorage");
