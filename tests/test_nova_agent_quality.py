@@ -41,7 +41,7 @@ class SignalQualityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             DemoAutoAgent().start(stake=101)
 
-    def test_auto_scanner_checks_only_forex_on_5s_to_1m(self):
+    def test_auto_scanner_checks_forex_and_otc_on_5s_to_1m(self):
         agent = DemoAutoAgent()
         calls = []
         agent.configure(
@@ -57,9 +57,9 @@ class SignalQualityTests(unittest.TestCase):
         )
         best, scanned = agent._scan_best_market()
         self.assertIsNone(best)
-        self.assertEqual(scanned, 8)
+        self.assertEqual(scanned, 12)
         self.assertEqual({timeframe for _, timeframe, _ in calls}, {"5s", "15s", "30s", "1m"})
-        self.assertEqual({symbol for symbol, _, _ in calls}, {"EURUSD", "GBPJPY"})
+        self.assertEqual({symbol for symbol, _, _ in calls}, {"EURUSD", "GBPJPY", "EURUSD_otc"})
         self.assertTrue(all(count == 1500 for _, _, count in calls))
 
 
