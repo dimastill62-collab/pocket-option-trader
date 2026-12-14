@@ -64,7 +64,7 @@ class WalkForwardTests(unittest.TestCase):
         five_seconds = walk_forward_validate(rows, consistent_buy, timeframe="5s")
         self.assertEqual(one_minute["status"], "PASS")
         self.assertGreaterEqual(one_minute["win_rate"], 85.0)
-        self.assertGreaterEqual(one_minute["resolved_trades"], 30)
+        self.assertGreaterEqual(one_minute["wins"] + one_minute["losses"], 30)
         self.assertEqual(five_seconds["status"], "INSUFFICIENT_SAMPLE")
         self.assertLess(five_seconds["resolved_trades"], 30)
 
