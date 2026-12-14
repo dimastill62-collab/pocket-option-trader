@@ -5,6 +5,7 @@ on:
     branches: [nova-pocketoption-rebuild]
     paths:
       - "scripts/live_market_audit.py"
+      - "app.py"
       - ".github/workflows/live-market-audit.yml"
   workflow_dispatch:
 
