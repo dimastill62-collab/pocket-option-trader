@@ -1,6 +1,7 @@
 import asyncio
 import threading
 import unittest
+from collections import defaultdict, deque
 
 from pocket_option_ws import PocketOptionWebSocketClient
 
@@ -19,6 +20,7 @@ class MarketFeedReadinessTests(unittest.TestCase):
         client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
         client.lock = threading.RLock()
         client.assets = []
+        client._ticks = defaultdict(lambda: deque(maxlen=5000))
         client.connected = False
         client.authenticated = False
         client.feed_ready = False
