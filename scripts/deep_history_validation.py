@@ -21,6 +21,7 @@ BASE_URL = os.environ.get("NOVA_BASE_URL", "https://nova-pocketoption.onrender.c
 REQUEST_TIMEOUT = 110
 OUTPUT = Path("artifacts/deep_history_validation.json")
 CANDIDATES = (
+    {"symbol": "XPTUSD_otc", "interval": "1m", "expected_side": "BUY"},
     {"symbol": "LBPUSD_otc", "interval": "15s", "expected_side": "BUY"},
     {"symbol": "USDIDR_otc", "interval": "15s", "expected_side": "SELL"},
 )
