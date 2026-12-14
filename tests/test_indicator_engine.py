@@ -59,7 +59,7 @@ class IndicatorEngineTests(unittest.TestCase):
             ha_open, ha_close = next_open, next_close
         expected = "BUY" if ha_close > ha_open else "SELL" if ha_close < ha_open else "NEUTRAL"
         result = DemoAutoAgent._quality_signal(rows)
-        self.assertEqual(result["factors"][46]["name"], "Heikin Ashi")
+        self.assertEqual(result["factors"][46]["name"], "Heikin-Ashi")
         self.assertEqual(result["factors"][46]["vote"], expected)
 
     def test_insufficient_closed_candles_never_produce_entry(self):
