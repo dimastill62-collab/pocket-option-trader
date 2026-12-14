@@ -43,7 +43,7 @@ class IndicatorEngineTests(unittest.TestCase):
     def test_volume_factors_become_available_only_with_real_volume(self):
         without_volume = DemoAutoAgent._quality_signal(self.make_rows(volume=False))
         with_volume = DemoAutoAgent._quality_signal(self.make_rows(volume=True))
-        self.assertEqual(without_volume["unavailable_factors"], 8)
+        self.assertEqual(without_volume["unavailable_factors"], 10)
         self.assertEqual(with_volume["unavailable_factors"], 0)
         self.assertEqual(with_volume["available_factors"], 50)
 
