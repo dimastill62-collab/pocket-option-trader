@@ -353,7 +353,7 @@ class DemoAutoAgent:
                     pos_flow += flow
                 elif typical[j] < typical[j-1]:
                     neg_flow += flow
-            mfi = 100.0 if neg_flow == 0 else 100.0 - 100.0 / (1.0 + pos_flow / neg_flow)
+            mfi = 50.0 if pos_flow == 0 and neg_flow == 0 else 100.0 if neg_flow == 0 else 100.0 - 100.0 / (1.0 + pos_flow / neg_flow)
             vol_sum = sum(volumes[-20:])
             vwap = safe_div(sum(typical[j] * volumes[j] for j in range(n-20, n)), vol_sum)
             cmf_num = sum(safe_div((closes[j] - lows[j]) - (highs[j] - closes[j]),
