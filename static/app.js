@@ -23,6 +23,24 @@ async function api(url){
  }
  throw lastError||new Error("Сетевая ошибка");
 }
+async function scanPage(url){
+ let lastError;
+ for(let attempt=0;attempt<4;attempt++){
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),60000);
+  try{
+   const r=await fetch(url,{signal:controller.signal,cache:"no-store"});
+   let d={};try{d=await r.json()}catch(e){}
+   if(!r.ok){const error=new Error(d.error||"Ошибка сканера HTTP "+r.status);error.retryable=[408,429,500,502,503,504].includes(r.status);throw error;}
+   return d;
+  }catch(error){
+   lastError=error;
+   if(error.retryable===false||attempt===3)break;
+   await new Promise(resolve=>setTimeout(resolve,[1200,3000,6000][attempt]));
+  }finally{clearTimeout(timeout);}
+ }
+ throw new Error("Страница сканера не ответила после 4 попыток: "+(lastError?.name==="AbortError"?"тайм-аут 60 секунд":(lastError?.message||"ошибка сети")));
+}
 function setConnection(ok, detail){
  $("connectionDot").classList.toggle("ok",!!ok);
  $("connectionText").textContent=ok?"Подключено":"Нет соединения";
@@ -165,7 +183,7 @@ async function scan(){
  try{
   do{
    b.textContent="SCANNING "+Math.min(offset+4,total||119)+"/"+(total||"…");
-   const d=await api("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=4");
+   const d=await scanPage("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=4");
    total=d.total??total;
    all.push(...(d.results||[]));
    buy+=d.buy||0;sell+=d.sell||0;wait+=d.wait||0;noData+=d.no_data||0;
