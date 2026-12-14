@@ -1,6 +1,8 @@
 import time
 import unittest
+from unittest.mock import patch
 
+import app as nova_app
 from nova_auto_agent import DemoAutoAgent
 
 
@@ -40,6 +42,38 @@ class SignalQualityTests(unittest.TestCase):
             DemoAutoAgent().start(stake=0.5)
         with self.assertRaises(ValueError):
             DemoAutoAgent().start(stake=101)
+
+    def test_otc_symbol_case_is_preserved_for_broker_requests(self):
+        assets = nova_app.normalize_assets([
+            {"symbol": "AUDCAD_otc", "name": "AUD/CAD OTC", "active": True},
+            {"symbol": "OTC_ALLDAY_ETH", "name": "Ethereum OTC", "active": True},
+            {"symbol": "EURUSD", "name": "EUR/USD", "active": True},
+        ])
+        by_symbol = {item["symbol"]: item for item in assets}
+        self.assertIn("AUDCAD_otc", by_symbol)
+        self.assertIn("OTC_ALLDAY_ETH", by_symbol)
+        self.assertEqual(by_symbol["AUDCAD_otc"]["assetType"], "OTC")
+        self.assertEqual(by_symbol["OTC_ALLDAY_ETH"]["assetType"], "OTC")
+        self.assertEqual(by_symbol["EURUSD"]["assetType"], "FOREX")
+
+    def test_otc_markets_survive_tradingview_outage(self):
+        broker_assets = [
+            {"symbol": "AUDCAD_otc", "name": "AUD/CAD OTC", "active": True},
+            {"symbol": "EURUSD", "name": "EUR/USD", "active": True},
+        ]
+
+        class FakeClient:
+            def active_assets(self):
+                return broker_assets
+
+        with patch.object(nova_app, "MARKETS_CACHE", {"until": 0, "items": []}), \\
+             patch.object(nova_app, "get_client", return_value=FakeClient()), \\
+             patch.object(nova_app, "tradingview_forex_catalog", side_effect=RuntimeError("TV unavailable")):
+            result = nova_app.markets(force=True)
+
+        self.assertEqual([item["symbol"] for item in result], ["AUDCAD_otc"])
+        self.assertEqual(result[0]["assetType"], "OTC")
+        self.assertEqual(result[0]["quoteSource"], "Pocket Option")
 
     def test_auto_scanner_checks_forex_and_otc_on_5s_to_1m(self):
         agent = DemoAutoAgent()
