@@ -66,12 +66,21 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
     cooldown_bars = max(1, int((timeframe_seconds + 60 + timeframe_seconds - 1) // timeframe_seconds))
     start = min_history - 1
     end = len(rows) - 1
-    positions = list(range(start, end))
-    if not positions:
+    if end <= start:
         return empty
 
+    # The live agent cannot enter more frequently than the expiry plus its
+    # 60-second cooldown. Sample historical decisions at cooldown-safe,
+    # evenly spaced bars so a 50-factor calculation remains bounded on Render.
+    historical_step = max(cooldown_bars, (end - start + 89) // 90)
+    positions = list(range(start, end, historical_step))
     oos_start = max(start, int(len(rows) * 0.55))
-    oos_positions = list(range(oos_start, end))
+    raw_oos_bars = list(range(oos_start, end))
+    oos_step = max(cooldown_bars, (len(raw_oos_bars) + 59) // 60)
+    oos_positions = list(range(oos_start, end, oos_step))
+    if not positions or not oos_positions:
+        return empty
+
     historical_stats = _evaluate(rows, positions, signal_fn, min_score, cooldown_bars)
 
     fold_count = max(1, min(int(folds), len(oos_positions)))
@@ -103,8 +112,9 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         "status": status, "sample_count": oos["trades"],
         "wins": oos["wins"], "losses": oos["losses"], "draws": oos["draws"],
         "win_rate": oos["win_rate"], "historical": _metrics(historical_stats),
-        "folds": fold_rows, "validation_bars": len(oos_positions),
+        "folds": fold_rows, "validation_bars": len(raw_oos_bars),
+        "validation_samples": len(oos_positions), "sampling_step_bars": oos_step,
         "cooldown_bars": cooldown_bars,
         "required_win_rate": float(min_win_rate), "minimum_resolved_trades": int(min_trades),
-        "method": "full-history backtest + 3 chronological out-of-sample folds; next candle close; threshold applies to out-of-sample results"
+        "method": "cooldown-safe evenly sampled full-history backtest + 3 chronological out-of-sample folds; next candle close; threshold applies to out-of-sample results"
     }
