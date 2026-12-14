@@ -142,7 +142,7 @@ def get_broker_client():
                     "session": session_value,
                     "isDemo": int(demo_flag or "1"),
                     "uid": int(uid) if uid.isdigit() else uid,
-                    "platform": int(platform or "1"),
+                    "platform": int(platform or "2"),
                 }
             if not session_value or not auth_payload.get("uid"):
                 raise ValueError()
