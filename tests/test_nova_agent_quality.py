@@ -25,6 +25,49 @@ class SignalQualityTests(unittest.TestCase):
         result = DemoAutoAgent._quality_signal(rows)
         self.assertEqual(result["signal"], "WAIT")
 
+    def test_engine_reports_50_factors_and_marks_missing_volume_unavailable(self):
+        rows = []
+        start = int(time.time()) - 161 * 60
+        for i in range(160):
+            price = 1.0 + i * 0.0001 + (0.0002 if i % 3 == 0 else -0.00005)
+            rows.append({
+                "time": start + i * 60,
+                "open": price - 0.00004,
+                "high": price + 0.00008,
+                "low": price - 0.00008,
+                "close": price,
+                "volume": 0,
+            })
+        result = DemoAutoAgent._quality_signal(rows)
+        self.assertEqual(result["indicator_count"], 50)
+        self.assertEqual(result["available_factors"], 42)
+        self.assertEqual(result["unavailable_factors"], 8)
+        self.assertEqual(result["buy_votes"] + result["sell_votes"] + result["neutral_votes"], 42)
+        if result["signal"] == "BUY":
+            self.assertGreaterEqual(result["buy_votes"], 40)
+            self.assertLessEqual(result["sell_votes"], 5)
+        if result["signal"] == "SELL":
+            self.assertGreaterEqual(result["sell_votes"], 40)
+            self.assertLessEqual(result["buy_votes"], 5)
+
+    def test_volume_factors_are_available_when_broker_supplies_positive_volume(self):
+        rows = []
+        start = int(time.time()) - 161 * 60
+        for i in range(160):
+            price = 1.0 + i * 0.0001 + (0.0002 if i % 3 == 0 else -0.00005)
+            rows.append({
+                "time": start + i * 60,
+                "open": price - 0.00004,
+                "high": price + 0.00008,
+                "low": price - 0.00008,
+                "close": price,
+                "volume": 1000 + i,
+            })
+        result = DemoAutoAgent._quality_signal(rows)
+        self.assertEqual(result["indicator_count"], 50)
+        self.assertEqual(result["available_factors"], 50)
+        self.assertEqual(result["unavailable_factors"], 0)
+
     def test_open_candle_is_excluded(self):
         now = time.time()
         rows = [
