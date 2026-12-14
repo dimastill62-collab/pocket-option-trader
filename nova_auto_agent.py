@@ -333,9 +333,9 @@ class DemoAutoAgent:
         }
 
     def _scan_best_market(self):
-        """Rotate only through TradingView Forex pairs tradable at Pocket Option across 5s–1m."""
+        """Rotate through TradingView Forex and Pocket Option OTC markets across 5s–1m."""
         markets = [m for m in (self._get_markets() or [])
-                   if m.get("assetType") == "FOREX" and not str(m.get("symbol", "")).lower().endswith("_otc")]
+                   if m.get("assetType") in ("FOREX", "OTC")]
         if not markets:
             return None, 0
         batch_size = min(12, len(markets))
