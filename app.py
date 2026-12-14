@@ -320,7 +320,7 @@ def get_candles(symbol, interval, count=240):
     client = get_client()
     if seconds < 60:
         # Build short candles from actual broker ticks, never from an external FX feed.
-        ticks = client.ticks(symbol, max(900, seconds * min(count, 240)))
+        ticks = client.ticks(symbol, max(900, seconds * min(count, 1500)))
         rows = []
         for tick in ticks or []:
             if isinstance(tick, dict):
