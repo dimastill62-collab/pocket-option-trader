@@ -43,7 +43,7 @@ The agent refuses to start unless the broker connection is live and `client.is_d
 - Trade history and limits are in-memory for the current agent session; a service restart resets the session counters.
 
 ## Analysis
-The signal engine evaluates 50 directional factors: 12 trend, 12 momentum, 8 volatility, 8 volume/money-flow and 10 structure/price-action factors. BUY/SELL requires 40+ votes in one direction, no more than 5 opposite votes, and at least 40 available factors. The 8 volume factors are unavailable when Pocket Option does not supply real positive volume; volume is never fabricated. A quality score is a confluence metric, not a calibrated probability or guarantee.
+The signal engine evaluates 50 directional factors: 12 trend, 12 momentum, 8 volatility, 8 volume/money-flow and 10 structure/price-action factors. BUY/SELL requires 40+ votes in one direction, no more than 5 opposite votes, and at least 40 available factors. Ten volume-dependent factors (VWMA, MFI and the eight volume/money-flow factors) are unavailable when Pocket Option does not supply real positive volume; volume is never fabricated. A quality score is a confluence metric, not a calibrated probability or guarantee.
 
 ## API
 - `GET /api/agent/status` — connection, demo confirmation, status and session history.
