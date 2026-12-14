@@ -354,7 +354,7 @@ class DemoAutoAgent:
                 if self._stop.is_set():
                     break
                 try:
-                    raw = self._get_candles(symbol, timeframe, 240)
+                    raw = self._get_candles(symbol, timeframe, 1500)
                     rows = self._closed_candles(raw, timeframe)
                     scanned += 1
                     if len(rows) < MIN_CLOSED_CANDLES:
@@ -457,10 +457,10 @@ class DemoAutoAgent:
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
-                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 240)
+                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 1500)
                     rows = self._closed_candles(raw_rows, state["timeframe"])
                 else:
-                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 240)
+                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 1500)
                     rows = self._closed_candles(raw_rows, state["timeframe"])
                 if len(rows) < MIN_CLOSED_CANDLES:
                     with self._lock:
@@ -534,7 +534,7 @@ class DemoAutoAgent:
                 client = self._get_client()
                 if not client.is_connected() or client.is_demo() is not True:
                     raise RuntimeError("Соединение или DEMO-подтверждение потеряно перед ордером.")
-                confirm_raw = self._get_candles(state["asset"], state["timeframe"], 240)
+                confirm_raw = self._get_candles(state["asset"], state["timeframe"], 1500)
                 confirm_rows = self._closed_candles(confirm_raw, state["timeframe"])
                 if len(confirm_rows) < MIN_CLOSED_CANDLES:
                     with self._lock:
