@@ -41,15 +41,15 @@ class SignalQualityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             DemoAutoAgent().start(stake=101)
 
-    def test_auto_scanner_checks_only_otc_on_5s_to_1m(self):
+    def test_auto_scanner_checks_only_forex_on_5s_to_1m(self):
         agent = DemoAutoAgent()
         calls = []
         agent.configure(
             get_client=lambda: None,
             get_markets=lambda: [
+                {"symbol": "EURUSD", "name": "Euro / U.S. Dollar", "assetType": "FOREX", "payout": 90},
+                {"symbol": "GBPJPY", "name": "British Pound / Japanese Yen", "assetType": "FOREX", "payout": 88},
                 {"symbol": "EURUSD_otc", "name": "EUR/USD OTC", "assetType": "OTC", "payout": 92},
-                {"symbol": "EURUSD", "name": "EUR/USD", "assetType": "FOREX", "payout": 90},
-                {"symbol": "GBPJPY", "name": "GBP/JPY", "assetType": "FOREX", "payout": 88},
                 {"symbol": "AAPL", "name": "Apple", "assetType": "STOCK", "payout": 90},
             ],
             get_candles=lambda symbol, timeframe, count: calls.append((symbol, timeframe, count)) or [],
@@ -57,9 +57,9 @@ class SignalQualityTests(unittest.TestCase):
         )
         best, scanned = agent._scan_best_market()
         self.assertIsNone(best)
-        self.assertEqual(scanned, 12)
+        self.assertEqual(scanned, 8)
         self.assertEqual({timeframe for _, timeframe, _ in calls}, {"5s", "15s", "30s", "1m"})
-        self.assertEqual({symbol for symbol, _, _ in calls}, {"EURUSD_otc", "EURUSD", "GBPJPY"})
+        self.assertEqual({symbol for symbol, _, _ in calls}, {"EURUSD", "GBPJPY"})
         self.assertTrue(all(count == 1500 for _, _, count in calls))
 
 
