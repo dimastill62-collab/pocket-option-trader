@@ -20,7 +20,7 @@ REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 def get_json(path):
     request = urllib.request.Request(
         BASE_URL + path,
-        headers={"Accept": "application/json", "User-Agent": "NOVA-PocketOption-Live-Audit/1.0"},
+        headers={"Accept": "application/json", "User-Agent": "NOVA-PocketOption-Live-Audit/1.1"},
     )
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
