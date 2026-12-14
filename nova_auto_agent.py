@@ -156,7 +156,7 @@ class DemoAutoAgent:
             return {
                 "signal": "WAIT", "quality_score": 0, "indicator_count": factor_total,
                 "available_factors": 0, "buy_votes": 0, "sell_votes": 0,
-                "neutral_votes": 0, "unavailable_factors": factor_total,
+                "neutral_votes": 0, "unavailable_factors": factor_total, "factors": [],
                 "reason": "Нужно минимум 120 закрытых свечей."
             }
 
@@ -526,6 +526,12 @@ class DemoAutoAgent:
             1 if bullish_fvg else -1 if bearish_fvg else 0,                # 50 Fair Value Gap
         ]
 
+        factor_names = ["SMA (20/50)","EMA (9/21)","WMA (20/50)","HMA proxy","VWMA","DEMA","TEMA","MACD histogram","ADX / DI","Aroon","Ichimoku Cloud","Parabolic SAR","RSI (14)","Stochastic","Stochastic RSI","CCI","Williams %R","ROC (10)","Momentum (10)","MFI","Ultimate Oscillator","TRIX","PPO","Awesome Oscillator","Bollinger %B","ATR impulse","Keltner Channel","Donchian Channel","StdDev expansion","Chaikin Volatility","Historical Volatility","Bollinger Bandwidth","OBV","VWAP","Accumulation / Distribution","Chaikin Money Flow","Force Index","Ease of Movement","Volume Oscillator","Volume ROC","Fibonacci 61.8%","Pivot Points","Support / Resistance","Fractals","ZigZag","Supertrend","Heikin-Ashi","Engulfing","Pin Bar","Fair Value Gap"]
+        factor_details = [
+            {"id": index + 1, "name": name,
+             "vote": "BUY" if vote == 1 else "SELL" if vote == -1 else "NEUTRAL" if vote == 0 else "UNAVAILABLE"}
+            for index, (name, vote) in enumerate(zip(factor_names, votes))
+        ]
         buy_votes = sum(1 for vote in votes if vote == 1)
         sell_votes = sum(1 for vote in votes if vote == -1)
         neutral_votes = sum(1 for vote in votes if vote == 0)
@@ -555,6 +561,7 @@ class DemoAutoAgent:
             "indicator_count": factor_total, "available_factors": available,
             "buy_votes": buy_votes, "sell_votes": sell_votes,
             "neutral_votes": neutral_votes, "unavailable_factors": unavailable,
+            "factors": factor_details,
             "rsi": round(rsi14, 2), "adx": round(adx, 2), "atr": atr14,
             "body_atr": round(safe_div(body, atr14), 3),
             "extension_atr": round(extension, 3), "price": closes[-1],
