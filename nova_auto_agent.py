@@ -463,10 +463,14 @@ class DemoAutoAgent:
                 st_dir = 1
             upper_band, lower_band = final_upper, final_lower
 
-        # Heikin-Ashi final candle.
-        ha_close = (opens[-1] + highs[-1] + lows[-1] + closes[-1]) / 4.0
-        ha_open = ((opens[-2] + closes[-2]) / 2.0 + (opens[-1] + closes[-1]) / 2.0) / 2.0
-        ha_vote = direction(ha_close, ha_open)
+        # Heikin-Ashi candles use the recursive prior HA open/close, not
+        # an average of the last two raw candle bodies.
+        ha_opens = [(opens[0] + closes[0]) / 2.0]
+        ha_closes = [(opens[0] + highs[0] + lows[0] + closes[0]) / 4.0]
+        for j in range(1, n):
+            ha_opens.append((ha_opens[-1] + ha_closes[-1]) / 2.0)
+            ha_closes.append((opens[j] + highs[j] + lows[j] + closes[j]) / 4.0)
+        ha_vote = direction(ha_closes[-1], ha_opens[-1])
 
         # Pivot, support/resistance and recent fractal levels.
         pivot = (highs[-2] + lows[-2] + closes[-2]) / 3.0
