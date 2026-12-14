@@ -27,7 +27,7 @@ async function scanPage(url){
  let lastError;
  for(let attempt=0;attempt<4;attempt++){
   const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),60000);
+  const timeout=setTimeout(()=>controller.abort(),45000);
   try{
    const r=await fetch(url,{signal:controller.signal,cache:"no-store"});
    let d={};try{d=await r.json()}catch(e){}
@@ -182,8 +182,8 @@ async function scan(){
  const meta=$("scanMeta");
  try{
   do{
-   b.textContent="SCANNING "+Math.min(offset+4,total||119)+"/"+(total||"…");
-   const d=await scanPage("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=4");
+   b.textContent="SCANNING "+Math.min(offset+2,total||119)+"/"+(total||"…");
+   const d=await scanPage("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=2");
    total=d.total??total;
    all.push(...(d.results||[]));
    buy+=d.buy||0;sell+=d.sell||0;wait+=d.wait||0;noData+=d.no_data||0;
