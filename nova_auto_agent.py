@@ -389,25 +389,29 @@ class DemoAutoAgent:
         span_b = (high52 + low52) / 2.0
         cloud_top, cloud_bottom = max(span_a, span_b), min(span_a, span_b)
 
-        # Parabolic SAR approximation with standard acceleration parameters.
+        # Parabolic SAR with standard 0.02 step / 0.20 maximum acceleration.
         bull = closes[1] >= closes[0]
         sar = lows[0] if bull else highs[0]
         extreme = highs[0] if bull else lows[0]
         af = 0.02
         for j in range(1, n):
-            sar = sar + af * (extreme - sar)
+            candidate_sar = sar + af * (extreme - sar)
             if bull:
-                sar = min(sar, lows[j-1], lows[j])
-                if lows[j] < sar:
+                candidate_sar = min(candidate_sar, lows[j-1], lows[j-2] if j >= 2 else lows[j-1])
+                if lows[j] < candidate_sar:
                     bull, sar, extreme, af = False, extreme, lows[j], 0.02
-                elif highs[j] > extreme:
-                    extreme, af = highs[j], min(0.20, af + 0.02)
+                else:
+                    sar = candidate_sar
+                    if highs[j] > extreme:
+                        extreme, af = highs[j], min(0.20, af + 0.02)
             else:
-                sar = max(sar, highs[j-1], highs[j])
-                if highs[j] > sar:
+                candidate_sar = max(candidate_sar, highs[j-1], highs[j-2] if j >= 2 else highs[j-1])
+                if highs[j] > candidate_sar:
                     bull, sar, extreme, af = True, extreme, highs[j], 0.02
-                elif lows[j] < extreme:
-                    extreme, af = lows[j], min(0.20, af + 0.02)
+                else:
+                    sar = candidate_sar
+                    if lows[j] < extreme:
+                        extreme, af = lows[j], min(0.20, af + 0.02)
         psar_vote = 1 if closes[-1] > sar else -1 if closes[-1] < sar else 0
 
         # Aroon oscillator.
@@ -477,9 +481,10 @@ class DemoAutoAgent:
                            for j in range(n)], 4),
                       wma([2*wma(closes[:j+1], 16)-wma(closes[:j+1], 32)
                            for j in range(n)], 6)),                       # 4 HMA proxy
-            direction(mean([closes[j]*volumes[j] for j in range(n-20, n)], 20),
-                      mean(volumes[-20:], 20) * mean(closes[-20:], 20))
-                if volume_available else None,                            # 5 VWMA
+            direction(
+                safe_div(sum(closes[j] * volumes[j] for j in range(n-20, n)), sum(volumes[-20:])),
+                safe_div(sum(closes[j] * volumes[j] for j in range(n-50, n)), sum(volumes[-50:]))
+            ) if volume_available else None,                               # 5 VWMA
             direction(dema20, closes[-1]),                                # 6 DEMA
             direction(tema20, closes[-1]),                                # 7 TEMA
             direction(macd_hist[-1], 0.0),                                 # 8 MACD
