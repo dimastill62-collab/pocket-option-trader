@@ -50,7 +50,7 @@ function renderAgentState(data) {
     ? "AUTO · " + best.asset + " · " + best.timeframe + " · " + best.signal + " · фильтр " +
       best.quality_score + "/100 · walk-forward " + validation.win_rate + "% (" +
       validation.wins + "W/" + validation.losses + "L/" + validation.draws + "D)"
-    : "AUTO · сканирование OTC · 5s–1m" + (data.scanned_markets ? " · проверено " + data.scanned_markets : "");
+    : "AUTO · сканирование Forex + OTC · 5s–1m" + (data.scanned_markets ? " · проверено " + data.scanned_markets : "");
   const accuracy = data.accuracy_summary || {};
   const accuracyEl = agentEl("agentAccuracy");
   if (accuracyEl) {
@@ -152,7 +152,7 @@ agentEl("agentStop").addEventListener("click", async () => {
 });
 
 agentEl("interval").addEventListener("change", () => {
-  agentEl("agentSelection").textContent = "AUTO · поиск лучшего OTC-сигнала · 5s–1m";
+  agentEl("agentSelection").textContent = "AUTO · поиск лучшего Forex/OTC-сигнала · 5s–1m";
 });
 
 setInterval(refreshAgentStatus, 10000);
