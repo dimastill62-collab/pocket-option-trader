@@ -7,7 +7,7 @@ NOVA is an independent Pocket Option OTC terminal with a guarded, demo-only auto
 - Sends the browser AUTH event and waits for `auth/success` before marking the broker connected.
 - Reads the broker's OTC asset updates, history responses and live tick updates.
 - Does not use OTCFeed, Binance, Yahoo Finance or TradingView prices as a substitute for OTC quotes.
-- Does not submit trades. The current connector intentionally reports DEMO mode as unconfirmed, so the automatic agent remains blocked.
+- The market-data connector is read-only. A separate order-capable connector is used only by the guarded auto-agent, and only after the broker explicitly confirms DEMO mode. No real-account orders are allowed.
 
 ## Configure the private browser session
 1. Log in to your Pocket Option DEMO account in the browser.
@@ -29,19 +29,21 @@ Set a private `NOVA_AGENT_CONTROL_KEY` environment variable in Render. Use a lon
 The agent refuses to start unless the broker connection is live and `client.is_demo()` explicitly returns `True`. A non-demo or unknown session is blocked. Every order is re-checked against demo mode immediately before submission.
 
 ## Demo agent rules
-- Fixed stake: 1 account unit per trade.
+- User-selected stake: 1–100 account units per trade.
 - One open trade at a time.
-- Maximum 10 trades per agent session.
-- Stop after 5 units of session losses or 3 consecutive losses.
+- User-selected limit: 1, 3, 5, 10, 15 or 20 trades per agent session.
+- Stop after 5 stake units of session losses or 3 consecutive losses.
 - 60-second cooldown between entries.
-- Requires a BUY/SELL signal with confidence score at least 74.
+- First scan begins 10 seconds after start; a later signal is rechecked after a 10-second delay.
+- Requires at least 40 of 50 available directional factors to agree, with no more than 5 opposite votes and at least 40 factors available.
+- Requires chronological walk-forward validation of at least 85% on 30 or more resolved out-of-sample outcomes before an entry.
 - Uses the selected OTC asset and selected timeframe; trade expiry matches that timeframe.
 - Stops on connection loss, ambiguous trade result, or any broker/API exception.
 - The worker runs in the web service process. On Render Free, service sleep/restarts stop the worker; it is not a guaranteed 24/7 process.
 - Trade history and limits are in-memory for the current agent session; a service restart resets the session counters.
 
 ## Analysis
-EMA 9/21/50, RSI 14, MACD and candle direction produce BUY / SELL / WAIT observations. The signal score is a rule-based filter, not a calibrated probability or guarantee.
+The signal engine evaluates 50 directional factors: 12 trend, 12 momentum, 8 volatility, 8 volume/money-flow and 10 structure/price-action factors. BUY/SELL requires 40+ votes in one direction, no more than 5 opposite votes, and at least 40 available factors. The 8 volume factors are unavailable when Pocket Option does not supply real positive volume; volume is never fabricated. A quality score is a confluence metric, not a calibrated probability or guarantee.
 
 ## API
 - `GET /api/agent/status` — connection, demo confirmation, status and session history.
