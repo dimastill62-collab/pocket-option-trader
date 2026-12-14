@@ -38,7 +38,7 @@ async function loadMarkets(refresh=false){
   const d=await api("/api/bootstrap"+(refresh?"?refresh=1":""));
   assets=d.symbols||[];
   $("assetCount").textContent=assets.length;
-  setConnection(true,"TradingView Forex · Pocket Option quotes");
+  setConnection(true,"TradingView Forex + Pocket Option OTC");
   if(!assets.length)throw new Error("Каталог Forex TradingView / Pocket Option пуст.");
   if(!selectedSymbol||!assets.some(x=>x.symbol===selectedSymbol))selectedSymbol=assets[0].symbol;
   renderAssets();await loadDashboard();
@@ -80,7 +80,7 @@ function renderSignal(d){
  currentSignal=d;lastCandles=d.candles||[];
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
- $("assetSymbol").textContent=selectedSymbol+" · FOREX · TRADINGVIEW";
+ $("assetSymbol").textContent=selectedSymbol+" · "+(x.assetType||"FOREX");
  $("lastPrice").textContent=fmt(d.price);
  $("priceChange").textContent="POCKET OPTION FOREX QUOTE";
  $("sourceLabel").textContent="POCKET OPTION WEBSOCKET";
@@ -146,7 +146,7 @@ async function scan(){
  b.disabled=true;
  const all=[];
  let offset=0,total=0,buy=0,sell=0,wait=0,noData=0;
- $("scanResults").innerHTML='<div class="list-placeholder">Сканируем Forex-пары TradingView…</div>';
+ $("scanResults").innerHTML='<div class="list-placeholder">Сканируем Forex и OTC-рынки…</div>';
  const meta=$("scanMeta");
  try{
   do{
@@ -158,7 +158,7 @@ async function scan(){
    offset=d.next_offset??(offset+(d.results||[]).length);
    $("scanBuy").textContent=buy;$("scanSell").textContent=sell;$("scanTotal").textContent=all.length;
    if(meta)meta.textContent="Проверено "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · "+interval;
-   $("scanResults").innerHTML='<div class="list-placeholder">Проверено '+all.length+' из '+total+' Forex-пар…</div>';
+   $("scanResults").innerHTML='<div class="list-placeholder">Проверено '+all.length+' из '+total+' рынков…</div>';
    if(!(d.results||[]).length)break;
   }while(offset<total);
   all.sort((a,b)=>((a.signal!=="BUY"&&a.signal!=="SELL")-(b.signal!=="BUY"&&b.signal!=="SELL"))||((b.strength||0)-(a.strength||0)));
