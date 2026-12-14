@@ -150,48 +150,82 @@ class DemoAutoAgent:
 
     @classmethod
     def _quality_signal(cls, rows):
-        """Vote across 20 technical indicators. Scores are votes, never win probabilities."""
+        """Evaluate 50 directional factors. Votes are confluence counts, never win probabilities."""
+        factor_total = 50
         if len(rows) < MIN_CLOSED_CANDLES:
-            return {"signal": "WAIT", "quality_score": 0, "indicator_count": 20,
-                    "buy_votes": 0, "sell_votes": 0, "reason": "Нужно минимум 120 закрытых свечей."}
+            return {
+                "signal": "WAIT", "quality_score": 0, "indicator_count": factor_total,
+                "available_factors": 0, "buy_votes": 0, "sell_votes": 0,
+                "neutral_votes": 0, "unavailable_factors": factor_total,
+                "reason": "Нужно минимум 120 закрытых свечей."
+            }
 
         closes = [float(x["close"]) for x in rows]
         highs = [float(x["high"]) for x in rows]
         lows = [float(x["low"]) for x in rows]
         opens = [float(x["open"]) for x in rows]
         volumes = [max(0.0, float(x.get("volume") or x.get("vol") or 0.0)) for x in rows]
+        typical = [(highs[j] + lows[j] + closes[j]) / 3.0 for j in range(len(rows))]
         n = len(rows)
-        i = n - 1
 
-        def sma(values, period):
-            return sum(values[-period:]) / period
+        def mean(values, period):
+            part = values[-period:]
+            return sum(part) / len(part) if part else 0.0
 
-        def rsi(period=14):
-            changes = [closes[j] - closes[j - 1] for j in range(1, n)]
-            gains = [max(v, 0.0) for v in changes[-period:]]
-            losses = [max(-v, 0.0) for v in changes[-period:]]
-            avg_gain, avg_loss = sum(gains) / period, sum(losses) / period
-            if avg_loss == 0:
-                return 100.0 if avg_gain else 50.0
-            return 100.0 - 100.0 / (1.0 + avg_gain / avg_loss)
+        def stddev(values, period):
+            part = values[-period:]
+            if not part:
+                return 0.0
+            avg = mean(part, len(part))
+            return (sum((x - avg) ** 2 for x in part) / len(part)) ** 0.5
+
+        def wma(values, period):
+            part = values[-period:]
+            if not part:
+                return 0.0
+            weights = range(1, len(part) + 1)
+            return sum(v * w for v, w in zip(part, weights)) / sum(weights)
+
+        def ema_series(values, period):
+            alpha = 2.0 / (period + 1.0)
+            out, current = [], None
+            for value in values:
+                current = float(value) if current is None else alpha * float(value) + (1.0 - alpha) * current
+                out.append(current)
+            return out
 
         def rolling_high(values, period, exclude_last=False):
             part = values[-period-1:-1] if exclude_last else values[-period:]
-            return max(part)
+            return max(part) if part else values[-1]
 
         def rolling_low(values, period, exclude_last=False):
             part = values[-period-1:-1] if exclude_last else values[-period:]
-            return min(part)
+            return min(part) if part else values[-1]
 
-        e9 = cls._ema(closes, 9)
-        e12 = cls._ema(closes, 12)
-        e20 = cls._ema(closes, 20)
-        e21 = cls._ema(closes, 21)
-        e26 = cls._ema(closes, 26)
-        e50 = cls._ema(closes, 50)
+        def direction(a, b, tolerance=1e-12):
+            if a > b + tolerance:
+                return 1
+            if a < b - tolerance:
+                return -1
+            return 0
+
+        def safe_div(a, b):
+            return a / b if abs(b) > 1e-12 else 0.0
+
+        e9 = ema_series(closes, 9)
+        e12 = ema_series(closes, 12)
+        e20 = ema_series(closes, 20)
+        e21 = ema_series(closes, 21)
+        e26 = ema_series(closes, 26)
+        e50 = ema_series(closes, 50)
+        e20_2 = ema_series(e20, 20)
+        e20_3 = ema_series(e20_2, 20)
+        dema20 = 2.0 * e20[-1] - e20_2[-1]
+        tema20 = 3.0 * e20[-1] - 3.0 * e20_2[-1] + e20_3[-1]
+
         macd_line = [a - b for a, b in zip(e12, e26)]
-        macd_sig = cls._ema(macd_line, 9)
-        macd_hist = [a - b for a, b in zip(macd_line, macd_sig)]
+        macd_signal = ema_series(macd_line, 9)
+        macd_hist = [a - b for a, b in zip(macd_line, macd_signal)]
 
         true_ranges, plus_dm, minus_dm = [], [], []
         for j in range(1, n):
@@ -201,135 +235,326 @@ class DemoAutoAgent:
                                    abs(lows[j] - closes[j - 1])))
             plus_dm.append(up if up > down and up > 0 else 0.0)
             minus_dm.append(down if down > up and down > 0 else 0.0)
-        atr = sum(true_ranges[-14:]) / max(1, len(true_ranges[-14:]))
-        tr14 = sum(true_ranges[-14:])
-        pdi = 100.0 * sum(plus_dm[-14:]) / max(tr14, 1e-12)
-        mdi = 100.0 * sum(minus_dm[-14:]) / max(tr14, 1e-12)
-        dx = 100.0 * abs(pdi - mdi) / max(pdi + mdi, 1e-12)
-        adx = dx
 
-        # Indicator 6: Stochastic oscillator.
+        def wilder(values, period):
+            if len(values) < period:
+                return 0.0
+            value = sum(values[:period]) / period
+            for item in values[period:]:
+                value = (value * (period - 1) + item) / period
+            return value
+
+        atr14 = wilder(true_ranges, 14)
+        plus14 = wilder(plus_dm, 14)
+        minus14 = wilder(minus_dm, 14)
+        pdi = 100.0 * safe_div(plus14, atr14)
+        mdi = 100.0 * safe_div(minus14, atr14)
+        dx_series = []
+        for j in range(14, len(true_ranges)):
+            trv = wilder(true_ranges[max(0, j-13):j+1], 14)
+            pv = wilder(plus_dm[max(0, j-13):j+1], 14)
+            mv = wilder(minus_dm[max(0, j-13):j+1], 14)
+            p = 100.0 * safe_div(pv, trv)
+            m = 100.0 * safe_div(mv, trv)
+            dx_series.append(100.0 * safe_div(abs(p-m), p+m))
+        adx = wilder(dx_series, 14) if dx_series else 0.0
+
+        rsi_values = []
+        for period in (7, 14, 21):
+            changes = [closes[j] - closes[j - 1] for j in range(1, n)][-period:]
+            gain = sum(max(x, 0.0) for x in changes) / period
+            loss = sum(max(-x, 0.0) for x in changes) / period
+            rsi_values.append(100.0 if loss == 0 and gain else 50.0 if loss == gain == 0
+                              else 100.0 - 100.0 / (1.0 + gain / loss))
+        rsi7, rsi14, rsi21 = rsi_values
+
         lo14, hi14 = rolling_low(lows, 14), rolling_high(highs, 14)
-        stoch_k = 100.0 * (closes[i] - lo14) / max(hi14 - lo14, 1e-12)
-        prev_lo14, prev_hi14 = rolling_low(lows[:-1], 14), rolling_high(highs[:-1], 14)
-        prev_k = 100.0 * (closes[i-1] - prev_lo14) / max(prev_hi14 - prev_lo14, 1e-12)
+        stoch_k = 100.0 * safe_div(closes[-1] - lo14, hi14 - lo14)
+        stoch_d = mean([
+            100.0 * safe_div(closes[j] - rolling_low(lows[:j+1], 14),
+                             rolling_high(highs[:j+1], 14) - rolling_low(lows[:j+1], 14))
+            for j in range(max(13, n-3), n)
+        ], 3)
+        rsi_hist = []
+        for end in range(n-3, n):
+            changes = [closes[j] - closes[j-1] for j in range(1, end+1)][-14:]
+            gain = sum(max(x, 0.0) for x in changes) / max(1, len(changes))
+            loss = sum(max(-x, 0.0) for x in changes) / max(1, len(changes))
+            rsi_hist.append(100.0 if loss == 0 and gain else 50.0 if loss == gain == 0
+                            else 100.0 - 100.0 / (1.0 + gain / loss))
+        srsi_min, srsi_max = min(rsi_hist), max(rsi_hist)
+        stoch_rsi = 100.0 * safe_div(rsi14 - srsi_min, srsi_max - srsi_min)
+        prev_stoch_rsi = 100.0 * safe_div(rsi_hist[-2] - srsi_min, srsi_max - srsi_min)
 
-        # Indicator 7: CCI(20).
-        typical = [(highs[j] + lows[j] + closes[j]) / 3.0 for j in range(n)]
-        tp_mean = sma(typical, 20)
-        mean_dev = sum(abs(v - tp_mean) for v in typical[-20:]) / 20.0
-        cci = (typical[-1] - tp_mean) / max(0.015 * mean_dev, 1e-12)
+        tp_mean = mean(typical, 20)
+        mean_dev = mean([abs(x - tp_mean) for x in typical[-20:]], 20)
+        cci = safe_div(typical[-1] - tp_mean, 0.015 * mean_dev)
+        williams_r = -100.0 * safe_div(hi14 - closes[-1], hi14 - lo14)
+        roc10 = 100.0 * safe_div(closes[-1] - closes[-11], closes[-11])
+        momentum10 = closes[-1] - closes[-11]
 
-        # Indicator 8: Williams %R(14).
-        williams_r = -100.0 * (hi14 - closes[-1]) / max(hi14 - lo14, 1e-12)
-
-        # Indicators 9-10: ROC and momentum.
-        roc = (closes[-1] / max(closes[-11], 1e-12) - 1.0) * 100.0
-        momentum = closes[-1] - closes[-11]
-
-        # Indicator 11: ADX + directional index.
-        trend_strength = adx >= 18.0
-
-        # Indicator 12: Bollinger position.
-        bb_mid = sma(closes, 20)
-        bb_sd = (sum((v - bb_mid) ** 2 for v in closes[-20:]) / 20.0) ** 0.5
-        bb_upper, bb_lower = bb_mid + 2.0 * bb_sd, bb_mid - 2.0 * bb_sd
-        bb_percent_b = (closes[-1] - bb_lower) / max(bb_upper - bb_lower, 1e-12)
-
-        # Indicator 13: Donchian breakout.
-        donchian_up = closes[-1] > rolling_high(highs, 20, exclude_last=True)
-        donchian_down = closes[-1] < rolling_low(lows, 20, exclude_last=True)
-
-        # Indicator 14: ATR-normalized candle impulse.
-        body_atr = (closes[-1] - opens[-1]) / max(atr, 1e-12)
-
-        # Indicator 15: OBV slope, using real broker volume when present.
-        obv = [0.0]
+        # Ultimate Oscillator: buying pressure / true range at 7, 14 and 28 bars.
+        bp, tr = [], []
         for j in range(1, n):
-            vol = volumes[j] if volumes[j] > 0 else 1.0
-            obv.append(obv[-1] + (vol if closes[j] > closes[j-1] else
-                                  -vol if closes[j] < closes[j-1] else 0.0))
-        obv_up = obv[-1] > obv[-6]
-        obv_down = obv[-1] < obv[-6]
+            floor = min(lows[j], closes[j-1])
+            ceiling = max(highs[j], closes[j-1])
+            bp.append(closes[j] - floor)
+            tr.append(ceiling - floor)
+        def avg_ratio(period):
+            return safe_div(sum(bp[-period:]), sum(tr[-period:]))
+        ultimate = 100.0 * (4.0 * avg_ratio(7) + 2.0 * avg_ratio(14) + avg_ratio(28)) / 7.0
 
-        # Indicator 16: Money Flow Index; neutral if broker omits volume.
-        pos_flow, neg_flow = 0.0, 0.0
-        for j in range(n - 14, n):
-            flow = typical[j] * (volumes[j] if volumes[j] > 0 else 1.0)
-            if typical[j] > typical[j-1]:
-                pos_flow += flow
-            elif typical[j] < typical[j-1]:
-                neg_flow += flow
-        mfi = 100.0 if neg_flow == 0 else 100.0 - 100.0 / (1.0 + pos_flow / neg_flow)
+        trix1 = ema_series(closes, 15)
+        trix2 = ema_series(trix1, 15)
+        trix3 = ema_series(trix2, 15)
+        trix = 100.0 * safe_div(trix3[-1] - trix3[-2], trix3[-2])
+        ppo = 100.0 * safe_div(e12[-1] - e26[-1], e26[-1])
+        ao = mean(typical, 5) - mean(typical, 34)
 
-        # Indicator 17: rolling VWAP (neutral if volume is unavailable).
-        vol_sum = sum(volumes[-20:])
-        vwap = (sum(typical[j] * volumes[j] for j in range(n-20, n)) / vol_sum
-                if vol_sum > 0 else bb_mid)
+        bb_mid = mean(closes, 20)
+        bb_sd = stddev(closes, 20)
+        bb_upper, bb_lower = bb_mid + 2.0 * bb_sd, bb_mid - 2.0 * bb_sd
+        bb_percent = safe_div(closes[-1] - bb_lower, bb_upper - bb_lower)
+        bb_width = safe_div(bb_upper - bb_lower, bb_mid)
+        prev_bb_mid = mean(closes[:-1], 20)
+        prev_bb_sd = stddev(closes[:-1], 20)
+        prev_bb_width = safe_div(4.0 * prev_bb_sd, prev_bb_mid)
 
-        # Indicator 18: Ichimoku conversion/base relationship.
+        keltner_mid = e20[-1]
+        keltner_upper, keltner_lower = keltner_mid + 1.5 * atr14, keltner_mid - 1.5 * atr14
+        donchian_hi = rolling_high(highs, 20, exclude_last=True)
+        donchian_lo = rolling_low(lows, 20, exclude_last=True)
+        atr_prev = wilder(true_ranges[:-1], 14)
+        std_now, std_prev = stddev(closes, 20), stddev(closes[:-1], 20)
+        range_series = [highs[j] - lows[j] for j in range(n)]
+        range_ema = ema_series(range_series, 10)
+        chaikin_vol = 100.0 * safe_div(range_ema[-1] - range_ema[-11], range_ema[-11]) if len(range_ema) > 11 else 0.0
+        log_returns = [((closes[j] / closes[j-1]) - 1.0) for j in range(1, n)]
+        hist_vol = stddev(log_returns, 10)
+        hist_vol_prev = stddev(log_returns[:-1], 10)
+
+        # Volume-derived factors are unavailable unless the broker supplies real,
+        # positive volume for the recent window. Never fabricate tick volume.
+        volume_available = len(volumes) >= 30 and all(v > 0 for v in volumes[-30:])
+        volume_votes = []
+        if volume_available:
+            obv = [0.0]
+            ad_line = [0.0]
+            for j in range(1, n):
+                obv.append(obv[-1] + (volumes[j] if closes[j] > closes[j-1] else
+                                      -volumes[j] if closes[j] < closes[j-1] else 0.0))
+                multiplier = safe_div((closes[j] - lows[j]) - (highs[j] - closes[j]),
+                                      highs[j] - lows[j])
+                ad_line.append(ad_line[-1] + multiplier * volumes[j])
+            pos_flow = neg_flow = 0.0
+            for j in range(n-14, n):
+                flow = typical[j] * volumes[j]
+                if typical[j] > typical[j-1]:
+                    pos_flow += flow
+                elif typical[j] < typical[j-1]:
+                    neg_flow += flow
+            mfi = 100.0 if neg_flow == 0 else 100.0 - 100.0 / (1.0 + pos_flow / neg_flow)
+            vol_sum = sum(volumes[-20:])
+            vwap = safe_div(sum(typical[j] * volumes[j] for j in range(n-20, n)), vol_sum)
+            cmf_num = sum(safe_div((closes[j] - lows[j]) - (highs[j] - closes[j]),
+                                   highs[j] - lows[j]) * volumes[j] for j in range(n-20, n))
+            cmf = safe_div(cmf_num, vol_sum)
+            force = [(closes[j] - closes[j-1]) * volumes[j] for j in range(1, n)]
+            force_ema = ema_series(force, 13)[-1]
+            emv = []
+            for j in range(1, n):
+                midpoint_move = ((highs[j] + lows[j]) / 2.0) - ((highs[j-1] + lows[j-1]) / 2.0)
+                box_ratio = safe_div(volumes[j] / 1_000_000.0, max(highs[j] - lows[j], 1e-12))
+                emv.append(safe_div(midpoint_move, box_ratio))
+            vol_osc = 100.0 * safe_div(mean(volumes, 5) - mean(volumes, 20), mean(volumes, 20))
+            vol_roc = 100.0 * safe_div(volumes[-1] - volumes[-11], volumes[-11])
+            volume_votes = [
+                direction(obv[-1], obv[-6]),                 # 33 OBV
+                direction(closes[-1], vwap),                 # 34 VWAP
+                direction(ad_line[-1], ad_line[-6]),         # 35 Accumulation / Distribution
+                direction(cmf, 0.0),                         # 36 Chaikin Money Flow
+                direction(force_ema, 0.0),                   # 37 Force Index
+                direction(emv[-1], 0.0),                     # 38 Ease of Movement
+                direction(vol_osc, 0.0),                     # 39 Volume Oscillator
+                direction(vol_roc, 0.0),                     # 40 Volume ROC
+            ]
+        else:
+            volume_votes = [None] * 8
+
+        # Trend structure / price action.
+        high52, low52 = rolling_high(highs, 52), rolling_low(lows, 52)
         tenkan = (rolling_high(highs, 9) + rolling_low(lows, 9)) / 2.0
         kijun = (rolling_high(highs, 26) + rolling_low(lows, 26)) / 2.0
+        span_a = (tenkan + kijun) / 2.0
+        span_b = (high52 + low52) / 2.0
+        cloud_top, cloud_bottom = max(span_a, span_b), min(span_a, span_b)
 
-        # Indicator 19: Keltner channel.
-        keltner_mid = e20[-1]
-        keltner_up, keltner_down = keltner_mid + 1.5 * atr, keltner_mid - 1.5 * atr
+        # Parabolic SAR approximation with standard acceleration parameters.
+        bull = closes[1] >= closes[0]
+        sar = lows[0] if bull else highs[0]
+        extreme = highs[0] if bull else lows[0]
+        af = 0.02
+        for j in range(1, n):
+            sar = sar + af * (extreme - sar)
+            if bull:
+                sar = min(sar, lows[j-1], lows[j])
+                if lows[j] < sar:
+                    bull, sar, extreme, af = False, extreme, lows[j], 0.02
+                elif highs[j] > extreme:
+                    extreme, af = highs[j], min(0.20, af + 0.02)
+            else:
+                sar = max(sar, highs[j-1], highs[j])
+                if highs[j] > sar:
+                    bull, sar, extreme, af = True, extreme, highs[j], 0.02
+                elif lows[j] < extreme:
+                    extreme, af = lows[j], min(0.20, af + 0.02)
+        psar_vote = 1 if closes[-1] > sar else -1 if closes[-1] < sar else 0
 
-        # Indicator 20: short-term range expansion / volatility direction.
-        range_now = highs[-1] - lows[-1]
-        range_prev = sum((highs[j] - lows[j]) for j in range(n-6, n-1)) / 5.0
+        # Aroon oscillator.
+        aroon_period = 25
+        high_idx = max(range(n-aroon_period, n), key=lambda j: highs[j])
+        low_idx = min(range(n-aroon_period, n), key=lambda j: lows[j])
+        aroon_up = 100.0 * (aroon_period - (n - 1 - high_idx)) / aroon_period
+        aroon_down = 100.0 * (aroon_period - (n - 1 - low_idx)) / aroon_period
 
-        # Exactly 20 directional votes. Every item contributes at most one vote.
+        # Supertrend state using ATR(14) bands.
+        st_dir = 1
+        upper_band = lower_band = (highs[0] + lows[0]) / 2.0
+        final_upper = final_lower = 0.0
+        for j in range(1, n):
+            mid = (highs[j] + lows[j]) / 2.0
+            local_atr = wilder(true_ranges[max(0, j-14):j], 14) if j >= 15 else atr14
+            basic_upper, basic_lower = mid + 3.0 * local_atr, mid - 3.0 * local_atr
+            final_upper = basic_upper if j == 1 or basic_upper < upper_band or closes[j-1] > upper_band else upper_band
+            final_lower = basic_lower if j == 1 or basic_lower > lower_band or closes[j-1] < lower_band else lower_band
+            if st_dir > 0 and closes[j] < final_lower:
+                st_dir = -1
+            elif st_dir < 0 and closes[j] > final_upper:
+                st_dir = 1
+            upper_band, lower_band = final_upper, final_lower
+
+        # Heikin-Ashi final candle.
+        ha_close = (opens[-1] + highs[-1] + lows[-1] + closes[-1]) / 4.0
+        ha_open = ((opens[-2] + closes[-2]) / 2.0 + (opens[-1] + closes[-1]) / 2.0) / 2.0
+        ha_vote = direction(ha_close, ha_open)
+
+        # Pivot, support/resistance and recent fractal levels.
+        pivot = (highs[-2] + lows[-2] + closes[-2]) / 3.0
+        support = min(lows[-20:-1])
+        resistance = max(highs[-20:-1])
+        fractal_high = max(highs[-5:-1])
+        fractal_low = min(lows[-5:-1])
+        body = closes[-1] - opens[-1]
+        candle_range = max(highs[-1] - lows[-1], 1e-12)
+        upper_wick = highs[-1] - max(opens[-1], closes[-1])
+        lower_wick = min(opens[-1], closes[-1]) - lows[-1]
+        bullish_engulf = closes[-1] > opens[-1] and closes[-2] < opens[-2] and opens[-1] <= closes[-2] and closes[-1] >= opens[-2]
+        bearish_engulf = closes[-1] < opens[-1] and closes[-2] > opens[-2] and opens[-1] >= closes[-2] and closes[-1] <= opens[-2]
+        bullish_pin = lower_wick >= 2.0 * max(abs(body), 1e-12) and upper_wick <= candle_range * 0.25 and closes[-1] > opens[-1]
+        bearish_pin = upper_wick >= 2.0 * max(abs(body), 1e-12) and lower_wick <= candle_range * 0.25 and closes[-1] < opens[-1]
+        bullish_fvg = lows[-1] > highs[-3]
+        bearish_fvg = highs[-1] < lows[-3]
+
+        # Fibonacci retracement direction in the current 50-bar swing.
+        swing_high, swing_low = rolling_high(highs, 50), rolling_low(lows, 50)
+        swing_mid = swing_low + (swing_high - swing_low) * 0.618
+        up_swing = closes[-1] >= closes[-50]
+        fib_vote = 1 if up_swing and closes[-1] >= swing_mid else -1 if not up_swing and closes[-1] <= swing_high - (swing_high - swing_low) * 0.618 else 0
+
+        # ZigZag proxy: compare the latest two local swing highs and lows.
+        recent_high = max(highs[-10:])
+        prior_high = max(highs[-20:-10])
+        recent_low = min(lows[-10:])
+        prior_low = min(lows[-20:-10])
+        zigzag_vote = 1 if recent_high > prior_high and recent_low > prior_low else -1 if recent_high < prior_high and recent_low < prior_low else 0
+
+        # 50 factors, in stable documented order.
         votes = [
-            1 if e9[-1] > e21[-1] else -1,
-            1 if e21[-1] > e50[-1] else -1,
-            1 if sma(closes, 20) > sma(closes, 50) else -1,
-            1 if macd_hist[-1] > 0 and macd_hist[-1] >= macd_hist[-2] else
-                -1 if macd_hist[-1] < 0 and macd_hist[-1] <= macd_hist[-2] else 0,
-            1 if 50.0 < rsi() < 70.0 else -1 if 30.0 < rsi() < 50.0 else 0,
-            1 if stoch_k > prev_k and stoch_k < 80.0 else
-                -1 if stoch_k < prev_k and stoch_k > 20.0 else 0,
-            1 if cci > 100.0 else -1 if cci < -100.0 else 0,
-            1 if williams_r > -50.0 else -1 if williams_r < -50.0 else 0,
-            1 if roc > 0 else -1 if roc < 0 else 0,
-            1 if momentum > 0 else -1 if momentum < 0 else 0,
-            1 if trend_strength and pdi > mdi else -1 if trend_strength and mdi > pdi else 0,
-            1 if closes[-1] > bb_mid else -1 if closes[-1] < bb_mid else 0,
-            1 if donchian_up else -1 if donchian_down else 0,
-            1 if body_atr >= 0.30 else -1 if body_atr <= -0.30 else 0,
-            1 if obv_up else -1 if obv_down else 0,
-            1 if mfi > 55.0 else -1 if mfi < 45.0 else 0,
-            1 if closes[-1] > vwap else -1 if closes[-1] < vwap else 0,
-            1 if tenkan > kijun else -1 if tenkan < kijun else 0,
-            1 if closes[-1] > keltner_up else -1 if closes[-1] < keltner_down else 0,
-            1 if range_now > range_prev and closes[-1] > opens[-1] else
-                -1 if range_now > range_prev and closes[-1] < opens[-1] else 0,
+            direction(mean(closes, 20), mean(closes, 50)),                 # 1 SMA
+            direction(e9[-1], e21[-1]),                                    # 2 EMA
+            direction(wma(closes, 20), wma(closes, 50)),                    # 3 WMA
+            direction(wma([2*wma(closes[:j+1], 8)-wma(closes[:j+1], 16)
+                           for j in range(n)], 4),
+                      wma([2*wma(closes[:j+1], 16)-wma(closes[:j+1], 32)
+                           for j in range(n)], 6)),                       # 4 HMA proxy
+            direction(mean([closes[j]*volumes[j] for j in range(n-20, n)], 20),
+                      mean(volumes[-20:], 20) * mean(closes[-20:], 20))
+                if volume_available else None,                            # 5 VWMA
+            direction(dema20, closes[-1]),                                # 6 DEMA
+            direction(tema20, closes[-1]),                                # 7 TEMA
+            direction(macd_hist[-1], 0.0),                                 # 8 MACD
+            direction(pdi, mdi) if adx >= 18.0 else 0,                    # 9 ADX / DI
+            direction(aroon_up, aroon_down),                              # 10 Aroon
+            1 if closes[-1] > cloud_top and tenkan > kijun else
+                -1 if closes[-1] < cloud_bottom and tenkan < kijun else 0, # 11 Ichimoku
+            psar_vote,                                                     # 12 Parabolic SAR
+            direction(rsi14, 50.0) if 30.0 < rsi14 < 70.0 else 0,        # 13 RSI
+            direction(stoch_k, stoch_d),                                   # 14 Stochastic
+            direction(stoch_rsi, prev_stoch_rsi),                         # 15 Stoch RSI
+            direction(cci, 0.0),                                           # 16 CCI
+            direction(williams_r, -50.0),                                  # 17 Williams %R
+            direction(roc10, 0.0),                                         # 18 ROC
+            direction(momentum10, 0.0),                                    # 19 Momentum
+            direction(mfi, 50.0) if volume_available else None,           # 20 MFI
+            direction(ultimate, 50.0),                                     # 21 Ultimate Oscillator
+            direction(trix, 0.0),                                          # 22 TRIX
+            direction(ppo, 0.0),                                           # 23 PPO
+            direction(ao, 0.0),                                            # 24 Awesome Oscillator
+            direction(bb_percent, 0.5),                                    # 25 Bollinger Bands
+            direction(body, 0.0) if abs(body) >= 0.15*max(atr14, 1e-12) else 0, # 26 ATR impulse
+            direction(closes[-1], keltner_mid),                            # 27 Keltner
+            1 if closes[-1] > donchian_hi else -1 if closes[-1] < donchian_lo else 0, # 28 Donchian
+            direction(std_now, std_prev) * direction(closes[-1], closes[-2]), # 29 StdDev expansion
+            direction(chaikin_vol, 0.0) * direction(closes[-1], closes[-2]), # 30 Chaikin Volatility
+            direction(hist_vol, hist_vol_prev) * direction(closes[-1], closes[-2]), # 31 Historical Volatility
+            direction(bb_width, prev_bb_width) * direction(closes[-1], bb_mid), # 32 Bollinger Bandwidth
+            *volume_votes,                                                  # 33-40 Volume / money flow
+            fib_vote,                                                       # 41 Fibonacci
+            direction(closes[-1], pivot),                                   # 42 Pivot Points
+            1 if closes[-1] > resistance else -1 if closes[-1] < support else 0, # 43 Support / Resistance
+            1 if closes[-1] > fractal_high else -1 if closes[-1] < fractal_low else 0, # 44 Fractals
+            zigzag_vote,                                                    # 45 ZigZag
+            st_dir,                                                         # 46 Supertrend
+            ha_vote,                                                        # 47 Heikin Ashi
+            1 if bullish_engulf else -1 if bearish_engulf else 0,          # 48 Engulfing
+            1 if bullish_pin else -1 if bearish_pin else 0,                # 49 Pin Bar
+            1 if bullish_fvg else -1 if bearish_fvg else 0,                # 50 Fair Value Gap
         ]
-        buy_votes = votes.count(1)
-        sell_votes = votes.count(-1)
-        neutral_votes = votes.count(0)
-        dominant_votes = max(buy_votes, sell_votes)
-        quality_score = int(round(dominant_votes * 100.0 / 20.0))
-        extension = abs(closes[-1] - e9[-1]) / max(atr, 1e-12)
 
-        if buy_votes >= 16 and buy_votes > sell_votes and extension <= 1.20:
+        buy_votes = sum(1 for vote in votes if vote == 1)
+        sell_votes = sum(1 for vote in votes if vote == -1)
+        neutral_votes = sum(1 for vote in votes if vote == 0)
+        unavailable = sum(1 for vote in votes if vote is None)
+        available = factor_total - unavailable
+        dominant_votes = max(buy_votes, sell_votes)
+        quality_score = int(round(dominant_votes * 100.0 / max(available, 1)))
+        extension = abs(closes[-1] - e21[-1]) / max(atr14, 1e-12)
+
+        if available < 40:
+            side = "WAIT"
+            reason = "Доступно только " + str(available) + "/50 факторов; требуется минимум 40."
+        elif buy_votes >= 40 and sell_votes <= 5 and extension <= 1.50:
             side = "BUY"
-        elif sell_votes >= 16 and sell_votes > buy_votes and extension <= 1.20:
+            reason = "BUY: " + str(buy_votes) + "/50 факторов за рост, " + str(sell_votes) + " против."
+        elif sell_votes >= 40 and buy_votes <= 5 and extension <= 1.50:
             side = "SELL"
+            reason = "SELL: " + str(sell_votes) + "/50 факторов за снижение, " + str(buy_votes) + " против."
         else:
             side = "WAIT"
+            reason = ("Нет порога 40/50: BUY " + str(buy_votes) + ", SELL " +
+                      str(sell_votes) + ", доступно " + str(available) + "/50; " +
+                      ("цена слишком удалена от EMA21." if extension > 1.50 else "ожидаем согласования факторов."))
 
         return {
             "signal": side, "quality_score": quality_score,
-            "indicator_count": 20, "buy_votes": buy_votes, "sell_votes": sell_votes,
-            "neutral_votes": neutral_votes, "rsi": round(rsi(), 2),
-            "adx": round(adx, 2), "atr": atr, "body_atr": round(body_atr, 3),
+            "indicator_count": factor_total, "available_factors": available,
+            "buy_votes": buy_votes, "sell_votes": sell_votes,
+            "neutral_votes": neutral_votes, "unavailable_factors": unavailable,
+            "rsi": round(rsi14, 2), "adx": round(adx, 2), "atr": atr14,
+            "body_atr": round(safe_div(body, atr14), 3),
             "extension_atr": round(extension, 3), "price": closes[-1],
-            "candleTime": rows[-1]["time"],
-            "reason": ("Совпали " + str(dominant_votes) + "/20 индикаторов в сторону " + side + ".")
-                if side in ("BUY", "SELL") else
-                ("Недостаточно согласия: BUY " + str(buy_votes) + "/20, SELL " +
-                 str(sell_votes) + "/20; требуется минимум 16/20.")
+            "candleTime": rows[-1].get("time"),
+            "reason": reason
         }
 
     def _scan_best_market(self):
@@ -392,6 +617,8 @@ class DemoAutoAgent:
                         "timeframe": timeframe, "signal": signal["signal"],
                         "quality_score": score, "buy_votes": signal.get("buy_votes"),
                         "sell_votes": signal.get("sell_votes"), "indicator_count": signal.get("indicator_count"),
+                        "available_factors": signal.get("available_factors"),
+                        "neutral_votes": signal.get("neutral_votes"),
                         "payout": payout,
                         "validation": validation,
                         "live_win_rate": live_row.get("win_rate") if live_row else None,
@@ -452,8 +679,8 @@ class DemoAutoAgent:
                             "expiry_seconds": TIMEFRAME_SECONDS[candidate["timeframe"]],
                             "last_message": "Лучший рынок: " + candidate["asset"] + " · " +
                                 candidate["timeframe"] + " · " + candidate["signal"] +
-                                " · " + str(candidate.get("buy_votes")) + "/20 BUY · " +
-                                str(candidate.get("sell_votes")) + "/20 SELL · " +
+                                " · " + str(candidate.get("buy_votes")) + "/50 BUY · " +
+                                str(candidate.get("sell_votes")) + "/50 SELL · " +
                                 "OOS " + str(candidate["validation"].get("win_rate")) + "% (нужно ≥85%, минимум 30 сделок)." 
                         })
                     state = self.snapshot()
@@ -486,6 +713,7 @@ class DemoAutoAgent:
                         "quality_score": signal.get("quality_score"),
                         "buy_votes": signal.get("buy_votes"), "sell_votes": signal.get("sell_votes"),
                         "indicator_count": signal.get("indicator_count"),
+                        "available_factors": signal.get("available_factors"),
                         "rsi": signal.get("rsi"), "adx": signal.get("adx"),
                         "price": signal.get("price"), "candleTime": candle_key
                     }
