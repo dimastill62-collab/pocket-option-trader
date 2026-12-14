@@ -25,9 +25,9 @@ async function api(url){
 }
 async function scanPage(url){
  let lastError;
- for(let attempt=0;attempt<4;attempt++){
+ for(let attempt=0;attempt<3;attempt++){
   const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),45000);
+  const timeout=setTimeout(()=>controller.abort(),65000);
   try{
    const r=await fetch(url,{signal:controller.signal,cache:"no-store"});
    let d={};try{d=await r.json()}catch(e){}
@@ -35,11 +35,12 @@ async function scanPage(url){
    return d;
   }catch(error){
    lastError=error;
-   if(error.retryable===false||attempt===3)break;
-   await new Promise(resolve=>setTimeout(resolve,[1200,3000,6000][attempt]));
+   // A timed-out market is isolated by scan(); never repeat the same slow broker request.
+   if(error.name==="AbortError"||error.retryable===false||attempt===2)break;
+   await new Promise(resolve=>setTimeout(resolve,[1200,3000][attempt]));
   }finally{clearTimeout(timeout);}
  }
- throw new Error("Страница сканера не ответила после 4 попыток: "+(lastError?.name==="AbortError"?"тайм-аут 60 секунд":(lastError?.message||"ошибка сети")));
+ throw new Error("Рынок пропущен после ожидания: "+(lastError?.name==="AbortError"?"тайм-аут 65 секунд":(lastError?.message||"ошибка сети")));
 }
 function setConnection(ok, detail){
  $("connectionDot").classList.toggle("ok",!!ok);
@@ -195,13 +196,25 @@ async function scan(){
  const b=$("scanButton"),interval=$("interval").value;
  b.disabled=true;
  const all=[];
- let offset=0,total=0,buy=0,sell=0,wait=0,noData=0;
+ let offset=0,total=assets.length,buy=0,sell=0,wait=0,noData=0;
  $("scanResults").innerHTML='<div class="list-placeholder">Сканируем Forex и OTC-рынки…</div>';
  const meta=$("scanMeta");
  try{
   do{
-   b.textContent="SCANNING "+Math.min(offset+2,total||119)+"/"+(total||"…");
-   const d=await scanPage("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=2");
+   b.textContent="SCANNING "+Math.min(offset+1,total||119)+"/"+(total||"…");
+   let d;
+   try{
+    d=await scanPage("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=1");
+   }catch(pageError){
+    const failed=assets[offset];
+    if(!failed)throw pageError;
+    all.push({symbol:failed.symbol,name:failed.name,signal:"NO_DATA",strength:0,error:pageError.message});
+    noData++;offset++;
+    $("scanBuy").textContent=buy;$("scanSell").textContent=sell;$("scanTotal").textContent=all.length;
+    if(meta)meta.textContent="Проверено "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · пропущен медленный рынок "+failed.symbol+" · "+interval;
+    $("scanResults").innerHTML='<div class="list-placeholder">Проверено '+all.length+' из '+total+' рынков… Медленный актив пропущен, сканирование продолжается.</div>';
+    continue;
+   }
    total=d.total??total;
    all.push(...(d.results||[]));
    buy+=d.buy||0;sell+=d.sell||0;wait+=d.wait||0;noData+=d.no_data||0;
