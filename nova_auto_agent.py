@@ -763,6 +763,10 @@ class DemoAutoAgent:
                         "indicator_count": signal.get("indicator_count"),
                         "available_factors": signal.get("available_factors"),
                         "rsi": signal.get("rsi"), "adx": signal.get("adx"),
+                        "validation_status": (validation or {}).get("status"),
+                        "historical_win_rate": (validation or {}).get("win_rate"),
+                        "validated_trades": (validation or {}).get("wins", 0) + (validation or {}).get("losses", 0),
+                        "validation_side": (validation or {}).get("required_side"),
                         "price": signal.get("price"), "candleTime": candle_key
                     }
                 if candle_key == state.get("last_candle"):
