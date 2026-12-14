@@ -113,7 +113,7 @@
         </div>
         <div class="panel scanner-panel" id="scanner">
           <div class="section-head"><div><div class="eyebrow">MARKET SCANNER</div><h2>Signal radar</h2></div><button class="outline-button" id="scanButton">SCAN FOREX + OTC ↗</button></div>
-          <p class="panel-description">Проверка Forex и OTC по свежим закрытым свечам Pocket Option. Список Forex-пар сверяется с TradingView. Повторный запрос при сбое; устаревшие данные исключаются.</p>
+          <p class="panel-description">Проверка Forex и OTC по закрытым свечам Pocket Option: 50 факторов, вход только при 40+ голосах в одну сторону и не более 5 против. Forex-каталог сверяется с TradingView.</p>
           <div class="scan-metrics"><div><b id="scanBuy">—</b><small>BUY</small></div><div><b id="scanSell">—</b><small>SELL</small></div><div><b id="scanTotal">—</b><small>SCANNED</small></div></div>
           <div class="scan-meta" id="scanMeta">Сила индикаторного сигнала, не вероятность выигрыша.</div>
           <div class="scan-list" id="scanResults"><div class="list-placeholder">Запусти сканирование, чтобы увидеть сигналы.</div></div>
@@ -147,11 +147,11 @@
           <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">SESSION MEMORY</span></div>
           <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. Хранится в памяти до перезапуска сервиса.</span></div>
         </div>
-        <p class="agent-safety">Сканирование идёт партиями по 12 Forex/OTC-активов на четырёх таймфреймах: 5s, 15s, 30s и 1m; каталог обходится по кругу. Приоритет — качество сигнала, выплата используется только как дополнительный критерий. Оценка 80/100 — не вероятность выигрыша. Лимиты: выбранное количество сделок (1–20) • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
+        <p class="agent-safety">Сканирование идёт партиями по 12 Forex/OTC-активов на четырёх таймфреймах: 5s, 15s, 30s и 1m; каталог обходится по кругу. Вход: минимум 40 из 50 доступных факторов за одно направление, максимум 5 против; минимум 40 факторов должны быть доступны. 8 объёмных факторов отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Исторический walk-forward фильтр требует не менее 85% на 30+ исходах; это не обещание будущей доходности. Лимиты: выбранное количество сделок (1–20) • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
       </section>
 
       <section class="method-strip panel" id="method">
-        <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>EMA 9/21/50 · RSI 14 · MACD · ATR · ADX · закрытые свечи · 10s recheck</p></div>
+        <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>50 FACTORS · 40+ VOTES · max 5 opposite · closed candles · 10s recheck</p></div>
         <div class="method-tags"><span>Broker-native data</span><span>Forex + OTC</span><span>Demo Auto</span><span>No Binance</span></div>
       </section>
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
