@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Read-only live audit of Pocket Option market data and NOVA scanner."""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE_URL = os.environ.get("NOVA_BASE_URL", "https://nova-pocketoption.onrender.com").rstrip("/")
+INTERVALS = ("5s", "15s", "30s", "1m")
+REQUEST_TIMEOUT = 75
+REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
+
+
+def get_json(path):
+    request = urllib.request.Request(
+        BASE_URL + path,
+        headers={"Accept": "application/json", "User-Agent": "NOVA-PocketOption-Live-Audit/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            raw = response.read()
+            return response.status, json.loads(raw.decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            payload = json.loads(exc.read().decode("utf-8"))
+        except Exception:
+            payload = {"error": str(exc)}
+        return exc.code, payload
+    except Exception as exc:
+        return 0, {"error": type(exc).__name__ + ": " + str(exc)[:240]}
+
+
+def main():
+    report = {
+        "started_at": datetime.now(timezone.utc).isoformat(),
+        "base_url": BASE_URL,
+        "mode": "read-only; no orders placed",
+        "intervals": list(INTERVALS),
+        "health": {},
+        "broker_status": {},
+        "catalog": {},
+        "scans": {},
+        "issues": [],
+    }
+
+    status, health = get_json("/api/health")
+    report["health"] = {"http_status": status, **health}
+    print(f"HEALTH http={status} status={health.get('status', 'unknown')}")
+
+    status, bootstrap = get_json("/api/bootstrap")
+    if status != 200 or not isinstance(bootstrap.get("symbols"), list):
+        report["catalog"] = {"http_status": status, "error": bootstrap.get("error", "catalog unavailable")}
+        report["issues"].append("Не удалось получить каталог рынков Pocket Option.")
+        report["finished_at"] = datetime.now(timezone.utc).isoformat()
+        REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print("FATAL: bootstrap/catalog unavailable; report saved.")
+        return 2
+
+    symbols = bootstrap["symbols"]
+    forex = sum(1 for item in symbols if str(item.get("assetType", "")).upper() == "FOREX")
+    otc = sum(1 for item in symbols if str(item.get("assetType", "")).upper() == "OTC")
+    report["catalog"] = {
+        "http_status": status,
+        "total": len(symbols),
+        "forex": forex,
+        "otc": otc,
+        "quote_source": bootstrap.get("quoteSource"),
+        "market_list_source": bootstrap.get("marketListSource"),
+        "symbols": [item.get("symbol") for item in symbols],
+    }
+    print(f"CATALOG total={len(symbols)} forex={forex} otc={otc} quote_source={bootstrap.get('quoteSource')}")
+
+    status, agent = get_json("/api/agent/status")
+    report["broker_status"] = {
+        "http_status": status,
+        "market_data_connected": agent.get("market_data_connected"),
+        "market_data_status": agent.get("market_data_status"),
+        "broker_connected": agent.get("broker_connected"),
+        "demo_confirmed": agent.get("demo_confirmed"),
+        "account_mode": agent.get("account_mode"),
+        "broker_status": agent.get("broker_status"),
+        "connection_error": agent.get("connection_error"),
+        "running": agent.get("running"),
+    }
+    print("BROKER " + json.dumps(report["broker_status"], ensure_ascii=False))
+
+    total_checks = len(symbols) * len(INTERVALS)
+    completed = 0
+    for interval in INTERVALS:
+        summary = {
+            "total": len(symbols),
+            "completed": 0,
+            "buy": 0,
+            "sell": 0,
+            "wait": 0,
+            "no_data": 0,
+            "http_errors": 0,
+            "factor_count_errors": 0,
+            "candle_history_errors": 0,
+            "threshold_errors": 0,
+            "results": [],
+        }
+        for offset, market in enumerate(symbols):
+            symbol = market.get("symbol", f"offset-{offset}")
+            query = urllib.parse.urlencode({"interval": interval, "offset": offset, "limit": 1})
+            code, payload = get_json("/api/scan?" + query)
+            result_rows = payload.get("results") if isinstance(payload, dict) else None
+
+            if code != 200 or not isinstance(result_rows, list) or len(result_rows) != 1:
+                summary["http_errors"] += 1
+                row = {
+                    "symbol": symbol,
+                    "signal": "REQUEST_ERROR",
+                    "http_status": code,
+                    "error": payload.get("error", "expected exactly one market result") if isinstance(payload, dict) else "invalid response",
+                }
+            else:
+                row = result_rows[0]
+                row = {
+                    "symbol": row.get("symbol", symbol),
+                    "signal": row.get("signal", "UNKNOWN"),
+                    "buy_votes": row.get("buy_votes"),
+                    "sell_votes": row.get("sell_votes"),
+                    "available_factors": row.get("available_factors"),
+                    "factor_rows": len(row.get("factors") or []),
+                    "candles": row.get("candles"),
+                    "candle_age_seconds": row.get("candle_age_seconds"),
+                    "error": row.get("error"),
+                }
+                signal = row["signal"]
+                if signal in ("BUY", "SELL", "WAIT", "NO_DATA"):
+                    summary[signal.lower()] += 1
+                if signal != "NO_DATA":
+                    if row["factor_rows"] != 50:
+                        summary["factor_count_errors"] += 1
+                    if not isinstance(row.get("candles"), int) or row["candles"] < 120:
+                        summary["candle_history_errors"] += 1
+                if signal == "BUY" and not (int(row.get("buy_votes") or 0) >= 40 and int(row.get("sell_votes") or 0) <= 5):
+                    summary["threshold_errors"] += 1
+                if signal == "SELL" and not (int(row.get("sell_votes") or 0) >= 40 and int(row.get("buy_votes") or 0) <= 5):
+                    summary["threshold_errors"] += 1
+
+            summary["results"].append(row)
+            summary["completed"] += 1
+            completed += 1
+            print(
+                f"[{completed}/{total_checks}] {interval} {symbol}: {row['signal']} "
+                f"BUY={row.get('buy_votes', '-')} SELL={row.get('sell_votes', '-')} "
+                f"candles={row.get('candles', '-')} factors={row.get('factor_rows', '-')}",
+                flush=True,
+            )
+
+        report["scans"][interval] = summary
+        print(
+            f"INTERVAL {interval}: {summary['completed']}/{summary['total']} "
+            f"BUY={summary['buy']} SELL={summary['sell']} WAIT={summary['wait']} "
+            f"NO_DATA={summary['no_data']} HTTP_ERRORS={summary['http_errors']} "
+            f"FACTOR_ERRORS={summary['factor_count_errors']} "
+            f"CANDLE_ERRORS={summary['candle_history_errors']} "
+            f"THRESHOLD_ERRORS={summary['threshold_errors']}",
+            flush=True,
+        )
+
+    if forex == 0:
+        report["issues"].append("В каталоге нет Forex-активов.")
+    if otc == 0:
+        report["issues"].append("В каталоге нет OTC-активов.")
+    if health.get("status") != "connected":
+        report["issues"].append("Pocket Option market-data health не подтвердил подключение.")
+    if not report["broker_status"].get("market_data_connected"):
+        report["issues"].append("Статус market-data WebSocket не подтверждён.")
+    if not report["broker_status"].get("broker_connected"):
+        report["issues"].append("Отдельное брокерское соединение для DEMO не подтверждено.")
+    if report["broker_status"].get("demo_confirmed") is not True:
+        report["issues"].append("DEMO-режим не подтверждён; сделки не запускались.")
+
+    for interval, summary in report["scans"].items():
+        if summary["completed"] != summary["total"]:
+            report["issues"].append(f"{interval}: проверены не все активы.")
+        for key in ("http_errors", "factor_count_errors", "candle_history_errors", "threshold_errors"):
+            if summary[key]:
+                report["issues"].append(f"{interval}: {key}={summary[key]}.")
+    report["finished_at"] = datetime.now(timezone.utc).isoformat()
+    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("AUDIT_REPORT " + str(REPORT_PATH))
+    print("AUDIT_ISSUES " + json.dumps(report["issues"], ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
