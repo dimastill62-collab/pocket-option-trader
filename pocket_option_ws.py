@@ -48,6 +48,7 @@ class PocketOptionWebSocketClient:
         self.reader_task = None
         self.connected = False
         self.authenticated = False
+        self.feed_ready = False
         self.demo_confirmed = False
         self.last_message_at = 0.0
         self.last_error = None
@@ -114,14 +115,19 @@ class PocketOptionWebSocketClient:
         }
         logger.warning("PO WS sending AUTH: session_present=%s uid_present=%s isDemo=%s platform=%s fast_history=%s", bool(self.token), bool(self.uid), auth["isDemo"], auth["platform"], auth["isFastHistory"])
         await self.ws.send_str("42" + json.dumps(["auth", auth], separators=(",", ":"), ensure_ascii=False))
+        # This socket is used only for read-only market data. Some Pocket Option
+        # sessions stream updateAssets/updateStream without emitting auth/success;
+        # wait for an actual broker feed packet rather than misclassifying the
+        # feed as unavailable. DEMO account authorization is checked separately
+        # by the order-capable BinaryOptionsToolsV2 client.
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
-            if self.authenticated:
+            if self.feed_ready:
                 return
             if self.last_error:
                 raise PocketOptionWebSocketError(self.last_error)
             await asyncio.sleep(0.1)
-        raise PocketOptionWebSocketError("Тайм-аут авторизации: auth/success не получен.")
+        raise PocketOptionWebSocketError("Тайм-аут: Pocket Option не прислал каталог активов или поток котировок.")
 
     async def _reader(self):
         try:
@@ -244,6 +250,9 @@ class PocketOptionWebSocketClient:
                     rows = list(data.values())
             with self.lock:
                 self.assets = rows
+            if rows and not self.last_error:
+                self.feed_ready = True
+                self.connected = True
             sample = []
             for item in rows[:3]:
                 if isinstance(item, dict):
@@ -258,6 +267,9 @@ class PocketOptionWebSocketClient:
                            len(rows), sample)
         elif name == "updateStream":
             rows = data if isinstance(data, list) else [data]
+            if rows and not self.last_error:
+                self.feed_ready = True
+                self.connected = True
             for row in rows:
                 symbol = price = stamp = None
                 if isinstance(row, dict):
@@ -384,7 +396,10 @@ class PocketOptionWebSocketClient:
             )
         except Exception:
             transport_open = False
-        return bool(self.connected and self.authenticated and transport_open)
+        # Read-only market readiness is established by broker feed packets.
+        # Do not require an account-auth event here: the DEMO order connector
+        # independently verifies is_demo() before any order can be submitted.
+        return bool(self.connected and self.feed_ready and transport_open)
 
     def is_responsive(self, seconds=90):
         return self.is_connected() and time.time() - self.last_message_at < seconds
@@ -403,7 +418,7 @@ class PocketOptionWebSocketClient:
                 if self.assets:
                     return list(self.assets)
             time.sleep(0.2)
-        raise PocketOptionWebSocketError("AUTH принят, но updateAssets не получен.")
+        raise PocketOptionWebSocketError("Подключение есть, но Pocket Option не прислал updateAssets.")
 
     def ticks_for(self, symbol, limit=1000):
         return list(self._ticks[self.normalize_symbol(symbol)])[-int(limit):]
