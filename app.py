@@ -689,61 +689,56 @@ def scan_api():
         # Process the TradingView Forex catalogue in small HTTP pages. A single 114-asset
         # request can exceed the platform request deadline even when WS is healthy.
         offset = max(0, int(request.args.get("offset", 0)))
-        page_size = min(4, max(1, int(request.args.get("limit", 4))))
+        # Keep each HTTP page below the browser/proxy deadline. A broker history
+        # request can consume up to 30 seconds; never retry it inside the same page.
+        page_size = min(2, max(1, int(request.args.get("limit", 2))))
         seconds = TIMEFRAMES[interval]
         subset = items[offset:offset + page_size]
         results = []
 
         def scan_one(item):
-            key = (item["symbol"], interval, 180)
             last_error = "Свечи брокера недоступны"
-            for attempt in range(2):
-                try:
-                    if attempt:
-                        with CACHE_LOCK:
-                            CANDLE_CACHE.pop(key, None)
-                        time.sleep(0.25)
-                    rows = get_candles(item["symbol"], interval, 180)
-                    closed_rows = [
-                        row for row in rows
-                        if int(row["time"]) + seconds <= time.time()
-                    ]
-                    if len(closed_rows) < 30:
-                        raise RuntimeError(
-                            "Мало закрытых свечей: " + str(len(closed_rows)) + "/30"
-                        )
-                    last_closed = closed_rows[-1]
-                    age = max(0, time.time() - (int(last_closed["time"]) + seconds))
-                    max_age = max(90, seconds * 5)
-                    if age > max_age:
-                        raise RuntimeError(
-                            "Устаревшие котировки: последняя закрытая свеча старше " +
-                            str(int(age)) + " сек."
-                        )
-                    signal = analyze_rows(closed_rows)
-                    return {
-                        "symbol": item["symbol"], "name": item["name"],
-                        "signal": signal["signal"], "strength": signal["strength"],
-                        "score": signal["score"], "price": signal["price"],
-                        "buy_votes": signal.get("buy_votes"), "sell_votes": signal.get("sell_votes"),
-                        "indicator_count": signal.get("indicator_count"),
-                        "available_factors": signal.get("available_factors"),
-                        "payout": item.get("payout"),
-                        "candle_time": signal["candleTime"],
-                        "candle_age_seconds": round(age),
-                        "candles": len(closed_rows),
-                        "reasons": signal["reasons"]
-                    }
-                except Exception as exc:
-                    last_error = str(exc)[:140]
+            try:
+                rows = get_candles(item["symbol"], interval, 180)
+                closed_rows = [
+                    row for row in rows
+                    if int(row["time"]) + seconds <= time.time()
+                ]
+                if len(closed_rows) < 30:
+                    raise RuntimeError(
+                        "Мало закрытых свечей: " + str(len(closed_rows)) + "/30"
+                    )
+                last_closed = closed_rows[-1]
+                age = max(0, time.time() - (int(last_closed["time"]) + seconds))
+                max_age = max(90, seconds * 5)
+                if age > max_age:
+                    raise RuntimeError(
+                        "Устаревшие котировки: последняя закрытая свеча старше " +
+                        str(int(age)) + " сек."
+                    )
+                signal = analyze_rows(closed_rows)
+                return {
+                    "symbol": item["symbol"], "name": item["name"],
+                    "signal": signal["signal"], "strength": signal["strength"],
+                    "score": signal["score"], "price": signal["price"],
+                    "buy_votes": signal.get("buy_votes"), "sell_votes": signal.get("sell_votes"),
+                    "indicator_count": signal.get("indicator_count"),
+                    "available_factors": signal.get("available_factors"),
+                    "payout": item.get("payout"),
+                    "candle_time": signal["candleTime"],
+                    "candle_age_seconds": round(age),
+                    "candles": len(closed_rows),
+                    "reasons": signal["reasons"]
+                }
+            except Exception as exc:
+                last_error = str(exc)[:140]
             return {
                 "symbol": item["symbol"], "name": item["name"],
                 "signal": "NO_DATA", "strength": 0, "error": last_error
             }
 
-        # One retry per asset, stale-candle rejection and bounded parallelism
-        # prevent a cached/partial response from becoming a false signal.
-        workers = min(len(subset) or 1, 2 if seconds >= 60 else 3)
+        # A failed asset is isolated as NO_DATA; it cannot abort the whole scan.
+        workers = min(len(subset) or 1, 2)
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [pool.submit(scan_one, item) for item in subset]
             for future in as_completed(futures):
