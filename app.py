@@ -111,7 +111,7 @@ def get_broker_client():
             raise RuntimeError("Не задан POCKET_OPTION_SSID в Render Environment.")
         uid = os.environ.get("POCKET_OPTION_UID", "").strip()
         demo_flag = os.environ.get("POCKET_OPTION_IS_DEMO", "1").strip()
-        platform = os.environ.get("POCKET_OPTION_PLATFORM", "1").strip()
+        platform = os.environ.get("POCKET_OPTION_PLATFORM", "2").strip()
         try:
             if credential.startswith("42["):
                 packet = json.loads(credential[2:])
@@ -131,7 +131,7 @@ def get_broker_client():
                 if uid:
                     auth_payload["uid"] = int(uid) if uid.isdigit() else uid
                 auth_payload.setdefault("isDemo", int(demo_flag or "1"))
-                auth_payload.setdefault("platform", int(platform or "1"))
+                auth_payload.setdefault("platform", int(platform or "2"))
             else:
                 # The read-only market socket accepts a raw session token, but the
                 # broker bridge requires the full serialized Socket.IO AUTH frame.
@@ -410,7 +410,7 @@ def get_candles(symbol, interval, count=240):
         raise ValueError("Неподдерживаемый таймфрейм.")
     available = {x["symbol"] for x in markets()}
     if symbol not in available:
-        raise ValueError("Актив отсутствует в каталоге Forex TradingView / Pocket Option.")
+        raise ValueError("Актив отсутствует в каталоге Forex/OTC Pocket Option.")
     seconds = TIMEFRAMES[interval]
     key = (symbol, interval, count)
     now = time.time()
@@ -591,7 +591,7 @@ def stream_api():
     if interval not in TIMEFRAMES:
         return jsonify({"error": "Неподдерживаемый таймфрейм."}), 400
     if symbol not in {x["symbol"] for x in markets()}:
-        return jsonify({"error": "Актив отсутствует в Forex-каталоге TradingView / Pocket Option."}), 400
+        return jsonify({"error": "Актив отсутствует в каталоге Forex/OTC Pocket Option."}), 400
 
     def generate():
         try:
