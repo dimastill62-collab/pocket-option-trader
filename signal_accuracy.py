@@ -98,7 +98,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         for index in segment:
             if index < next_allowed:
                 continue
-            outcome = _outcome(rows, index, signal_fn, min_score)
+            outcome = _outcome(rows, index, signal_fn, min_score, required_side)
             if outcome:
                 key = {"win": "wins", "loss": "losses", "draw": "draws"}[outcome]
                 fold_stats[key] += 1
