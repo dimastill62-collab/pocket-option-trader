@@ -168,8 +168,11 @@ async function scan(){
    const n=document.createElement("div"),s=document.createElement("strong"),sub=document.createElement("small");
    s.textContent=x.name||x.symbol;sub.textContent=x.symbol;n.append(s,sub);
    const side=document.createElement("span");side.className="scan-side "+String(x.signal).toLowerCase();side.textContent=x.signal;
-   const conf=document.createElement("span");conf.className="scan-conf";conf.textContent=x.strength!=null?x.strength+"/100":"—";
-   row.append(n,side,conf);row.addEventListener("click",()=>selectAsset(x.symbol));$("scanResults").appendChild(row);
+   const conf=document.createElement("span");conf.className="scan-conf";
+   conf.textContent=x.buy_votes!=null?(x.buy_votes+"/50 BUY · "+(x.sell_votes||0)+" SELL"):(x.strength!=null?x.strength+"/100":"—");
+   const detail=document.createElement("small");detail.className="scan-detail";
+   detail.textContent="Доступно "+(x.available_factors??"—")+"/50 · "+(x.candles||0)+" закрытых свечей";
+   row.append(n,side,conf,detail);row.addEventListener("click",()=>selectAsset(x.symbol));$("scanResults").appendChild(row);
   });
   if(!all.length)$("scanResults").textContent="Нет результатов.";
   const waitRows=all.filter(x=>x.signal==="WAIT");
@@ -177,10 +180,11 @@ async function scan(){
   const scoreCounts={};
   waitRows.forEach(x=>{const k=String(x.score??0);scoreCounts[k]=(scoreCounts[k]||0)+1});
   const scoreText=Object.entries(scoreCounts).sort((a,b)=>Number(a[0])-Number(b[0])).map(([k,v])=>k+":"+v).join(" ");
-  const examples=waitRows.slice().sort((a,b)=>Math.abs(b.score||0)-Math.abs(a.score||0)).slice(0,4)
-    .map(x=>(x.symbol||x.name)+" "+(x.score>0?"+":"")+(x.score??0)+"/5").join(" · ");
+  const examples=waitRows.slice().sort((a,b)=>Math.max(b.buy_votes||0,b.sell_votes||0)-Math.max(a.buy_votes||0,a.sell_votes||0)).slice(0,4)
+    .map(x=>(x.symbol||x.name)+" BUY "+(x.buy_votes??0)+"/50 · SELL "+(x.sell_votes??0)+"/50").join(" · ");
   const errors=noDataRows.slice(0,3).map(x=>(x.symbol||"")+": "+(x.error||"нет данных")).join(" · ");
-  if(meta)meta.textContent="Готово: "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · баллы ["+(scoreText||"—")+"]"+(examples?" · ближе всего: "+examples:"")+(errors?" · ошибки: "+errors:"")+" · "+interval+" · только закрытые свечи";
+  if(meta)meta.textContent="Готово: "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · голоса ["+(scoreText||"—")+"]"+(examples?" · ближе всего: "+examples:"")+(errors?" · ошибки: "+errors:"")+" · "+interval+" · 50 факторов; вход 40+";
+
  }catch(e){
   $("scanResults").textContent="Ошибка сканирования после "+all.length+" активов: "+e.message;
   if(meta)meta.textContent="Сканирование прервано на "+all.length+" / "+(total||"неизвестно");
