@@ -623,7 +623,8 @@ def stream_api():
                         "symbol": symbol, "interval": interval,
                         "price": live_price, "candles": chart_rows,
                         "provider": "Pocket Option broker-native candles",
-                        "marketSource": market_info.get("marketSource", "Pocket Option"),\n                        "quoteSource": "Pocket Option",
+                        "marketSource": market_info.get("marketSource", "Pocket Option"),
+                        "quoteSource": "Pocket Option",
                         "updatedAt": datetime.now(timezone.utc).isoformat()
                     }
                     if len(closed_rows) >= 30:
