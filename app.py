@@ -624,7 +624,7 @@ def stream_api():
                         "quoteSource": "Pocket Option",
                         "updatedAt": datetime.now(timezone.utc).isoformat()
                     }
-                    if len(closed_rows) >= 30:
+                    if len(closed_rows) >= 120:
                         payload.update(analyze_rows(closed_rows))
                         payload["price"] = live_price
                         payload["candles"] = chart_rows
