@@ -54,6 +54,20 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(slow["cooldown_bars"], 2)
         self.assertLess(fast["sample_count"], slow["sample_count"])
 
+    def test_default_gate_requires_30_oos_trades_and_85_percent(self):
+        rows = self.make_rows(240)
+
+        def consistent_buy(prefix):
+            return {"signal": "BUY", "quality_score": 90}
+
+        one_minute = walk_forward_validate(rows, consistent_buy, timeframe="1m")
+        five_seconds = walk_forward_validate(rows, consistent_buy, timeframe="5s")
+        self.assertEqual(one_minute["status"], "PASS")
+        self.assertGreaterEqual(one_minute["win_rate"], 85.0)
+        self.assertGreaterEqual(one_minute["resolved_trades"], 30)
+        self.assertEqual(five_seconds["status"], "INSUFFICIENT_SAMPLE")
+        self.assertLess(five_seconds["resolved_trades"], 30)
+
     def test_signal_function_never_receives_future_candles(self):
         rows = self.make_rows()
         seen_lengths = []
