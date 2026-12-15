@@ -123,7 +123,7 @@ function renderFactors(factors){
   row.append(number,name,vote);host.appendChild(row);
  });
  $("factorSummary").textContent="BUY "+counts.BUY+" · SELL "+counts.SELL+" · NEUTRAL "+counts.NEUTRAL+" · NO DATA "+counts.UNAVAILABLE;
- if(!rows.length)host.textContent="Ожидаем минимум 120 закрытых свечей.";
+ if(!rows.length)host.textContent="Ожидаем минимум 50 закрытых свечей."
 }
 
 function renderSignal(d){
