@@ -54,7 +54,9 @@ function renderAgentState(data) {
       (best.buy_votes || 0) + "/50 BUY / " + (best.sell_votes || 0) + " SELL · доступно " +
       (best.available_factors ?? "—") + "/50 · OOS " + validation.win_rate + "% (" +
       validation.wins + "W/" + validation.losses + "L/" + validation.draws + "D)"
-    : "AUTO · сканирование Forex + OTC · 5s–1m" + (data.scanned_markets ? " · проверено " + data.scanned_markets : "");
+    : "AUTO · полный поиск Forex + OTC · 5s / 10s / 15s / 30s / 45s / 1m" +
+      (data.scan_cycle_market_count ? " · активы " + (data.scan_cycle_asset_offset || 0) + "/" + data.scan_cycle_market_count : "") +
+      (data.scan_cycle_scanned ? " · проверок " + data.scan_cycle_scanned : "");
   const accuracy = data.accuracy_summary || {};
   const accuracyEl = agentEl("agentAccuracy");
   if (accuracyEl) {
@@ -164,7 +166,7 @@ agentEl("agentStop").addEventListener("click", async () => {
 });
 
 agentEl("interval").addEventListener("change", () => {
-  agentEl("agentSelection").textContent = "AUTO · поиск лучшего Forex/OTC-сигнала · 5s–1m";
+  agentEl("agentSelection").textContent = "AUTO · поиск лучшего Forex/OTC-сигнала · 5s / 10s / 15s / 30s / 45s / 1m";
 });
 
 setInterval(refreshAgentStatus, 10000);
