@@ -110,7 +110,9 @@ function renderAgentState(data) {
     const after = item.balance_after;
     const money = value => value == null ? "—" : "$" + Number(value).toFixed(2);
     balance.className = "agent-history-balance";
-    balance.textContent = "Баланс: " + money(before) + (after == null ? " → ожидаем" : " → " + money(after));
+    const delta = before != null && after != null ? Number(after) - Number(before) : null;
+    const deltaText = delta == null ? "" : " · " + (delta > 0 ? "+" : "") + "$" + delta.toFixed(2);
+    balance.textContent = "Баланс: " + money(before) + (after == null ? " → ожидаем" : " → " + money(after) + deltaText);
     row.append(left, result, right, balance);
     history.appendChild(row);
   });
