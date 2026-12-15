@@ -121,6 +121,15 @@ class DemoAutoAgent:
             self._state["last_message"] = reason
         return self.snapshot()
 
+    @staticmethod
+    def _read_balance(client):
+        """Read the broker-reported account balance; unavailable balance must not block a DEMO trade."""
+        try:
+            value = float(client.balance())
+            return round(value, 2) if value >= 0 else None
+        except Exception:
+            return None
+
     def _append_history(self, item):
         with self._lock:
             self._state["history"].append(item)
@@ -933,6 +942,8 @@ class DemoAutoAgent:
 
                 if self._stop.is_set() or client.is_demo() is not True:
                     raise RuntimeError("Вход отменён: агент остановлен или DEMO-проверка не пройдена.")
+                # Capture account balance immediately before placing the order.
+                balance_before = self._read_balance(client)
                 direction = confirm["signal"]
                 trade_id, opened = (
                     client.buy(state["asset"], state["stake"], state["expiry_seconds"], check_win=False)
@@ -947,13 +958,15 @@ class DemoAutoAgent:
                         "id": str(trade_id), "asset": state["asset"], "direction": direction,
                         "stake": state["stake"], "expiry_seconds": state["expiry_seconds"],
                         "opened_at": opened_at, "price": confirm.get("price"),
-                        "quality_score": confirm.get("quality_score")
+                        "quality_score": confirm.get("quality_score"),
+                        "balance_before": balance_before, "balance_after": None
                     }
                     self._state["last_message"] = "DEMO-сделка открыта после 10-секундной перепроверки. Ожидаем расчёт результата."
                 self._append_history({
                     "time": opened_at, "asset": state["asset"], "direction": direction,
                     "stake": state["stake"], "status": "OPEN", "quality_score": confirm.get("quality_score"),
-                    "trade_id": str(trade_id)
+                    "trade_id": str(trade_id), "balance_before": balance_before,
+                    "balance_after": None
                 })
 
                 settled = client.check_win(str(trade_id), timeout_seconds=state["expiry_seconds"] + 45)
@@ -965,6 +978,8 @@ class DemoAutoAgent:
                     profit = None
                 if outcome not in ("win", "loss", "draw"):
                     raise RuntimeError("Не удалось однозначно подтвердить результат сделки; агент остановлен.")
+                # Capture the broker balance after the result has settled.
+                balance_after = self._read_balance(client)
                 if profit is None:
                     if outcome == "loss":
                         loss_amount, profit_for_accounting = state["stake"], -state["stake"]
@@ -997,7 +1012,8 @@ class DemoAutoAgent:
                     "time": datetime.now(timezone.utc).isoformat(), "asset": state["asset"],
                     "direction": direction, "stake": state["stake"], "status": outcome.upper(),
                     "profit": profit, "trade_id": str(trade_id),
-                    "quality_score": confirm.get("quality_score")
+                    "quality_score": confirm.get("quality_score"),
+                    "balance_before": balance_before, "balance_after": balance_after
                 })
                 try:
                     self._stats_store.record_trade({
