@@ -28,11 +28,15 @@ class TradeStatsStore:
         try:
             with open(self.file_path, "r", encoding="utf-8") as stream:
                 payload = json.load(stream)
-            return payload if isinstance(payload, list) else []
         except FileNotFoundError:
             return []
-        except (OSError, ValueError, TypeError):
-            return []
+        except (OSError, ValueError, TypeError) as exc:
+            # Never turn a damaged/unreadable ledger into an empty one: the next
+            # write would otherwise silently overwrite recoverable trade history.
+            raise RuntimeError("DEMO trade history is unreadable; refusing to overwrite it.") from exc
+        if not isinstance(payload, list) or any(not isinstance(row, dict) for row in payload):
+            raise RuntimeError("DEMO trade history has an invalid format; refusing to overwrite it.")
+        return payload
 
     def _write_rows(self, rows):
         directory = os.path.dirname(os.path.abspath(self.file_path))
