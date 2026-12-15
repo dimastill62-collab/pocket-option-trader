@@ -863,7 +863,8 @@ def agent_start():
             str(body.get("timeframe") or "AUTO"),
             stake=body.get("stake", 1.0),
             auto_select=bool(body.get("auto_select", True)),
-            max_trades=body.get("max_trades", 5)
+            max_trades=body.get("max_trades", 5),
+            profit_target=body.get("profit_target", 5.0)
         )
         return jsonify({"ok": True, "agent": state})
     except Exception as exc:
