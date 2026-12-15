@@ -1,26 +1,22 @@
-"""SQLite-backed DEMO trade ledger and per-market performance aggregates.
+"""JSON-file DEMO trade ledger and per-market performance aggregates.
 
-Uses Python's standard-library sqlite3; no Supabase or external database.
-Set NOVA_DB_PATH to a mounted persistent-disk path for durable Render storage.
-The default /tmp path survives worker-thread activity but is ephemeral across
-instance replacement/redeploy on Render's free filesystem.
+Uses only the Python standard library. Set NOVA_HISTORY_PATH to choose the
+history file location. The default /tmp path is ephemeral on Render's free
+filesystem and can be lost when an instance is replaced or redeployed.
 """
 import json
 import os
-import sqlite3
+import tempfile
 import threading
 
 
 class TradeStatsStore:
-    def __init__(self, db_path=None):
-        configured_path = os.environ.get("NOVA_DB_PATH")
-        self.db_path = db_path or configured_path or "/tmp/nova_history.sqlite3"
-        if configured_path:
-            self.status = "SQLITE_PERSISTENT_PATH"
-        elif db_path:
-            self.status = "SQLITE_LOCAL_FILE"
-        else:
-            self.status = "SQLITE_EPHEMERAL"
+    def __init__(self, file_path=None):
+        configured_path = os.environ.get("NOVA_HISTORY_PATH")
+        self.file_path = file_path or configured_path or "/tmp/nova_history.json"
+        self.status = "JSON_CONFIGURED_PATH" if configured_path else (
+            "JSON_LOCAL_FILE" if file_path else "JSON_EPHEMERAL"
+        )
         self._lock = threading.RLock()
         self._initialize()
 
@@ -28,100 +24,109 @@ class TradeStatsStore:
     def from_environment(cls):
         return cls()
 
-    def _connect(self):
-        connection = sqlite3.connect(self.db_path, timeout=15)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA busy_timeout=15000")
-        return connection
+    def _read_rows(self):
+        try:
+            with open(self.file_path, "r", encoding="utf-8") as stream:
+                payload = json.load(stream)
+            return payload if isinstance(payload, list) else []
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError, TypeError):
+            return []
+
+    def _write_rows(self, rows):
+        directory = os.path.dirname(os.path.abspath(self.file_path))
+        os.makedirs(directory, exist_ok=True)
+        fd, temp_path = tempfile.mkstemp(prefix=".nova-history-", suffix=".tmp", dir=directory)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(rows, stream, ensure_ascii=False, separators=(",", ":"), default=str)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp_path, self.file_path)
+        finally:
+            try:
+                if os.path.exists(temp_path):
+                    os.unlink(temp_path)
+            except OSError:
+                pass
 
     def _initialize(self):
-        directory = os.path.dirname(os.path.abspath(self.db_path))
-        os.makedirs(directory, exist_ok=True)
-        with self._lock, self._connect() as connection:
-            connection.execute("PRAGMA journal_mode=WAL")
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS demo_trades (
-                    trade_id TEXT PRIMARY KEY,
-                    asset TEXT NOT NULL,
-                    timeframe TEXT NOT NULL,
-                    outcome TEXT NOT NULL CHECK(outcome IN ('WIN','LOSS','DRAW')),
-                    profit REAL NOT NULL DEFAULT 0,
-                    quality_score REAL,
-                    payload TEXT NOT NULL,
-                    recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )
-            """)
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_demo_trades_market "
-                "ON demo_trades(asset, timeframe)"
-            )
+        with self._lock:
+            if not os.path.exists(self.file_path):
+                self._write_rows([])
 
     def record_trade(self, trade):
-        trade_id = str(trade["trade_id"])
-        asset = str(trade["asset"])
-        timeframe = str(trade["timeframe"])
-        outcome = str(trade["outcome"]).upper()
+        row = dict(trade)
+        trade_id = str(row["trade_id"])
+        asset = str(row["asset"])
+        timeframe = str(row["timeframe"])
+        outcome = str(row["outcome"]).upper()
         if outcome not in ("WIN", "LOSS", "DRAW"):
             raise ValueError("Unknown trade outcome")
-        profit = float(trade.get("profit") or 0)
-        score = trade.get("quality_score")
-        score = float(score) if score is not None else None
-        payload = json.dumps(dict(trade), ensure_ascii=False, separators=(",", ":"), default=str)
-        with self._lock, self._connect() as connection:
-            cursor = connection.execute(
-                """INSERT OR IGNORE INTO demo_trades
-                   (trade_id, asset, timeframe, outcome, profit, quality_score, payload)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (trade_id, asset, timeframe, outcome, profit, score, payload),
-            )
-            return cursor.rowcount == 1
+        row.update({
+            "trade_id": trade_id,
+            "asset": asset,
+            "timeframe": timeframe,
+            "outcome": outcome,
+            "profit": float(row.get("profit") or 0),
+        })
+        if row.get("quality_score") is not None:
+            row["quality_score"] = float(row["quality_score"])
+        with self._lock:
+            rows = self._read_rows()
+            if any(str(existing.get("trade_id")) == trade_id for existing in rows):
+                return False
+            rows.append(row)
+            rows = rows[-5000:]
+            self._write_rows(rows)
+        return True
 
     def history(self, limit=500):
         limit = max(1, min(5000, int(limit)))
-        with self._lock, self._connect() as connection:
-            rows = connection.execute(
-                "SELECT payload FROM demo_trades ORDER BY recorded_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
-        result = []
-        for row in rows:
-            try:
-                result.append(json.loads(row["payload"]))
-            except (TypeError, ValueError):
-                continue
-        return result
+        with self._lock:
+            rows = self._read_rows()
+        return list(reversed(rows[-limit:]))
 
     def summary(self, limit=30):
         limit = max(0, int(limit))
-        with self._lock, self._connect() as connection:
-            rows = connection.execute(
-                """
-                SELECT asset, timeframe, COUNT(*) AS trades,
-                       SUM(outcome='WIN') AS wins,
-                       SUM(outcome='LOSS') AS losses,
-                       SUM(outcome='DRAW') AS draws,
-                       ROUND(SUM(profit), 4) AS net_profit,
-                       AVG(quality_score) AS avg_quality
-                FROM demo_trades
-                GROUP BY asset, timeframe
-                ORDER BY trades DESC, net_profit DESC
-                LIMIT ?
-                """,
-                (limit,),
-            ).fetchall()
-        result = []
+        with self._lock:
+            rows = self._read_rows()
+        groups = {}
         for item in rows:
-            row = dict(item)
-            row["wins"] = int(row["wins"] or 0)
-            row["losses"] = int(row["losses"] or 0)
-            row["draws"] = int(row["draws"] or 0)
-            row["trades"] = int(row["trades"] or 0)
+            key = (str(item.get("asset", "")), str(item.get("timeframe", "")))
+            row = groups.setdefault(key, {
+                "asset": key[0], "timeframe": key[1], "trades": 0,
+                "wins": 0, "losses": 0, "draws": 0,
+                "net_profit": 0.0, "quality_total": 0.0, "quality_count": 0,
+            })
+            row["trades"] += 1
+            outcome = str(item.get("outcome", "")).upper()
+            if outcome == "WIN":
+                row["wins"] += 1
+            elif outcome == "LOSS":
+                row["losses"] += 1
+            elif outcome == "DRAW":
+                row["draws"] += 1
+            row["net_profit"] += float(item.get("profit") or 0)
+            quality = item.get("quality_score")
+            if quality is not None:
+                row["quality_total"] += float(quality)
+                row["quality_count"] += 1
+        result = []
+        for row in groups.values():
             row["resolved_trades"] = row["wins"] + row["losses"]
             row["win_rate"] = (
                 round(row["wins"] * 100.0 / row["resolved_trades"], 2)
                 if row["resolved_trades"] else 0.0
             )
-            row["avg_quality"] = round(row["avg_quality"], 2) if row["avg_quality"] is not None else None
-            row["net_profit"] = round(float(row["net_profit"] or 0), 4)
+            row["avg_quality"] = (
+                round(row["quality_total"] / row["quality_count"], 2)
+                if row["quality_count"] else None
+            )
+            row["net_profit"] = round(row["net_profit"], 4)
+            row.pop("quality_total")
+            row.pop("quality_count")
             result.append(row)
-        return result
+        result.sort(key=lambda item: (item["trades"], item["net_profit"]), reverse=True)
+        return result[:limit]
