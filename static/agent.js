@@ -68,13 +68,16 @@ function renderAgentState(data) {
   }
 
   const perfStorage = agentEl("performanceStorage");
-  if (perfStorage) perfStorage.textContent = data.performance_storage || "JSON • TEMPORARY";
+  const storageConfigured = data.performance_storage === "JSON_CONFIGURED_PATH";
+  if (perfStorage) perfStorage.textContent = storageConfigured ? "JSON / CUSTOM PATH" : "JSON / TEMPORARY";
   const perf = agentEl("agentPerformance");
   if (perf) {
     perf.innerHTML = "";
     const stats = data.performance || [];
     if (!stats.length) {
-      perf.textContent = data.performance_storage === "SQLITE_PERSISTENT_PATH" ? "Пока нет рассчитанных DEMO-сделок. История будет храниться на подключённом постоянном диске." : "Пока нет рассчитанных DEMO-сделок. JSON-файл на бесплатном диске Render временный и может очищаться при перезапуске или новом деплое.";
+      perf.textContent = storageConfigured
+        ? "Пока нет рассчитанных DEMO-сделок. Используется заданный NOVA_HISTORY_PATH; постоянство хранения зависит от того, указывает ли путь на подключённый persistent disk."
+        : "Пока нет рассчитанных DEMO-сделок. JSON-файл на бесплатном диске Render временный и может очищаться при перезапуске или новом деплое.";
     } else {
       stats.forEach(item => {
         const row = document.createElement("div");
