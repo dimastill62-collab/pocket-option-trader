@@ -486,7 +486,7 @@ class PocketOptionWebSocketClient:
     async def _candles_paginated(self, asset, period, count, timeout):
         """Walk broker history backwards until count candles or the time budget is reached."""
         if not self.is_connected():
-            raise PocketOptionWebSocketError("Нет авторизованного WebSocket-соединения.")
+            raise PocketOptionWebSocketError("Нет активного канала рыночных данных Pocket Option.")
         period = int(period)
         count = int(count)
         deadline = time.monotonic() + float(timeout)
