@@ -14,7 +14,7 @@ from trade_stats import TradeStatsStore
 from signal_accuracy import walk_forward_validate
 
 ENTRY_DELAY_SECONDS = 10
-MIN_CLOSED_CANDLES = 120
+MIN_CLOSED_CANDLES = 50
 MIN_QUALITY_SCORE = 80  # indicator confluence score; not a probability or win rate
 MIN_VALIDATED_WIN_RATE = 85.0
 MIN_VALIDATED_TRADES = 30
@@ -184,7 +184,7 @@ class DemoAutoAgent:
                 "signal": "WAIT", "quality_score": 0, "indicator_count": factor_total,
                 "available_factors": 0, "buy_votes": 0, "sell_votes": 0,
                 "neutral_votes": 0, "unavailable_factors": factor_total, "factors": [],
-                "reason": "Нужно минимум 120 закрытых свечей."
+                "reason": "Нужно минимум 50 закрытых свечей для расчёта индикаторов."
             }
 
         closes = [float(x["close"]) for x in rows]
@@ -660,18 +660,10 @@ class DemoAutoAgent:
                 if (signal.get("signal") not in ("BUY", "SELL") or
                         int(signal.get("quality_score") or 0) < MIN_QUALITY_SCORE):
                     return None
-                validation = walk_forward_validate(
-                    rows, self._quality_signal, timeframe="1m",
-                    required_side=signal.get("signal")
-                )
-                if validation.get("status") == "WEAK":
-                    return None
-                live_row = next((x for x in self._stats_store.summary(limit=500)
-                                 if x.get("asset") == symbol and x.get("timeframe") == "1m"), None)
-                live_resolved = int(live_row.get("wins", 0) + live_row.get("losses", 0)) if live_row else 0
-                if (live_resolved >= MIN_VALIDATED_TRADES and
-                        float(live_row.get("win_rate") or 0) < MIN_VALIDATED_WIN_RATE):
-                    return None
+                validation = {"status": "INDICATORS_ONLY", "win_rate": None,
+                              "wins": 0, "losses": 0}
+                live_row = None
+                live_resolved = 0
                 try:
                     payout = float(market.get("payout")) if market.get("payout") is not None else None
                 except (TypeError, ValueError):
@@ -784,38 +776,12 @@ class DemoAutoAgent:
                     if score < MIN_QUALITY_SCORE:
                         continue
 
-                    deep_raw = self._get_candles(symbol, timeframe, 1500, deep=True)
-                    deep_rows = self._closed_candles(deep_raw, timeframe)
-                    if (len(deep_rows) < MIN_CLOSED_CANDLES or
-                            not self._candles_are_fresh(deep_rows, timeframe)):
-                        accuracy_counts["insufficient"] += 1
-                        continue
-                    deep_signal = self._quality_signal(deep_rows)
-                    if (deep_signal.get("signal") != signal.get("signal") or
-                            int(deep_signal.get("quality_score") or 0) < MIN_QUALITY_SCORE):
-                        continue
-                    signal = deep_signal
-                    score = int(signal.get("quality_score") or 0)
-                    validation = walk_forward_validate(
-                        deep_rows, self._quality_signal, timeframe=timeframe,
-                        required_side=signal.get("signal")
-                    )
-                    status = validation.get("status")
-                    if status == "PASS":
-                        accuracy_counts["pass"] += 1
-                    elif status == "WEAK":
-                        accuracy_counts["weak"] += 1
-                        continue
-                    else:
-                        # Insufficient OOS sample is not evidence of poor performance.
-                        # Keep candidate eligible but mark it unvalidated; WEAK stays blocked.
-                        accuracy_counts["insufficient"] += 1
-                    live_row = next((x for x in self._stats_store.summary(limit=500)
-                                     if x.get("asset") == symbol and x.get("timeframe") == timeframe), None)
-                    live_resolved = int(live_row.get("wins", 0) + live_row.get("losses", 0)) if live_row else 0
-                    if live_resolved >= MIN_VALIDATED_TRADES and float(live_row.get("win_rate") or 0) < MIN_VALIDATED_WIN_RATE:
-                        accuracy_counts["weak"] += 1
-                        continue
+                    # Indicator-only mode: no deep historical-performance gate.
+                    # Keep the fresh broker candles and their 50-factor vote result.
+                    validation = {"status": "INDICATORS_ONLY", "win_rate": None,
+                                  "wins": 0, "losses": 0}
+                    live_row = None
+                    live_resolved = 0
                     try:
                         payout = float(market.get("payout")) if market.get("payout") is not None else None
                     except (TypeError, ValueError):
@@ -833,7 +799,7 @@ class DemoAutoAgent:
                         "live_win_rate": live_row.get("win_rate") if live_row else None,
                         "live_resolved_trades": live_resolved,
                         "price": signal.get("price"), "candleTime": signal.get("candleTime"),
-                        "rank": round(score + payout_bonus + min(validation.get("win_rate") or 0, 100) / 100.0, 2)
+                        "rank": round(score + payout_bonus, 2)
                     })
                 except Exception as exc:
                     logger.warning("Auto-scan failed for %s %s: %s", symbol, timeframe, str(exc)[:220])
@@ -936,14 +902,7 @@ class DemoAutoAgent:
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
-                    if first_entry_check:
-                        # Initial candidate was already validated on the broker's
-                        # native M1 history; avoid a slow multi-page deep-history fetch.
-                        raw_rows = self._get_candles(state["asset"], state["timeframe"], 300)
-                    else:
-                        raw_rows = self._get_candles(
-                            state["asset"], state["timeframe"], 1500, deep=True
-                        )
+                    raw_rows = self._get_candles(state["asset"], state["timeframe"], 300)
                     rows = self._closed_candles(raw_rows, state["timeframe"])
                 else:
                     # Manual mode also starts with a cheap recent window. It will
@@ -953,10 +912,10 @@ class DemoAutoAgent:
                 if len(rows) < MIN_CLOSED_CANDLES or not self._candles_are_fresh(rows, state["timeframe"]):
                     with self._lock:
                         self._state["last_message"] = (
-                            "Ожидаем 120 закрытых свечей для строгого фильтра (получено " +
-                            str(len(rows)) + "). Вход заблокирован."
+                            "Ожидаем минимум 50 свежих закрытых свечей для расчёта 50 факторов (получено " +
+                            str(len(rows)) + ")."
                         )
-                    self._stop.wait(5)
+                    self._stop.wait(3)
                     continue
 
                 if first_entry_check:
@@ -966,50 +925,8 @@ class DemoAutoAgent:
                     state = self.snapshot()
 
                 signal = self._quality_signal(rows)
-                if (
-                    not state.get("auto_select") and
-                    signal.get("signal") in ("BUY", "SELL") and
-                    int(signal.get("quality_score") or 0) >= MIN_QUALITY_SCORE
-                ):
-                    deep_raw = self._get_candles(
-                        state["asset"], state["timeframe"], 1500, deep=True
-                    )
-                    deep_rows = self._closed_candles(deep_raw, state["timeframe"])
-                    if len(deep_rows) >= MIN_CLOSED_CANDLES:
-                        rows = deep_rows
-                        signal = self._quality_signal(rows)
-                    else:
-                        with self._lock:
-                            self._state["last_message"] = (
-                                "Сильный сигнал найден, но глубокая история Pocket Option "
-                                "недоступна: " + str(len(deep_rows)) + "/120 свечей. Вход заблокирован."
-                            )
-                        self._stop.wait(3)
-                        continue
-
-                # A measured WEAK OOS result blocks entry. If the history is too
-                # short to produce 30 resolved OOS outcomes, current live signal
-                # quality and the mandatory repeat-check remain the entry gates.
-                # The 50-factor vote score is confluence, not a win probability.
-                validation = None
-                if signal.get("signal") in ("BUY", "SELL"):
-                    if state.get("auto_select"):
-                        candidate = state.get("best_candidate") or {}
-                        validation = candidate.get("validation")
-                    else:
-                        validation = walk_forward_validate(
-                            rows, self._quality_signal, timeframe=state["timeframe"],
-                            required_side=signal.get("signal")
-                        )
-                    if not validation or validation.get("status") not in ("PASS", "INSUFFICIENT_SAMPLE"):
-                        with self._lock:
-                            self._state["last_message"] = (
-                                "Сигнал " + signal.get("signal", "") + " найден, но историческая проверка показала слабый результат. "
-                                "OOS: " + str((validation or {}).get("win_rate")) + "%, "
-                                "разрешённых исходов: " + str((validation or {}).get("wins", 0) + (validation or {}).get("losses", 0)) + "."
-                            )
-                        self._stop.wait(3)
-                        continue
+                # Entry is decided by the current 50-factor confluence only.
+                # Historical win-rate / walk-forward checks are intentionally disabled.
                     live_row = next((x for x in self._stats_store.summary(limit=500)
                                      if x.get("asset") == state["asset"] and
                                      x.get("timeframe") == state["timeframe"]), None)
@@ -1080,34 +997,29 @@ class DemoAutoAgent:
                 client = self._get_client()
                 if not client.is_connected() or client.is_demo() is not True:
                     raise RuntimeError("Соединение или DEMO-подтверждение потеряно перед ордером.")
-                if first_entry_check:
-                    confirm_raw = self._get_candles(
-                        state["asset"], state["timeframe"], 300
-                    )
-                else:
-                    confirm_raw = self._get_candles(
-                        state["asset"], state["timeframe"], 1500, deep=True
-                    )
+                confirm_raw = self._get_candles(
+                    state["asset"], state["timeframe"], 300
+                )
                 confirm_rows = self._closed_candles(confirm_raw, state["timeframe"])
                 if (len(confirm_rows) < MIN_CLOSED_CANDLES or
                         not self._candles_are_fresh(confirm_rows, state["timeframe"])):
                     with self._lock:
-                        self._state["last_message"] = "Повторная проверка: недостаточно свежих закрытых свечей. Вход отменён."
+                        self._state["last_message"] = "Повторная проверка: недостаточно свежих свечей для расчёта индикаторов. Вход отменён."
                     self._stop.wait(2)
                     continue
                 confirm = self._quality_signal(confirm_rows)
-                confirm_validation = walk_forward_validate(
-                    confirm_rows, self._quality_signal, timeframe=state["timeframe"],
-                    required_side=confirm.get("signal")
-                )
                 confirm_key = str(confirm.get("candleTime") or confirm_rows[-1].get("time"))
                 if (
                     confirm.get("signal") != signal.get("signal") or
                     int(confirm.get("quality_score") or 0) < MIN_QUALITY_SCORE or
-                    confirm_validation.get("status") not in ("PASS", "INSUFFICIENT_SAMPLE")
+                    confirm.get("available_factors", 0) < 40 or
+                    (confirm.get("signal") == "BUY" and
+                     (confirm.get("buy_votes", 0) < 40 or confirm.get("sell_votes", 0) > 5)) or
+                    (confirm.get("signal") == "SELL" and
+                     (confirm.get("sell_votes", 0) < 40 or confirm.get("buy_votes", 0) > 5))
                 ):
                     with self._lock:
-                        self._state["last_message"] = "После 10-секундной перепроверки сигнал изменился, ослаб или историческая проверка показала слабый результат. Вход отменён."
+                        self._state["last_message"] = "После 10-секундной перепроверки направление или голоса индикаторов изменились. Вход отменён."
                     self._stop.wait(2)
                     continue
 
