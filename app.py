@@ -619,9 +619,9 @@ def stream_api():
         try:
             seconds = TIMEFRAMES[interval]
             last_signature = None
+            last_heartbeat = time.monotonic()
             # Use the same broker-native candle loader as analysis and the DEMO agent.
-            # The old read-only stream path returned only a short rolling window (often
-            # 15 bars), which kept the terminal below the 120-bar validation threshold.
+            # Keep the browser EventSource alive even when the current candle has not changed.
             while True:
                 rows = get_candles(symbol, interval, 240)
                 rows = sorted(
@@ -649,7 +649,7 @@ def stream_api():
                         "quoteSource": "Pocket Option",
                         "updatedAt": datetime.now(timezone.utc).isoformat()
                     }
-                    if len(closed_rows) >= 120:
+                    if len(closed_rows) >= 50:
                         payload.update(analyze_rows(closed_rows))
                         payload["price"] = live_price
                         payload["candles"] = chart_rows
@@ -661,11 +661,15 @@ def stream_api():
                             "macd": None, "macdSignal": None,
                             "reasons": [
                                 "Получаем закрытые свечи от брокера: " +
-                                str(len(closed_rows)) + "/120."
+                                str(len(closed_rows)) + "/50."
                             ]
                         })
                     yield "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
                     last_signature = signature
+                # SSE comments are ignored by EventSource but reset proxy idle timers.
+                if time.monotonic() - last_heartbeat >= 10:
+                    yield ": keep-alive\n\n"
+                    last_heartbeat = time.monotonic()
                 time.sleep(2)
         except GeneratorExit:
             raise
