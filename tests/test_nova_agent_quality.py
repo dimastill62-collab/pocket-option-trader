@@ -103,7 +103,8 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(scanned, 12)
         self.assertEqual({timeframe for _, timeframe, _, _ in calls}, {"5s", "15s", "30s", "1m"})
         self.assertEqual({symbol for symbol, _, _, _ in calls}, {"EURUSD", "GBPJPY", "EURUSD_otc"})
-        self.assertTrue(all(count == 300 and not deep for _, _, count, deep in calls))
+        self.assertEqual(sum(1 for _, _, count, deep in calls if count == 300 and not deep), 12)
+        self.assertEqual(sum(1 for _, _, count, deep in calls if count == 300 and deep), 12)
 
 
 if __name__ == "__main__":
