@@ -6,6 +6,7 @@ It uses a user-selected stake, one open trade at a time, and hard session limits
 import logging
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 logger = logging.getLogger("nova.auto_agent")
 from datetime import datetime, timezone
@@ -637,6 +638,92 @@ class DemoAutoAgent:
         except (KeyError, TypeError, ValueError):
             return False
 
+    def _scan_initial_m1(self):
+        """Fast first-entry pass: evaluate real broker-native M1 candles across Forex + OTC.
+
+        This avoids waiting for 120 short bars that can only accumulate from live ticks.
+        It does not manufacture short candles or bypass the 50-factor / freshness gates.
+        """
+        markets = [m for m in (self._get_markets() or [])
+                   if m.get("assetType") in ("FOREX", "OTC") and m.get("symbol")]
+        if not markets:
+            return None, 0
+
+        def evaluate(market):
+            symbol = market["symbol"]
+            try:
+                raw = self._get_candles(symbol, "1m", 300)
+                rows = self._closed_candles(raw, "1m")
+                if len(rows) < MIN_CLOSED_CANDLES or not self._candles_are_fresh(rows, "1m"):
+                    return None
+                signal = self._quality_signal(rows)
+                if (signal.get("signal") not in ("BUY", "SELL") or
+                        int(signal.get("quality_score") or 0) < MIN_QUALITY_SCORE):
+                    return None
+                validation = walk_forward_validate(
+                    rows, self._quality_signal, timeframe="1m",
+                    required_side=signal.get("signal")
+                )
+                if validation.get("status") == "WEAK":
+                    return None
+                live_row = next((x for x in self._stats_store.summary(limit=500)
+                                 if x.get("asset") == symbol and x.get("timeframe") == "1m"), None)
+                live_resolved = int(live_row.get("wins", 0) + live_row.get("losses", 0)) if live_row else 0
+                if (live_resolved >= MIN_VALIDATED_TRADES and
+                        float(live_row.get("win_rate") or 0) < MIN_VALIDATED_WIN_RATE):
+                    return None
+                try:
+                    payout = float(market.get("payout")) if market.get("payout") is not None else None
+                except (TypeError, ValueError):
+                    payout = None
+                rank = (int(signal.get("quality_score") or 0) +
+                        min(max(payout or 0.0, 0.0), 100.0) / 20.0 +
+                        min(float(validation.get("win_rate") or 0), 100.0) / 100.0)
+                return {
+                    "asset": symbol, "name": market.get("name", symbol),
+                    "asset_type": market.get("assetType", "FOREX"),
+                    "timeframe": "1m", "signal": signal["signal"],
+                    "quality_score": int(signal.get("quality_score") or 0),
+                    "buy_votes": signal.get("buy_votes"), "sell_votes": signal.get("sell_votes"),
+                    "indicator_count": signal.get("indicator_count"),
+                    "available_factors": signal.get("available_factors"),
+                    "neutral_votes": signal.get("neutral_votes"), "payout": payout,
+                    "validation": validation,
+                    "live_win_rate": live_row.get("win_rate") if live_row else None,
+                    "live_resolved_trades": live_resolved,
+                    "price": signal.get("price"), "candleTime": signal.get("candleTime"),
+                    "rank": round(rank, 2)
+                }
+            except Exception as exc:
+                logger.warning("Initial M1 scan failed for %s: %s", symbol, str(exc)[:160])
+                return None
+
+        candidates = []
+        # Bounded parallelism shortens the first pass without flooding the broker socket.
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = [pool.submit(evaluate, market) for market in markets]
+            for future in as_completed(futures):
+                if self._stop.is_set():
+                    break
+                candidate = future.result()
+                if candidate:
+                    candidates.append(candidate)
+
+        best = max(candidates, key=lambda item: item.get("rank", 0), default=None)
+        with self._lock:
+            self._state["scan_cycle_market_count"] = len(markets)
+            self._state["scan_cycle_scanned"] = len(markets)
+            self._state["last_full_scan_combinations"] = len(markets)
+            self._state["best_candidate"] = dict(best) if best else None
+            self._state["accuracy_summary"] = {
+                "pass": sum(x["validation"].get("status") == "PASS" for x in candidates),
+                "weak": 0,
+                "insufficient": sum(x["validation"].get("status") == "INSUFFICIENT_SAMPLE" for x in candidates)
+            }
+        logger.info("Initial M1 scan complete: assets=%s candidates=%s best=%s",
+                    len(markets), len(candidates), best.get("asset") if best else None)
+        return best, len(markets)
+
     def _scan_best_market(self):
         """Scan the complete Forex + OTC catalogue across six broker-native timeframes.
 
@@ -810,7 +897,10 @@ class DemoAutoAgent:
                         continue
 
                 if state.get("auto_select"):
-                    candidate, scanned = self._scan_best_market()
+                    if first_entry_check:
+                        candidate, scanned = self._scan_initial_m1()
+                    else:
+                        candidate, scanned = self._scan_best_market()
                     if self._stop.is_set():
                         break
                     if not candidate:
@@ -846,9 +936,14 @@ class DemoAutoAgent:
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
-                    raw_rows = self._get_candles(
-                        state["asset"], state["timeframe"], 1500, deep=True
-                    )
+                    if first_entry_check:
+                        # Initial candidate was already validated on the broker's
+                        # native M1 history; avoid a slow multi-page deep-history fetch.
+                        raw_rows = self._get_candles(state["asset"], state["timeframe"], 300)
+                    else:
+                        raw_rows = self._get_candles(
+                            state["asset"], state["timeframe"], 1500, deep=True
+                        )
                     rows = self._closed_candles(raw_rows, state["timeframe"])
                 else:
                     # Manual mode also starts with a cheap recent window. It will
@@ -971,29 +1066,28 @@ class DemoAutoAgent:
 
                 # The launch delay already elapsed for the first entry; later entries wait
                 # 10 seconds after a signal before a fresh validation.
-                if first_entry_check:
-                    with self._lock:
-                        self._state["last_message"] = (
-                            "Первая проверка через 10 секунд: " + signal["signal"] +
-                            " (" + str(signal["quality_score"]) + "/100). Проверяем котировки перед DEMO-входом."
-                        )
-                else:
-                    with self._lock:
-                        self._state["last_message"] = (
-                            signal["signal"] + " подтверждён (" + str(signal["quality_score"]) +
-                            "/100). Повторная проверка через 10 секунд."
-                        )
-                    if self._stop.wait(ENTRY_DELAY_SECONDS):
-                        break
-                    if self._stop.is_set():
-                        break
+                with self._lock:
+                    self._state["last_message"] = (
+                        ("Первая проверка: " if first_entry_check else "") +
+                        signal["signal"] + " (" + str(signal["quality_score"]) +
+                        "/100). Повторная проверка через 10 секунд перед DEMO-входом."
+                    )
+                if self._stop.wait(ENTRY_DELAY_SECONDS):
+                    break
+                if self._stop.is_set():
+                    break
 
                 client = self._get_client()
                 if not client.is_connected() or client.is_demo() is not True:
                     raise RuntimeError("Соединение или DEMO-подтверждение потеряно перед ордером.")
-                confirm_raw = self._get_candles(
-                    state["asset"], state["timeframe"], 1500, deep=True
-                )
+                if first_entry_check:
+                    confirm_raw = self._get_candles(
+                        state["asset"], state["timeframe"], 300
+                    )
+                else:
+                    confirm_raw = self._get_candles(
+                        state["asset"], state["timeframe"], 1500, deep=True
+                    )
                 confirm_rows = self._closed_candles(confirm_raw, state["timeframe"])
                 if (len(confirm_rows) < MIN_CLOSED_CANDLES or
                         not self._candles_are_fresh(confirm_rows, state["timeframe"])):
