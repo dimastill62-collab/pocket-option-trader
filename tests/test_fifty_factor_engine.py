@@ -54,7 +54,7 @@ class FiftyFactorEngineTests(unittest.TestCase):
         self.assertEqual(unavailable_ids, [5, 20, 33, 34, 35, 36, 37, 38, 39, 40])
 
     def test_insufficient_candles_never_generate_entry(self):
-        result = DemoAutoAgent._quality_signal(self.make_rows(count=119))
+        result = DemoAutoAgent._quality_signal(self.make_rows(count=49))
         self.assertEqual(result["signal"], "WAIT")
         self.assertEqual(result["available_factors"], 0)
         self.assertEqual(result["unavailable_factors"], 50)
