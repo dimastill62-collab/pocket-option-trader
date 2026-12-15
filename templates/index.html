@@ -129,7 +129,7 @@
       <section class="agent-section panel" id="auto-agent">
         <div class="agent-head">
           <div><div class="eyebrow">04 / NOVA AUTO PILOT + AUTO TRADER</div><h2>Автопилот + автотрейдер <em>единая система · DEMO</em></h2>
-          <p>Один запуск объединяет полный поиск лучшего Forex/OTC-актива, проверку 50 факторов, повторное подтверждение сигнала и автоматическое открытие/закрытие DEMO-сделки. Таймфреймы 5s–1m. Сумму сделки задаёшь сам.</p></div>
+          <p>Один запуск объединяет полный поиск лучшего Forex/OTC-актива, проверку 50 факторов, повторное подтверждение сигнала и автоматическое открытие/закрытие DEMO-сделки. Выбирай нужные таймфреймы: робот ищет сигналы только на отмеченных интервалах. Входы — исключительно по 50 индикаторам.</p></div>
           <span class="agent-badge" id="agentMode">DEMO CHECK…</span>
         </div>
         <div class="agent-grid">
@@ -142,6 +142,7 @@
         <div class="agent-key-row"><label for="agentKey">КЛЮЧ УПРАВЛЕНИЯ (NOVA_AGENT_CONTROL_KEY В RENDER)</label><input id="agentKey" type="password" autocomplete="off" placeholder="Введи ключ, заданный в Render"></div>
         <div class="agent-controls">
           <div><small>РЕЖИМ ВЫБОРА РЫНКА</small><strong id="agentSelection">AUTO · поиск лучшего Forex/OTC-сигнала · 5s–1m</strong></div>
+          <fieldset class="agent-timeframes"><legend>ТАЙМФРЕЙМЫ ДЛЯ АВТОТОРГОВЛИ</legend><div class="agent-timeframe-options"><label><input type="checkbox" name="agentTimeframe" value="5s" checked> 5s</label><label><input type="checkbox" name="agentTimeframe" value="10s" checked> 10s</label><label><input type="checkbox" name="agentTimeframe" value="15s" checked> 15s</label><label><input type="checkbox" name="agentTimeframe" value="30s" checked> 30s</label><label><input type="checkbox" name="agentTimeframe" value="45s" checked> 45s</label><label><input type="checkbox" name="agentTimeframe" value="1m" checked> 1m</label></div><small>Можно отметить один или несколько. По умолчанию выбраны все.</small></fieldset>
           <label class="agent-stake-control" for="agentStake"><small>СУММА ОДНОЙ СДЕЛКИ · USD</small><input id="agentStake" type="number" min="1" max="100" step="1" value="1" inputmode="decimal"></label>
           <label class="agent-stake-control" for="agentProfitTarget"><small>ЦЕЛЬ ПРИБЫЛИ ЗА СЕССИЮ · USD</small><input id="agentProfitTarget" type="number" min="1" max="1000" step="0.5" value="5" inputmode="decimal"></label>
           <label class="agent-stake-control" for="agentMaxTrades"><small>КОЛИЧЕСТВО СДЕЛОК ЗА СЕССИЮ</small><select id="agentMaxTrades"><option value="1">1 сделка</option><option value="3">3 сделки</option><option value="5" selected>5 сделок</option><option value="10">10 сделок</option><option value="15">15 сделок</option><option value="20">20 сделок</option></select></label>
@@ -149,13 +150,13 @@
           <button class="agent-stop" id="agentStop" type="button" disabled>ОСТАНОВИТЬ</button>
         </div>
         <div class="agent-message" id="agentMessage">Для запуска требуется подключённая авторизованная DEMO-сессия Pocket Option.</div>
-        <div class="agent-message" id="agentAccuracy">WALK-FORWARD OOS · ожидаем данные истории</div>
+        <div class="agent-message" id="agentAccuracy">РЕЖИМ: ТОЛЬКО ИНДИКАТОРЫ · 50 факторов · 40+ голосов в одну сторону · максимум 5 против · повторная проверка перед входом.</div>
         <div class="agent-history" id="agentHistory"><span class="muted">История автоматических сделок появится здесь.</span></div>
         <div class="agent-performance">
           <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">JSON / TEMPORARY</span><button class="outline-button" id="exportAgentHistory" type="button">ЭКСПОРТ ИСТОРИИ ↓</button></div>
           <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. JSON-файл без SQLite; на бесплатном диске Render история может очищаться после перезапуска или нового деплоя.</span></div>
         </div>
-        <p class="agent-safety">ЕДИНЫЙ ЦИКЛ: автопилот проверяет весь каталог Forex + OTC партиями по 12 активов на шести таймфреймах: 5s, 10s, 15s, 30s, 45s и 1m. Лучший кандидат выбирается только после полного прохода каталога; перед ордером котировки и все 50 факторов проверяются повторно. Вход: минимум 40 из 50 доступных факторов за одно направление, максимум 5 против; минимум 40 факторов должны быть доступны. 10 факторов, зависящих от объёма (VWMA, MFI и 8 volume/money-flow), отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Исторический walk-forward фильтр требует не менее 85% на 30+ исходах; это не обещание будущей доходности. Лимиты: выбранное количество сделок (1–20) • остановка при достижении цели чистой прибыли • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
+        <p class="agent-safety">ЕДИНЫЙ ЦИКЛ: автопилот проверяет весь каталог Forex + OTC партиями по 12 активов на шести таймфреймах: 5s, 10s, 15s, 30s, 45s и 1m. Лучший кандидат выбирается только после полного прохода каталога; перед ордером котировки и все 50 факторов проверяются повторно. Вход: минимум 40 из 50 доступных факторов за одно направление, максимум 5 против; минимум 40 факторов должны быть доступны. 10 факторов, зависящих от объёма (VWMA, MFI и 8 volume/money-flow), отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Торговля запускается только по выбранным таймфреймам и текущим индикаторам; исторический win-rate не используется как фильтр. Лимиты: выбранное количество сделок (1–20) • остановка при достижении цели чистой прибыли • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
       </section>
 
       <section class="method-strip panel" id="method">
