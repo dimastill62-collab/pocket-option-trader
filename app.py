@@ -716,6 +716,12 @@ def scan_api():
                         str(int(age)) + " сек."
                     )
                 signal = analyze_rows(closed_rows)
+                app.logger.info(
+                    "NOVA scan asset=%s interval=%s signal=%s votes=%s/%s available=%s candles=%s age_s=%s",
+                    item["symbol"], interval, signal.get("signal"),
+                    signal.get("buy_votes"), signal.get("sell_votes"),
+                    signal.get("available_factors"), len(closed_rows), int(age)
+                )
                 return {
                     "symbol": item["symbol"], "name": item["name"],
                     "signal": signal["signal"], "strength": signal["strength"],
@@ -734,6 +740,10 @@ def scan_api():
                 }
             except Exception as exc:
                 last_error = str(exc)[:140]
+                app.logger.warning(
+                    "NOVA scan no_data asset=%s interval=%s error=%s",
+                    item["symbol"], interval, last_error
+                )
             return {
                 "symbol": item["symbol"], "name": item["name"],
                 "signal": "NO_DATA", "strength": 0, "error": last_error
@@ -764,6 +774,13 @@ def scan_api():
         no_data_examples = [{
             "symbol": x["symbol"], "error": x.get("error", "Нет данных")
         } for x in no_data_rows[:8]]
+        app.logger.info(
+            "NOVA scan page interval=%s offset=%s returned=%s buy=%s sell=%s wait=%s no_data=%s total=%s",
+            interval, offset, len(results),
+            sum(x["signal"] == "BUY" for x in results),
+            sum(x["signal"] == "SELL" for x in results),
+            len(wait_rows), len(no_data_rows), len(items)
+        )
         return jsonify({
             "scanned": len(results), "total": len(items),
             "buy": sum(x["signal"] == "BUY" for x in results),
