@@ -945,8 +945,18 @@ class DemoAutoAgent:
 
                 if self._stop.is_set() or client.is_demo() is not True:
                     raise RuntimeError("Вход отменён: агент остановлен или DEMO-проверка не пройдена.")
-                # Capture account balance immediately before placing the order.
+                # Require a broker-reported balance before any order. This keeps
+                # every opened DEMO trade auditable and prevents null starting balances.
                 balance_before = self._read_balance(client)
+                if balance_before is None:
+                    with self._lock:
+                        self._state["last_message"] = (
+                            "Вход заблокирован: Pocket Option не вернул баланс DEMO-счёта. "
+                            "Сделка не отправлена."
+                        )
+                    self._stop.wait(3)
+                    continue
+
                 direction = confirm["signal"]
                 trade_id, opened = (
                     client.buy(state["asset"], state["stake"], state["expiry_seconds"], check_win=False)
