@@ -63,7 +63,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
     if len(rows) <= min_history + 2:
         return empty
 
-    timeframe_seconds = {"5s": 5, "15s": 15, "30s": 30, "1m": 60}.get(timeframe, 60)
+    timeframe_seconds = {"5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60}.get(timeframe, 60)
     # One candle to expiry, then the same 60-second cooldown as the live agent.
     cooldown_bars = max(1, int((timeframe_seconds + 60 + timeframe_seconds - 1) // timeframe_seconds))
     start = min_history - 1
