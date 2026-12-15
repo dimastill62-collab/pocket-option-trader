@@ -403,6 +403,7 @@ class PocketOptionWebSocketClient:
                     sample_shapes[source_name].append({
                         "type":type(sample).__name__,
                         "length":len(sample),
+                        "values":[str(value)[:48] for value in sample[:4]],
                         "items":[
                             {"type":type(value).__name__,"length":len(value) if isinstance(value,(list,tuple,dict,str)) else None}
                             for value in sample[:8]
