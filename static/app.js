@@ -188,7 +188,7 @@ async function loadDashboard(){
  source.onerror=()=>{
   $("updatedAt").textContent="Reconnecting…";
   $("signalState").textContent="RECONNECTING";
-  setConnection(false,"Восстанавливаем WebSocket");
+  setConnection(false,"Восстанавливаем поток котировок · брокерский WS на сервере");
  };
 }
 
