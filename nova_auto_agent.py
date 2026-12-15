@@ -793,7 +793,6 @@ class DemoAutoAgent:
                         payout = float(market.get("payout")) if market.get("payout") is not None else None
                     except (TypeError, ValueError):
                         payout = None
-                    payout_bonus = min(max(payout or 0.0, 0.0), 100.0) / 20.0
                     batch_candidates.append({
                         "asset": symbol, "name": market.get("name", symbol),
                         "asset_type": market.get("assetType", "FOREX"),
@@ -805,7 +804,7 @@ class DemoAutoAgent:
                         "validation": validation,
                         "live_win_rate": live_row.get("win_rate") if live_row else None,
                         "live_resolved_trades": live_resolved,                        "price": signal.get("price"), "candleTime": signal.get("candleTime"),
-                        "rank": round(score + payout_bonus, 2)
+                        "rank": round(score, 2)
                     })
                 except Exception as exc:
                     logger.warning("Auto-scan failed for %s %s: %s", symbol, timeframe, str(exc)[:220])
