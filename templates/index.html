@@ -150,8 +150,8 @@
         <div class="agent-message" id="agentAccuracy">WALK-FORWARD OOS · ожидаем данные истории</div>
         <div class="agent-history" id="agentHistory"><span class="muted">История автоматических сделок появится здесь.</span></div>
         <div class="agent-performance">
-          <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">SQLITE</span><button class="outline-button" id="exportAgentHistory" type="button">ЭКСПОРТ ИСТОРИИ ↓</button></div>
-          <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. Хранится в памяти до перезапуска сервиса.</span></div>
+          <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">JSON / TEMPORARY</span><button class="outline-button" id="exportAgentHistory" type="button">ЭКСПОРТ ИСТОРИИ ↓</button></div>
+          <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. JSON-файл без SQLite; на бесплатном диске Render история может очищаться после перезапуска или нового деплоя.</span></div>
         </div>
         <p class="agent-safety">ЕДИНЫЙ ЦИКЛ: автопилот проверяет весь каталог Forex + OTC партиями по 12 активов на шести таймфреймах: 5s, 10s, 15s, 30s, 45s и 1m. Лучший кандидат выбирается только после полного прохода каталога; перед ордером котировки и все 50 факторов проверяются повторно. Вход: минимум 40 из 50 доступных факторов за одно направление, максимум 5 против; минимум 40 факторов должны быть доступны. 10 факторов, зависящих от объёма (VWMA, MFI и 8 volume/money-flow), отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Исторический walk-forward фильтр требует не менее 85% на 30+ исходах; это не обещание будущей доходности. Лимиты: выбранное количество сделок (1–20) • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
       </section>
