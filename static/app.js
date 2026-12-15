@@ -204,7 +204,7 @@ async function scan(){
    b.textContent="SCANNING "+Math.min(offset+1,total||119)+"/"+(total||"…");
    let d;
    try{
-    d=await scanPage("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=1");
+    d=await scanPage("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=2");
    }catch(pageError){
     const failed=assets[offset];
     if(!failed)throw pageError;
