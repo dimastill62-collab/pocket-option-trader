@@ -270,22 +270,31 @@ class PocketOptionWebSocketClient:
             if rows and not self.last_error:
                 self.feed_ready = True
                 self.connected = True
+            parsed = 0
+            samples = []
             for row in rows:
                 symbol = price = stamp = None
                 if isinstance(row, dict):
                     symbol = row.get("asset") or row.get("symbol") or row.get("active")
-                    price = row.get("price", row.get("value"))
+                    price = row.get("price", row.get("value", row.get("close")))
                     stamp = row.get("timestamp", row.get("time"))
                 elif isinstance(row, (list, tuple)) and len(row) >= 2:
                     symbol = row[0]
+                    # Broker stream variants: [asset, price, timestamp],
+                    # [asset, timestamp, price], or [asset, [timestamp, price]].
+                    values = row[1] if isinstance(row[1], (list, tuple)) else row[1:]
                     try:
-                        a = float(row[1])
-                        b = float(row[2]) if len(row) > 2 else None
-                        if b is not None and a > 1_000_000_000:
-                            stamp, price = a, b
+                        if len(values) >= 2:
+                            a, b = float(values[0]), float(values[1])
+                            if a > 1_000_000_000:
+                                stamp, price = a, b
+                            elif b > 1_000_000_000:
+                                price, stamp = a, b
+                            else:
+                                price, stamp = a, b
                         else:
-                            price, stamp = a, b
-                    except (TypeError, ValueError):
+                            price = float(values[0])
+                    except (TypeError, ValueError, IndexError):
                         pass
                 try:
                     if symbol is not None and price is not None:
@@ -293,9 +302,21 @@ class PocketOptionWebSocketClient:
                         t = float(stamp or time.time())
                         if t > 10**12:
                             t /= 1000
-                        self._ticks[str(symbol)].append((t, p))
+                        if p > 0 and t > 0:
+                            key = self.normalize_symbol(symbol)
+                            self._ticks[key].append((t, p))
+                            parsed += 1
                 except (TypeError, ValueError):
                     pass
+                if len(samples) < 2:
+                    if isinstance(row, dict):
+                        samples.append({"keys": list(row.keys())[:10]})
+                    elif isinstance(row, (list, tuple)):
+                        samples.append([type(v).__name__ for v in row[:4]])
+                    else:
+                        samples.append(type(row).__name__)
+            if rows:
+                logger.warning("PO updateStream parsed: rows=%s ticks=%s samples=%s", len(rows), parsed, samples)
         elif name in ("updateHistoryNewFast", "updateHistory", "history", "history/success",
                       "loadHistoryPeriod", "loadHistoryPeriodFast"):
             self._store_history(data)
