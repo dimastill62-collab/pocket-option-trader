@@ -44,6 +44,35 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(b - a == 15 for a, b in zip(stamps, stamps[1:])))
         self.assertEqual(stamps[-1], first_end)
 
+    async def test_history_parser_merges_large_history_and_short_candles_arrays(self):
+        import threading
+
+        client = object.__new__(PocketOptionWebSocketClient)
+        client.history = {}
+        client.history_waiters = {}
+        client.lock = threading.RLock()
+
+        def candle(stamp):
+            return {
+                "time": stamp, "open": 1.0, "high": 1.1,
+                "low": 0.9, "close": 1.0, "volume": 0.0,
+            }
+
+        large_history = [candle(stamp) for stamp in range(1000, 1130)]
+        short_candles = [candle(stamp) for stamp in range(1127, 1130)]
+        client._store_history({
+            "asset": "EURUSD_otc",
+            "period": 60,
+            "history": large_history,
+            "candles": short_candles,
+        })
+
+        rows = client.history[("EURUSD_otc", 60)]
+        self.assertEqual(len(rows), 130)
+        self.assertEqual(rows[0]["time"], 1000)
+        self.assertEqual(rows[-1]["time"], 1129)
+        self.assertEqual([row["time"] for row in rows], sorted({row["time"] for row in rows}))
+
     async def test_pagination_stops_when_broker_ignores_older_anchor(self):
         client = object.__new__(PocketOptionWebSocketClient)
         client.is_connected = lambda: True
