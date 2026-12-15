@@ -842,7 +842,7 @@ class DemoAutoAgent:
                                 candidate["timeframe"] + " · " + candidate["signal"] +
                                 " · " + str(candidate.get("buy_votes")) + "/50 BUY · " +
                                 str(candidate.get("sell_votes")) + "/50 SELL · " +
-                                ("OOS PASS " + str(candidate["validation"].get("win_rate")) + "%") if candidate["validation"].get("status") == "PASS" else "OOS: мало исторических исходов; текущие фильтры сигнала обязательны." 
+                                (("OOS PASS " + str(candidate["validation"].get("win_rate")) + "%") if candidate["validation"].get("status") == "PASS" else "OOS: мало исторических исходов; текущие фильтры сигнала обязательны.") 
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
