@@ -105,7 +105,13 @@ function renderAgentState(data) {
     result.className = String(item.status || "").toLowerCase();
     const right = document.createElement("span");
     right.textContent = item.time ? new Date(item.time).toLocaleTimeString() : "";
-    row.append(left, result, right);
+    const balance = document.createElement("small");
+    const before = item.balance_before;
+    const after = item.balance_after;
+    const money = value => value == null ? "—" : "$" + Number(value).toFixed(2);
+    balance.className = "agent-history-balance";
+    balance.textContent = "Баланс: " + money(before) + (after == null ? " → ожидаем" : " → " + money(after));
+    row.append(left, result, right, balance);
     history.appendChild(row);
   });
 }
