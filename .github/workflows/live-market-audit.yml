@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: nova-pocketoption-live-audit
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   live-audit:
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run read-only Pocket Option audit (4 agent timeframes × full market catalog)
+      - name: Run read-only Pocket Option audit (6 timeframes × full market catalog, bounded concurrency)
         env:
           NOVA_BASE_URL: https://nova-pocketoption.onrender.com
         run: python scripts/live_market_audit.py
