@@ -63,7 +63,7 @@ class IndicatorEngineTests(unittest.TestCase):
         self.assertEqual(result["factors"][46]["vote"], expected)
 
     def test_insufficient_closed_candles_never_produce_entry(self):
-        result = DemoAutoAgent._quality_signal(self.make_rows(count=119))
+        result = DemoAutoAgent._quality_signal(self.make_rows(count=49))
         self.assertEqual(result["signal"], "WAIT")
         self.assertEqual(result["available_factors"], 0)
 
