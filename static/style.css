@@ -56,3 +56,127 @@
 .factor-row b{font:7px var(--mono);letter-spacing:.3px}
 .factor-row.buy b{color:#5be0ac}.factor-row.sell b{color:#ff8493}.factor-row.neutral b{color:#c0a76e}.factor-row.unavailable b{color:#77869a}
 @media(max-width:600px){.factor-list{grid-template-columns:1fr}.factor-panel{max-height:360px}}
+
+
+/* NOVA AURORA GLASS — visual refresh */
+:root{
+  --bg:#080914;--panel:#111326;--panel2:#0d1020;--line:rgba(160,151,255,.16);
+  --muted:#9295b2;--text:#f1f0ff;--green:#66f2c0;--red:#ff789d;--blue:#9b9cff;
+  --aurora-violet:#9b72ff;--aurora-cyan:#56e5ee;--aurora-pink:#f18bce;
+}
+body{
+  background:
+    radial-gradient(ellipse at 76% 3%,rgba(117,74,255,.18),transparent 32%),
+    radial-gradient(ellipse at 18% 34%,rgba(42,179,207,.10),transparent 30%),
+    radial-gradient(ellipse at 82% 82%,rgba(210,86,187,.08),transparent 28%),
+    #080914;
+  color:var(--text);
+}
+body:before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.22;
+  background-image:linear-gradient(rgba(176,169,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(176,169,255,.045) 1px,transparent 1px);
+  background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 78%);
+}
+.sidebar{
+  background:linear-gradient(180deg,rgba(16,17,39,.96),rgba(9,11,25,.98));
+  border-right:1px solid rgba(164,151,255,.17);backdrop-filter:blur(22px);
+}
+.brand{letter-spacing:2.5px}.brand-mark{
+  border:1px solid rgba(153,129,255,.5);
+  background:linear-gradient(145deg,rgba(126,91,255,.24),rgba(58,218,229,.12));
+  box-shadow:0 0 24px rgba(130,99,255,.22),inset 0 0 14px rgba(105,219,235,.1);
+}
+.brand-mark i{background:linear-gradient(180deg,#7df3dc,#a17bff)}
+.side-link{border:1px solid transparent;transition:all .2s ease}
+.side-link:hover{background:rgba(131,111,255,.10);color:#e6e0ff;border-color:rgba(153,132,255,.18)}
+.side-link.active{
+  color:#dcd4ff;background:linear-gradient(100deg,rgba(130,94,255,.22),rgba(67,208,222,.08));
+  border:1px solid rgba(160,137,255,.34);box-shadow:inset 3px 0 #a58bff,0 7px 24px rgba(97,75,210,.10);
+}
+.connection-card{
+  background:linear-gradient(135deg,rgba(112,82,210,.15),rgba(39,175,185,.07));
+  border-color:rgba(151,135,255,.25);box-shadow:inset 0 1px rgba(255,255,255,.04);
+}
+.connection-tag{color:#a7f2df;border-color:rgba(91,227,204,.3);background:rgba(52,190,171,.08)}
+.main{position:relative}
+.topbar{border-color:rgba(164,151,255,.13)}
+.live-status{color:#8af0d1}
+.page-heading h1{font-size:clamp(30px,3vw,43px);letter-spacing:-1.8px}
+.page-heading h1 em{
+  background:linear-gradient(100deg,#7debd9 0%,#a68aff 48%,#f29bd3 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 18px rgba(153,115,255,.22));
+}
+.eyebrow{color:#a9a0ff}
+.eyebrow span,.tiny-dot,.pulse.ok,.live-status i,.feed-label i{
+  background:#7cebd1;box-shadow:0 0 12px rgba(103,244,212,.7)
+}
+.market-counter strong{background:linear-gradient(110deg,#fff,#b8b2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel{
+  background:linear-gradient(145deg,rgba(24,25,51,.88),rgba(13,16,34,.94));
+  border:1px solid rgba(157,145,255,.18);border-radius:15px;
+  box-shadow:0 18px 55px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.045);
+  backdrop-filter:blur(18px);
+}
+.chart-panel{position:relative;overflow:hidden}
+.chart-panel:before,.signal-panel:before{
+  content:"";position:absolute;pointer-events:none;inset:0 0 auto;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(130,230,235,.65),rgba(174,139,255,.8),transparent)
+}
+.asset-icon{
+  background:linear-gradient(145deg,rgba(124,97,255,.28),rgba(54,201,207,.13));
+  border-color:rgba(160,140,255,.35);color:#c6c0ff;box-shadow:0 0 22px rgba(130,100,255,.15)
+}
+.price-strip{border-color:rgba(161,150,255,.13)}
+.price-strip strong{color:#fff}
+.price-strip>div:first-child span{color:#81ead0}
+select,.asset-search,.agent-key-row input,.agent-stake-control input,.agent-stake-control select{
+  background:rgba(9,12,29,.78);border-color:rgba(153,143,255,.23);color:#e7e4ff
+}
+select:focus,.asset-search:focus-within,.agent-key-row input:focus,.agent-stake-control input:focus{border-color:#9a83ff;box-shadow:0 0 0 3px rgba(143,112,255,.12)}
+.signal-panel{position:relative;overflow:hidden}
+.signal-orb{
+  background:radial-gradient(circle at 35% 25%,rgba(176,145,255,.32),rgba(42,40,83,.78) 55%,#12152b);
+  border-color:rgba(166,143,255,.52);color:#d2c7ff;box-shadow:0 0 40px rgba(139,103,255,.22),inset 0 0 20px rgba(255,255,255,.06)
+}
+.signal-orb.buy{background:radial-gradient(circle at 35% 25%,#69f2ce,#145e58 65%,#102b35);border-color:#63e8ca;box-shadow:0 0 35px rgba(67,235,191,.24)}
+.signal-orb.sell{background:radial-gradient(circle at 35% 25%,#ff9cbd,#773653 65%,#31172e);border-color:#ff8eb7;box-shadow:0 0 35px rgba(255,105,164,.22)}
+.signal-state{color:#c4b7ff;border-color:rgba(163,139,255,.4);background:rgba(131,103,255,.12)}
+.confidence-track{background:rgba(164,151,255,.14)}
+.confidence-track i{background:linear-gradient(90deg,#50dfc7,#927dff,#e28ed3);box-shadow:0 0 14px rgba(152,121,255,.4)}
+.signal-stats div,.scan-metrics div,.agent-stat{
+  background:rgba(8,11,27,.58);border-color:rgba(153,143,255,.15)
+}
+.primary-button,.agent-start{
+  background:linear-gradient(105deg,#65e8cf 0%,#8e91ff 52%,#d28de8 100%);
+  color:#101126;box-shadow:0 8px 26px rgba(131,111,255,.22),inset 0 1px rgba(255,255,255,.5);
+  transition:transform .18s ease,filter .18s ease,box-shadow .18s ease
+}
+.primary-button:hover,.agent-start:hover{transform:translateY(-1px);filter:brightness(1.08);box-shadow:0 12px 30px rgba(131,111,255,.32)}
+.outline-button{color:#c4bbff;background:linear-gradient(100deg,rgba(130,99,255,.16),rgba(70,205,211,.07));border-color:rgba(159,139,255,.36)}
+.outline-button:hover{background:rgba(137,113,255,.23)}
+.asset-row:hover,.asset-row.selected{background:linear-gradient(90deg,rgba(130,99,255,.14),rgba(67,207,207,.06))}
+.asset-type{color:#b5aaff}.asset-status{color:#80edce}
+.count-pill{color:#c3bbff;background:rgba(129,104,255,.13);border-color:rgba(159,137,255,.3)}
+.method-tags span{border-color:rgba(153,143,255,.22);background:rgba(132,111,255,.07)}
+.agent-section{position:relative;overflow:hidden}
+.agent-section:after{
+  content:"";position:absolute;right:-120px;top:-190px;width:360px;height:360px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(132,100,255,.16),rgba(77,211,213,.06) 48%,transparent 70%)
+}
+.agent-badge{color:#d2c4ff;border-color:rgba(161,137,255,.35);background:rgba(128,100,255,.12)}
+.agent-badge.ok{color:#82f0d0;border-color:rgba(91,226,191,.35);background:rgba(60,203,170,.10)}
+.agent-message{background:rgba(9,13,30,.68);border-color:rgba(153,143,255,.18)}
+.agent-stop{background:rgba(255,94,143,.12);border-color:rgba(255,115,158,.35);color:#ff9fbd}
+.factor-row{background:rgba(8,11,27,.65);border-color:rgba(153,143,255,.13)}
+.reason{background:rgba(120,101,255,.09);border-color:rgba(153,143,255,.18)}
+footer{color:#747894}
+@keyframes auroraDrift{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-10px,0)}}
+.brand-mark{animation:auroraDrift 6s ease-in-out infinite}
+@media(max-width:600px){
+  body:before{background-size:30px 30px}
+  .page-heading h1{font-size:29px}
+  .panel{border-radius:12px}
+  .topbar{border-bottom-color:rgba(164,151,255,.13)}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
