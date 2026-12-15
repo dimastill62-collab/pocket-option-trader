@@ -393,6 +393,23 @@ class PocketOptionWebSocketClient:
             period = 60
         key = (str(symbol), int(period))
 
+        sample_shapes = {}
+        for source_name, candidates in candidate_sets:
+            sample_shapes[source_name] = []
+            for sample in candidates[:3]:
+                if isinstance(sample, dict):
+                    sample_shapes[source_name].append({"type":"dict","keys":list(sample.keys())[:12]})
+                elif isinstance(sample, (list, tuple)):
+                    sample_shapes[source_name].append({
+                        "type":type(sample).__name__,
+                        "length":len(sample),
+                        "items":[
+                            {"type":type(value).__name__,"length":len(value) if isinstance(value,(list,tuple,dict,str)) else None}
+                            for value in sample[:8]
+                        ]
+                    })
+                else:
+                    sample_shapes[source_name].append({"type":type(sample).__name__})
         by_timestamp = {}
         parsed_counts = {}
         for source_name, candidates in candidate_sets:
@@ -406,6 +423,8 @@ class PocketOptionWebSocketClient:
             type(data).__name__, shape, parsed_counts, len(candles),
             idx, str(symbol)[:40], period
         )
+        if not candles:
+            logger.warning("PO history sample structure: %s", sample_shapes)
         if not candles:
             return
 
