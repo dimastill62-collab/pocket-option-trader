@@ -11,13 +11,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 logger = logging.getLogger("nova.auto_agent")
 from datetime import datetime, timezone
 from trade_stats import TradeStatsStore
-from signal_accuracy import walk_forward_validate
 
 ENTRY_DELAY_SECONDS = 10
 MIN_CLOSED_CANDLES = 50
 MIN_QUALITY_SCORE = 80  # indicator confluence score; not a probability or win rate
-MIN_VALIDATED_WIN_RATE = 85.0
-MIN_VALIDATED_TRADES = 30
 
 TIMEFRAME_SECONDS = {
     "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60,
@@ -48,7 +45,7 @@ class DemoAutoAgent:
             "last_signal": None, "last_candle": None, "last_trade_at": None,
             "last_message": "Агент остановлен. Нужна авторизованная DEMO-сессия.",
             "history": [], "started_at": None, "first_entry_due_at": None, "first_entry_pending": False,
-            "auto_select": False, "stake": 1.0, "scan_offset": 0, "scanned_markets": 0,
+            "auto_select": False, "stake": 1.0, "scan_timeframes": list(AUTO_SCAN_TIMEFRAMES), "scan_offset": 0, "scanned_markets": 0,
             "scan_cycle_signature": None, "scan_cycle_scanned": 0,
             "scan_cycle_asset_offset": 0, "scan_cycle_market_count": 0,
             "scan_cycle_candidates": [], "scan_cycle_accuracy": {"pass": 0, "weak": 0, "insufficient": 0},
@@ -73,11 +70,19 @@ class DemoAutoAgent:
         data["performance_storage"] = self._stats_store.status
         return data
 
-    def start(self, asset="AUTO", timeframe="AUTO", stake=1.0, auto_select=True, max_trades=5, profit_target=5.0):
+    def start(self, asset="AUTO", timeframe="AUTO", stake=1.0, auto_select=True, max_trades=5, profit_target=5.0, selected_timeframes=None):
         if auto_select:
+            chosen = selected_timeframes if selected_timeframes is not None else AUTO_SCAN_TIMEFRAMES
+            if not isinstance(chosen, (list, tuple, set)):
+                raise ValueError("Выбери один или несколько таймфреймов.")
+            selected_timeframes = tuple(dict.fromkeys(str(x) for x in chosen))
+            if not selected_timeframes or any(x not in AUTO_SCAN_TIMEFRAMES for x in selected_timeframes):
+                raise ValueError("Выбери минимум один таймфрейм из 5s, 10s, 15s, 30s, 45s, 1m.")
             asset, timeframe = "AUTO", "AUTO"
         elif timeframe not in AUTO_SCAN_TIMEFRAMES:
             raise ValueError("Для агента доступны таймфреймы от 5 секунд до 1 минуты.")
+        else:
+            selected_timeframes = (timeframe,)
         try:
             stake = round(float(stake), 2)
         except (TypeError, ValueError):
@@ -117,7 +122,7 @@ class DemoAutoAgent:
             self._state = self._fresh_state()
             self._state.update({
                 "running": True, "asset": asset, "timeframe": timeframe,
-                "auto_select": bool(auto_select), "stake": stake, "max_trades": max_trades,
+                "auto_select": bool(auto_select), "scan_timeframes": list(selected_timeframes), "stake": stake, "max_trades": max_trades,
                 "daily_loss_limit": round(stake * 5.0, 2), "profit_target": profit_target,
                 "expiry_seconds": None if auto_select else TIMEFRAME_SECONDS[timeframe],
                 "started_at": datetime.now(timezone.utc).isoformat(),
@@ -753,6 +758,8 @@ class DemoAutoAgent:
                                   {"pass": 0, "weak": 0, "insufficient": 0})
 
         batch = markets[offset:offset + batch_size]
+        with self._lock:
+            scan_timeframes = tuple(self._state.get("scan_timeframes") or AUTO_SCAN_TIMEFRAMES)
         batch_candidates = []
         scanned = 0
         accuracy_counts = {"pass": 0, "weak": 0, "insufficient": 0}
@@ -760,7 +767,7 @@ class DemoAutoAgent:
             if self._stop.is_set():
                 break
             symbol = market["symbol"]
-            for timeframe in AUTO_SCAN_TIMEFRAMES:
+            for timeframe in scan_timeframes:
                 if self._stop.is_set():
                     break
                 scanned += 1
@@ -862,10 +869,7 @@ class DemoAutoAgent:
                         continue
 
                 if state.get("auto_select"):
-                    if first_entry_check:
-                        candidate, scanned = self._scan_initial_m1()
-                    else:
-                        candidate, scanned = self._scan_best_market()
+                    candidate, scanned = self._scan_best_market()
                     if self._stop.is_set():
                         break
                     if not candidate:
@@ -897,7 +901,7 @@ class DemoAutoAgent:
                                 candidate["timeframe"] + " · " + candidate["signal"] +
                                 " · " + str(candidate.get("buy_votes")) + "/50 BUY · " +
                                 str(candidate.get("sell_votes")) + "/50 SELL · " +
-                                (("OOS PASS " + str(candidate["validation"].get("win_rate")) + "%") if candidate["validation"].get("status") == "PASS" else "OOS: мало исторических исходов; текущие фильтры сигнала обязательны.") 
+                                "Только подтверждение 50 индикаторов."
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
