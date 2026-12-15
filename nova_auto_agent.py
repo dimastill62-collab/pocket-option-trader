@@ -925,6 +925,8 @@ class DemoAutoAgent:
                     state = self.snapshot()
 
                 signal = self._quality_signal(rows)
+                validation = {"status": "INDICATORS_ONLY", "win_rate": None,
+                              "wins": 0, "losses": 0, "required_side": signal.get("signal")}
                 # Entry is decided by the current 50-factor confluence only.
                 # Historical win-rate / walk-forward checks are intentionally disabled.
                     live_row = next((x for x in self._stats_store.summary(limit=500)
