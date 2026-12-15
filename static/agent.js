@@ -64,13 +64,13 @@ function renderAgentState(data) {
   }
 
   const perfStorage = agentEl("performanceStorage");
-  if (perfStorage) perfStorage.textContent = data.performance_storage || "SESSION MEMORY";
+  if (perfStorage) perfStorage.textContent = data.performance_storage || "SQLITE";
   const perf = agentEl("agentPerformance");
   if (perf) {
     perf.innerHTML = "";
     const stats = data.performance || [];
     if (!stats.length) {
-      perf.textContent = "Пока нет результатов. Статистика хранится в памяти текущего процесса и сбрасывается при перезапуске сервиса.";
+      perf.textContent = data.performance_storage === "SQLITE_PERSISTENT_PATH" ? "Пока нет рассчитанных DEMO-сделок. История будет храниться на подключённом постоянном диске." : "Пока нет рассчитанных DEMO-сделок. Локальная SQLite-база на бесплатном диске Render может очищаться при перезапуске или новом деплое.";
     } else {
       stats.forEach(item => {
         const row = document.createElement("div");
@@ -169,3 +169,11 @@ agentEl("interval").addEventListener("change", () => {
 
 setInterval(refreshAgentStatus, 10000);
 refreshAgentStatus();
+
+
+const exportHistoryButton = agentEl("exportAgentHistory");
+if (exportHistoryButton) {
+  exportHistoryButton.addEventListener("click", () => {
+    window.location.href = "/api/agent/history.json";
+  });
+}
