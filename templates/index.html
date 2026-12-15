@@ -149,7 +149,7 @@
         <div class="agent-message" id="agentAccuracy">WALK-FORWARD OOS · ожидаем данные истории</div>
         <div class="agent-history" id="agentHistory"><span class="muted">История автоматических сделок появится здесь.</span></div>
         <div class="agent-performance">
-          <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">SESSION MEMORY</span></div>
+          <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">SQLITE</span><button class="outline-button" id="exportAgentHistory" type="button">ЭКСПОРТ ИСТОРИИ ↓</button></div>
           <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. Хранится в памяти до перезапуска сервиса.</span></div>
         </div>
         <p class="agent-safety">Сканирование идёт партиями по 12 Forex/OTC-активов на четырёх таймфреймах: 5s, 15s, 30s и 1m; каталог обходится по кругу. Вход: минимум 40 из 50 доступных факторов за одно направление, максимум 5 против; минимум 40 факторов должны быть доступны. 10 факторов, зависящих от объёма (VWMA, MFI и 8 volume/money-flow), отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Исторический walk-forward фильтр требует не менее 85% на 30+ исходах; это не обещание будущей доходности. Лимиты: выбранное количество сделок (1–20) • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
@@ -163,6 +163,6 @@
     </main>
   </div>
   <script src="/static/app.js?v=4"></script>
-  <script src="/static/agent.js?v=4"></script>
+  <script src="/static/agent.js?v=5"></script>
 </body>
 </html>
