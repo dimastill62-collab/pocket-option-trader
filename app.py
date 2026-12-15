@@ -703,9 +703,17 @@ def scan_api():
                     row for row in rows
                     if int(row["time"]) + seconds <= time.time()
                 ]
+                # Some Pocket Option short-timeframe responses contain only ~80 recent bars.
+                # Retry with broker-paginated history only when the normal window is insufficient.
+                if len(closed_rows) < 120:
+                    rows = get_candles(item["symbol"], interval, 300, deep=True)
+                    closed_rows = [
+                        row for row in rows
+                        if int(row["time"]) + seconds <= time.time()
+                    ]
                 if len(closed_rows) < 120:
                     raise RuntimeError(
-                        "Недостаточно закрытых свечей для 50-факторного анализа: " + str(len(closed_rows)) + "/120"
+                        "Недостаточно закрытых свечей даже после расширенной истории: " + str(len(closed_rows)) + "/120"
                     )
                 last_closed = closed_rows[-1]
                 age = max(0, time.time() - (int(last_closed["time"]) + seconds))
