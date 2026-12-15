@@ -41,7 +41,7 @@ class DemoAutoAgent:
         return {
             "running": False, "mode": "DEMO_ONLY", "asset": None, "timeframe": None,
             "expiry_seconds": None, "max_trades": 5,
-            "daily_loss_limit": 5.0, "max_consecutive_losses": 3,
+            "daily_loss_limit": 5.0, "profit_target": 5.0, "max_consecutive_losses": 3,
             "trades_today": 0, "wins": 0, "losses": 0, "draws": 0,
             "daily_loss": 0.0, "net_profit": 0.0, "consecutive_losses": 0, "open_trade": None,
             "last_signal": None, "last_candle": None, "last_trade_at": None,
@@ -72,7 +72,7 @@ class DemoAutoAgent:
         data["performance_storage"] = self._stats_store.status
         return data
 
-    def start(self, asset="AUTO", timeframe="AUTO", stake=1.0, auto_select=True, max_trades=5):
+    def start(self, asset="AUTO", timeframe="AUTO", stake=1.0, auto_select=True, max_trades=5, profit_target=5.0):
         if auto_select:
             asset, timeframe = "AUTO", "AUTO"
         elif timeframe not in AUTO_SCAN_TIMEFRAMES:
@@ -83,6 +83,12 @@ class DemoAutoAgent:
             raise ValueError("Укажи корректную сумму сделки в USD.")
         if not 1.0 <= stake <= 100.0:
             raise ValueError("Сумма одной DEMO-сделки должна быть от $1 до $100.")
+        try:
+            profit_target = round(float(profit_target), 2)
+        except (TypeError, ValueError):
+            raise ValueError("Укажи корректную цель прибыли в USD.")
+        if not 1.0 <= profit_target <= 1000.0:
+            raise ValueError("Цель прибыли должна быть от $1 до $1000.")
         try:
             max_trades = int(max_trades)
         except (TypeError, ValueError):
@@ -111,7 +117,7 @@ class DemoAutoAgent:
             self._state.update({
                 "running": True, "asset": asset, "timeframe": timeframe,
                 "auto_select": bool(auto_select), "stake": stake, "max_trades": max_trades,
-                "daily_loss_limit": round(stake * 5.0, 2),
+                "daily_loss_limit": round(stake * 5.0, 2), "profit_target": profit_target,
                 "expiry_seconds": None if auto_select else TIMEFRAME_SECONDS[timeframe],
                 "started_at": datetime.now(timezone.utc).isoformat(),
                 "first_entry_due_at": time.time() + ENTRY_DELAY_SECONDS,
@@ -1097,6 +1103,7 @@ class DemoAutoAgent:
                         (" · P/L $" + format(profit, ".2f") if profit is not None else
                          ". Брокер не вернул P/L; применён консервативный учёт.")
                     )
+                    hit_profit_target = self._state["net_profit"] >= self._state["profit_target"]
                     hit_loss_limit = self._state["daily_loss"] >= self._state["daily_loss_limit"]
                     hit_loss_streak = self._state["consecutive_losses"] >= self._state["max_consecutive_losses"]
                 self._append_history({
@@ -1123,6 +1130,9 @@ class DemoAutoAgent:
                 except Exception as stats_exc:
                     with self._lock:
                         self._state["last_message"] += " · Не удалось обновить статистику сессии: " + str(stats_exc)[:100]
+                if hit_profit_target:
+                    self.stop("Цель чистой прибыли за сессию достигнута: $" + format(self.snapshot()["net_profit"], ".2f") + " / $" + format(state["profit_target"], ".2f") + ".")
+                    break
                 if hit_loss_limit:
                     self.stop("Достигнут лимит убытка за сессию ($" + format(self.snapshot()["daily_loss"], ".2f") + ").")
                     break
