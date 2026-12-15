@@ -1075,16 +1075,32 @@ class DemoAutoAgent:
                     profit = None
                 if outcome not in ("win", "loss", "draw"):
                     raise RuntimeError("Не удалось однозначно подтвердить результат сделки; агент остановлен.")
-                # Capture the broker balance after the result has settled.
+                # Re-read broker balance briefly after settlement; never fabricate P/L.
                 balance_after = self._read_balance(client)
-                if profit is None:
-                    if outcome == "loss":
-                        loss_amount, profit_for_accounting = state["stake"], -state["stake"]
-                    else:
-                        loss_amount, profit_for_accounting = 0.0, 0.0
-                else:
-                    profit_for_accounting = profit
-                    loss_amount = max(0.0, -profit)
+                for _ in range(5):
+                    if balance_after is not None:
+                        break
+                    if self._stop.wait(1):
+                        break
+                    balance_after = self._read_balance(client)
+
+                # A WIN/LOSS label alone is not enough to update session money.
+                # Keep the trade unresolved and stop if broker P/L or balance is missing.
+                if profit is None or balance_after is None:
+                    missing = []
+                    if profit is None:
+                        missing.append("сумму P/L")
+                    if balance_after is None:
+                        missing.append("баланс после закрытия")
+                    self.stop(
+                        "Результат сделки получен, но Pocket Option не вернул " +
+                        " и ".join(missing) +
+                        ". Сделка оставлена для сверки; цель и прибыль сессии не обновлялись."
+                    )
+                    break
+
+                profit_for_accounting = profit
+                loss_amount = max(0.0, -profit)
 
                 with self._lock:
                     self._state["open_trade"] = None
@@ -1098,10 +1114,11 @@ class DemoAutoAgent:
                         self._state["consecutive_losses"] += 1
                     else:
                         self._state["draws"] += 1
+                        self._state["consecutive_losses"] = 0
                     self._state["last_message"] = (
                         "Результат: " + outcome.upper() +
-                        (" · P/L $" + format(profit, ".2f") if profit is not None else
-                         ". Брокер не вернул P/L; применён консервативный учёт.")
+                        " · P/L $" + format(profit, ".2f") +
+                        " · баланс DEMO $" + format(balance_after, ".2f")
                     )
                     hit_profit_target = self._state["net_profit"] >= self._state["profit_target"]
                     hit_loss_limit = self._state["daily_loss"] >= self._state["daily_loss_limit"]
