@@ -264,3 +264,12 @@ select:focus,.asset-search:focus-within,.agent-key-row input:focus,.agent-stake-
 .reason{background:rgba(62,155,201,.09);border-color:rgba(133,211,244,.18)}
 footer{color:#7895a9}
 @media(prefers-reduced-motion:reduce){.frost-snow,.signal-orb,.signal-orb:after{animation:none!important}}
+
+
+.agent-timeframes{min-width:100%;margin:0;padding:11px 13px;border:1px solid rgba(133,211,244,.23);border-radius:8px;background:rgba(5,22,37,.58)}
+.agent-timeframes legend{padding:0 6px;color:#a5e8ff;font:9px var(--mono);letter-spacing:1px}
+.agent-timeframe-options{display:flex;flex-wrap:wrap;gap:9px 16px}
+.agent-timeframe-options label{display:flex;align-items:center;gap:6px;color:#e7f8ff;font:11px var(--mono);cursor:pointer}
+.agent-timeframe-options input{accent-color:#70dff1;width:14px;height:14px}
+.agent-timeframes>small{display:block;margin-top:8px;color:#8ba9bb;font-size:9px}
+.agent-timeframes input:disabled{opacity:.55}
