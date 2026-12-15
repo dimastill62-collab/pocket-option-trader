@@ -150,7 +150,7 @@ agentEl("agentStart").addEventListener("click", async () => {
   } catch (error) {
     agentEl("agentMessage").textContent = error.message;
   } finally {
-    button.textContent = "ЗАПУСТИТЬ DEMO-АГЕНТА";
+    button.textContent = "ЗАПУСТИТЬ АВТОПИЛОТ + АВТОТРЕЙДЕР";
     await refreshAgentStatus();
   }
 });
