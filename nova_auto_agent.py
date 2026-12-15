@@ -137,7 +137,7 @@ class DemoAutoAgent:
 
     @staticmethod
     def _read_balance(client):
-        """Read the broker-reported account balance; unavailable balance must not block a DEMO trade."""
+        """Read only the broker-reported balance; missing values are treated as unavailable."""
         try:
             value = float(client.balance())
             return round(value, 2) if value >= 0 else None
