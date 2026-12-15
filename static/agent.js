@@ -30,6 +30,8 @@ function renderAgentState(data) {
   agentEl("agentTrades").textContent = (data.trades_today || 0) + " / " + (data.max_trades || 10);
   agentEl("agentResults").textContent = (data.wins || 0) + " / " + (data.losses || 0) + " / " + (data.draws || 0);
   agentEl("agentLoss").textContent = "$" + Number(data.daily_loss || 0).toFixed(2) + " / $" + Number(data.daily_loss_limit || 5).toFixed(2);
+  const profitProgress = agentEl("agentProfitProgress");
+  if (profitProgress) profitProgress.textContent = "$" + Number(data.net_profit || 0).toFixed(2) + " / $" + Number(data.profit_target || 5).toFixed(2);
   const details = [];
   details.push("КОТИРОВКИ: " + (data.market_data_connected ? "ПОДКЛЮЧЕНЫ" : "НЕТ СОЕДИНЕНИЯ"));
   details.push("БРОКЕР: " + (data.broker_connected ? "ПОДКЛЮЧЕН" : "НЕТ СОЕДИНЕНИЯ"));
@@ -137,13 +139,18 @@ agentEl("agentStart").addEventListener("click", async () => {
   button.textContent = "ПРОВЕРКА DEMO…";
   try {
     const stake = Number(agentEl("agentStake").value);
+    const profitTarget = Number(agentEl("agentProfitTarget").value);
     if (!Number.isFinite(stake) || stake < 1 || stake > 100) {
       throw new Error("Сумма сделки должна быть от $1 до $100.");
+    }
+    if (!Number.isFinite(profitTarget) || profitTarget < 1 || profitTarget > 1000) {
+      throw new Error("Цель прибыли должна быть от $1 до $1000.");
     }
     await agentRequest("/api/agent/start", "POST", {
       asset: "AUTO",
       timeframe: "AUTO",
       stake,
+      profit_target: profitTarget,
       max_trades: Number(agentEl("agentMaxTrades").value),
       auto_select: true
     });
