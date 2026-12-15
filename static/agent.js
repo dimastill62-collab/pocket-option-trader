@@ -50,22 +50,22 @@ function renderAgentState(data) {
   agentEl("agentStart").disabled = !!data.running || !demo;
   agentEl("agentStop").disabled = !data.running;
   const best = data.best_candidate;
-  const validation = best && best.validation;
+  const selected = (data.scan_timeframes || ["5s","10s","15s","30s","45s","1m"]).join(" / ");
   agentEl("agentSelection").textContent = best
     ? "AUTO · " + best.asset + " · " + best.timeframe + " · " + best.signal + " · " +
       (best.buy_votes || 0) + "/50 BUY / " + (best.sell_votes || 0) + " SELL · доступно " +
-      (best.available_factors ?? "—") + "/50 · OOS " + validation.win_rate + "% (" +
-      validation.wins + "W/" + validation.losses + "L/" + validation.draws + "D)"
-    : "AUTO · полный поиск Forex + OTC · 5s / 10s / 15s / 30s / 45s / 1m" +
+      (best.available_factors ?? "—") + "/50 · ИНДИКАТОРЫ"
+    : "AUTO · Forex + OTC · таймфреймы: " + selected +
       (data.scan_cycle_market_count ? " · активы " + (data.scan_cycle_asset_offset || 0) + "/" + data.scan_cycle_market_count : "") +
       (data.scan_cycle_scanned ? " · проверок " + data.scan_cycle_scanned : "");
-  const accuracy = data.accuracy_summary || {};
   const accuracyEl = agentEl("agentAccuracy");
   if (accuracyEl) {
-    accuracyEl.textContent = "WALK-FORWARD OOS · PASS " + (accuracy.pass || 0) +
-      " · WEAK " + (accuracy.weak || 0) + " · МАЛО ДАННЫХ " + (accuracy.insufficient || 0) +
-      " · минимум 30 разрешённых OOS-исходов; DRAW исключается; оценка по следующей закрытой свече, не гарантия реального WIN RATE";
+    accuracyEl.textContent = "ТОЛЬКО ИНДИКАТОРЫ · 50 факторов · минимум 40 доступных · 40+ голосов за BUY или SELL · максимум 5 голосов против · повторная проверка через 10 секунд. Исторический win-rate не блокирует вход.";
   }
+  document.querySelectorAll('input[name="agentTimeframe"]').forEach(input => {
+    input.disabled = !!data.running;
+    input.checked = (data.scan_timeframes || ["5s","10s","15s","30s","45s","1m"]).includes(input.value);
+  });
 
   const perfStorage = agentEl("performanceStorage");
   const storageConfigured = data.performance_storage === "JSON_CONFIGURED_PATH";
@@ -143,6 +143,8 @@ agentEl("agentStart").addEventListener("click", async () => {
   try {
     const stake = Number(agentEl("agentStake").value);
     const profitTarget = Number(agentEl("agentProfitTarget").value);
+    const selectedTimeframes = Array.from(document.querySelectorAll('input[name="agentTimeframe"]:checked')).map(input => input.value);
+    if (!selectedTimeframes.length) throw new Error("Отметь хотя бы один таймфрейм.");
     if (!Number.isFinite(stake) || stake < 1 || stake > 100) {
       throw new Error("Сумма сделки должна быть от $1 до $100.");
     }
@@ -155,6 +157,7 @@ agentEl("agentStart").addEventListener("click", async () => {
       stake,
       profit_target: profitTarget,
       max_trades: Number(agentEl("agentMaxTrades").value),
+      selected_timeframes: selectedTimeframes,
       auto_select: true
     });
   } catch (error) {
