@@ -836,6 +836,17 @@ def agent_status():
         app.logger.warning("NOVA broker status unavailable: %s", str(exc)[:220])
     return jsonify(state)
 
+@app.get("/api/agent/history.json")
+def agent_history_export():
+    # Export only settled DEMO trades; no credentials or broker session data.
+    history = agent._stats_store.history(limit=5000)
+    payload = json.dumps(history, ensure_ascii=False, indent=2)
+    return Response(
+        payload,
+        mimetype="application/json",
+        headers={"Content-Disposition": 'attachment; filename="nova-demo-trade-history.json"'}
+    )
+
 @app.post("/api/agent/start")
 def agent_start():
     control_key = os.environ.get("NOVA_AGENT_CONTROL_KEY", "").strip()
