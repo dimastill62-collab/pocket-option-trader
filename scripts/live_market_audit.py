@@ -7,6 +7,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -134,10 +135,17 @@ def main():
             "threshold_errors": 0,
             "results": [],
         }
-        for offset, market in enumerate(symbols):
-            symbol = market.get("symbol", f"offset-{offset}")
+        def fetch_market(pair):
+            offset, market = pair
             query = urllib.parse.urlencode({"interval": interval, "offset": offset, "limit": 1})
-            code, payload = get_json("/api/scan?" + query)
+            code, payload = get_json("/api/scan?" + query, timeout=35)
+            return offset, market, code, payload
+
+        # Run a small bounded pool: three concurrent read-only scans reduce
+        # wall time without saturating the single-instance free Render service.
+        with ThreadPoolExecutor(max_workers=3) as scan_pool:
+          for offset, market, code, payload in scan_pool.map(fetch_market, enumerate(symbols)):
+            symbol = market.get("symbol", f"offset-{offset}")
             result_rows = payload.get("results") if isinstance(payload, dict) else None
 
             if code != 200 or not isinstance(result_rows, list) or len(result_rows) != 1:
