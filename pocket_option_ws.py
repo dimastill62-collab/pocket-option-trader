@@ -331,25 +331,30 @@ class PocketOptionWebSocketClient:
             idx = data.get("index")
             symbol = data.get("asset") or data.get("symbol")
             period = data.get("period")
-            candidate_key = next((k for k in ("candles", "history", "data", "result", "items", "values")
-                                  if isinstance(data.get(k), list)), None)
-            candidates = data.get(candidate_key, []) if candidate_key else []
-            shape = {k: (len(v) if isinstance(v, (list, tuple, dict)) else type(v).__name__)
-                     for k, v in list(data.items())[:12]}
+            # Pocket Option can include several parallel history arrays in one
+            # event. The short "candles" array is not necessarily the complete
+            # history array; parse every supported list and merge by timestamp.
+            candidate_sets = [
+                (name, data[name])
+                for name in ("candles", "history", "data", "result", "items", "values")
+                if isinstance(data.get(name), list)
+            ]
+            shape = {
+                k: (len(v) if isinstance(v, (list, tuple, dict, str)) else type(v).__name__)
+                for k, v in list(data.items())[:12]
+            }
         elif isinstance(data, list):
-            idx, symbol, period, candidates = None, None, None, data
-            candidate_key = "root"
-            shape = {"root_len": len(data), "first_type": type(data[0]).__name__ if data else "empty",
-                     "first_len": len(data[0]) if data and isinstance(data[0], (list, tuple, dict)) else None}
+            idx, symbol, period = None, None, None
+            candidate_sets = [("root", data)]
+            shape = {
+                "root_len": len(data),
+                "first_type": type(data[0]).__name__ if data else "empty",
+                "first_len": len(data[0]) if data and isinstance(data[0], (list, tuple, dict)) else None,
+            }
         else:
             logger.warning("PO history payload ignored: type=%s", type(data).__name__)
             return
-        candles = [x for x in (self._parse_candle(v) for v in candidates) if x]
-        logger.warning("PO history decoded: type=%s keys_or_shape=%s candidate_key=%s candidates=%s parsed=%s index=%s symbol=%s period=%s",
-                       type(data).__name__, shape, candidate_key, len(candidates), len(candles),
-                       idx, str(symbol)[:40] if symbol is not None else None, period)
-        if not candles:
-            return
+
         key = None
         if idx is not None:
             meta = self.history_waiters.get(int(idx))
@@ -358,18 +363,37 @@ class PocketOptionWebSocketClient:
                 symbol = symbol or key[0]
                 period = period or key[1]
         if symbol is None:
+            logger.warning(
+                "PO history payload has no asset identity: index=%s keys_or_shape=%s",
+                idx, shape
+            )
             return
         if period is None:
             period = 60
         key = (str(symbol), int(period))
-        candles.sort(key=lambda x: x["time"])
-        # Pocket Option sends a short indexed loadHistoryPeriodFast response
-        # alongside a larger updateHistoryNewFast history packet. Merge by candle
-        # timestamp instead of letting the short response overwrite the full history.
+
+        by_timestamp = {}
+        parsed_counts = {}
+        for source_name, candidates in candidate_sets:
+            parsed = [row for row in (self._parse_candle(value) for value in candidates) if row]
+            parsed_counts[source_name] = len(parsed)
+            for row in parsed:
+                by_timestamp[row["time"]] = row
+        candles = sorted(by_timestamp.values(), key=lambda row: row["time"])
+        logger.warning(
+            "PO history decoded: type=%s keys_or_shape=%s parsed_by_source=%s parsed_unique=%s index=%s symbol=%s period=%s",
+            type(data).__name__, shape, parsed_counts, len(candles),
+            idx, str(symbol)[:40], period
+        )
+        if not candles:
+            return
+
+        # Merge indexed replies and unsolicited history updates so a compact
+        # response cannot replace a larger history already received for the key.
         with self.lock:
-            merged = {x["time"]: x for x in self.history.get(key, [])}
-            merged.update({x["time"]: x for x in candles})
-            self.history[key] = sorted(merged.values(), key=lambda x: x["time"])[-5000:]
+            merged = {row["time"]: row for row in self.history.get(key, [])}
+            merged.update({row["time"]: row for row in candles})
+            self.history[key] = sorted(merged.values(), key=lambda row: row["time"])[-5000:]
             resolved_history = list(self.history[key])
         if idx is not None:
             waiter = self.history_waiters.get(int(idx))
