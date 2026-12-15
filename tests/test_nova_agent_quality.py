@@ -100,11 +100,40 @@ class SignalQualityTests(unittest.TestCase):
         )
         best, scanned = agent._scan_best_market()
         self.assertIsNone(best)
-        self.assertEqual(scanned, 12)
-        self.assertEqual({timeframe for _, timeframe, _, _ in calls}, {"5s", "15s", "30s", "1m"})
+        self.assertEqual(scanned, 18)
+        self.assertEqual({timeframe for _, timeframe, _, _ in calls}, {"5s", "10s", "15s", "30s", "45s", "1m"})
         self.assertEqual({symbol for symbol, _, _, _ in calls}, {"EURUSD", "GBPJPY", "EURUSD_otc"})
         self.assertTrue(all(count == 300 and not deep for _, _, count, deep in calls))
 
+
+    def test_auto_scanner_finishes_full_catalogue_before_selecting_best(self):
+        agent = DemoAutoAgent()
+        calls = []
+        markets = [
+            {"symbol": "FX%02d" % index, "name": "Forex %02d" % index,
+             "assetType": "FOREX", "payout": 90}
+            for index in range(13)
+        ]
+        agent.configure(
+            get_client=lambda: None,
+            get_markets=lambda: markets,
+            get_candles=lambda symbol, timeframe, count, deep=False:
+                calls.append((symbol, timeframe, count, deep)) or [],
+            analyze=lambda rows: {},
+        )
+        best, scanned = agent._scan_best_market()
+        self.assertIsNone(best)
+        self.assertEqual(scanned, 12 * 6)
+        self.assertEqual(agent.snapshot()["scan_cycle_asset_offset"], 12)
+        self.assertEqual(len(calls), 12 * 6)
+
+        best, scanned = agent._scan_best_market()
+        self.assertIsNone(best)
+        self.assertEqual(scanned, 6)
+        state = agent.snapshot()
+        self.assertTrue(state["scan_cycle_complete"])
+        self.assertEqual(state["last_full_scan_combinations"], 13 * 6)
+        self.assertEqual(len(calls), 13 * 6)
 
 if __name__ == "__main__":
     unittest.main()
