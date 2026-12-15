@@ -19,10 +19,11 @@ MIN_VALIDATED_WIN_RATE = 85.0
 MIN_VALIDATED_TRADES = 30
 
 TIMEFRAME_SECONDS = {
-    "5s": 5, "15s": 15, "30s": 30, "1m": 60, "2m": 120,
-    "3m": 180, "5m": 300, "10m": 600, "15m": 900,
+    "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60,
+    "2m": 120, "3m": 180, "5m": 300, "10m": 600, "15m": 900,
     "30m": 1800, "1h": 3600,
 }
+AUTO_SCAN_TIMEFRAMES = ("5s", "10s", "15s", "30s", "45s", "1m")
 
 class DemoAutoAgent:
     def __init__(self):
@@ -47,6 +48,10 @@ class DemoAutoAgent:
             "last_message": "Агент остановлен. Нужна авторизованная DEMO-сессия.",
             "history": [], "started_at": None, "first_entry_due_at": None, "first_entry_pending": False,
             "auto_select": False, "stake": 1.0, "scan_offset": 0, "scanned_markets": 0,
+            "scan_cycle_signature": None, "scan_cycle_scanned": 0,
+            "scan_cycle_asset_offset": 0, "scan_cycle_market_count": 0,
+            "scan_cycle_candidates": [], "scan_cycle_accuracy": {"pass": 0, "weak": 0, "insufficient": 0},
+            "scan_cycle_complete": False, "last_full_scan_combinations": 0,
             "best_candidate": None, "accuracy_summary": {"pass": 0, "weak": 0, "insufficient": 0}
         }
 
@@ -70,7 +75,7 @@ class DemoAutoAgent:
     def start(self, asset="AUTO", timeframe="AUTO", stake=1.0, auto_select=True, max_trades=5):
         if auto_select:
             asset, timeframe = "AUTO", "AUTO"
-        elif timeframe not in ("5s", "15s", "30s", "1m"):
+        elif timeframe not in AUTO_SCAN_TIMEFRAMES:
             raise ValueError("Для агента доступны таймфреймы от 5 секунд до 1 минуты.")
         try:
             stake = round(float(stake), 2)
@@ -614,34 +619,70 @@ class DemoAutoAgent:
             "reason": reason
         }
 
+    @staticmethod
+    def _candles_are_fresh(rows, timeframe):
+        """Reject stale broker history before ranking or submitting an order."""
+        if not rows:
+            return False
+        seconds = TIMEFRAME_SECONDS[timeframe]
+        try:
+            last_close = float(rows[-1]["time"]) + seconds
+            return time.time() - last_close <= max(15, seconds * 3)
+        except (KeyError, TypeError, ValueError):
+            return False
+
     def _scan_best_market(self):
-        """Rotate through TradingView Forex and Pocket Option OTC markets across 5s–1m."""
+        """Scan the complete Forex + OTC catalogue across six broker-native timeframes.
+
+        Work is split into small asset batches. Candidates are accumulated across
+        batches; no asset is eligible for entry until the entire active catalogue
+        has been checked in the current cycle.
+        """
         markets = [m for m in (self._get_markets() or [])
-                   if m.get("assetType") in ("FOREX", "OTC")]
+                   if m.get("assetType") in ("FOREX", "OTC") and m.get("symbol")]
         if not markets:
+            with self._lock:
+                self._state.update({
+                    "scan_offset": 0, "scan_cycle_signature": None,
+                    "scan_cycle_scanned": 0, "scan_cycle_asset_offset": 0,
+                    "scan_cycle_market_count": 0, "scan_cycle_candidates": [],
+                    "scan_cycle_complete": False, "best_candidate": None
+                })
             return None, 0
+
+        signature = "|".join(str(m["symbol"]) for m in markets)
         batch_size = min(12, len(markets))
         with self._lock:
+            if self._state.get("scan_cycle_signature") != signature:
+                self._state.update({
+                    "scan_offset": 0, "scan_cycle_signature": signature,
+                    "scan_cycle_scanned": 0, "scan_cycle_asset_offset": 0,
+                    "scan_cycle_market_count": len(markets), "scan_cycle_candidates": [],
+                    "scan_cycle_accuracy": {"pass": 0, "weak": 0, "insufficient": 0},
+                    "scan_cycle_complete": False, "best_candidate": None
+                })
             offset = int(self._state.get("scan_offset", 0)) % len(markets)
-            self._state["scan_offset"] = (offset + batch_size) % len(markets)
-        batch = [markets[(offset + i) % len(markets)] for i in range(batch_size)]
-        best = None
+            prior_candidates = list(self._state.get("scan_cycle_candidates") or [])
+            prior_scanned = int(self._state.get("scan_cycle_scanned", 0))
+            prior_accuracy = dict(self._state.get("scan_cycle_accuracy") or
+                                  {"pass": 0, "weak": 0, "insufficient": 0})
+
+        batch = markets[offset:offset + batch_size]
+        batch_candidates = []
         scanned = 0
         accuracy_counts = {"pass": 0, "weak": 0, "insufficient": 0}
         for market in batch:
             if self._stop.is_set():
                 break
             symbol = market["symbol"]
-            for timeframe in ("5s", "15s", "30s", "1m"):
+            for timeframe in AUTO_SCAN_TIMEFRAMES:
                 if self._stop.is_set():
                     break
+                scanned += 1
                 try:
-                    # Fast pass on the broker's recent window. Deep history is fetched
-                    # only when the 50-factor engine finds a qualifying direction.
                     raw = self._get_candles(symbol, timeframe, 300)
                     rows = self._closed_candles(raw, timeframe)
-                    scanned += 1
-                    if len(rows) < MIN_CLOSED_CANDLES:
+                    if len(rows) < MIN_CLOSED_CANDLES or not self._candles_are_fresh(rows, timeframe):
                         continue
                     signal = self._quality_signal(rows)
                     if signal.get("signal") not in ("BUY", "SELL"):
@@ -652,25 +693,24 @@ class DemoAutoAgent:
 
                     deep_raw = self._get_candles(symbol, timeframe, 1500, deep=True)
                     deep_rows = self._closed_candles(deep_raw, timeframe)
-                    if len(deep_rows) < MIN_CLOSED_CANDLES:
+                    if (len(deep_rows) < MIN_CLOSED_CANDLES or
+                            not self._candles_are_fresh(deep_rows, timeframe)):
                         accuracy_counts["insufficient"] += 1
                         continue
                     deep_signal = self._quality_signal(deep_rows)
-                    if (
-                        deep_signal.get("signal") != signal.get("signal") or
-                        int(deep_signal.get("quality_score") or 0) < MIN_QUALITY_SCORE
-                    ):
+                    if (deep_signal.get("signal") != signal.get("signal") or
+                            int(deep_signal.get("quality_score") or 0) < MIN_QUALITY_SCORE):
                         continue
-                    rows, signal = deep_rows, deep_signal
+                    signal = deep_signal
                     score = int(signal.get("quality_score") or 0)
                     validation = walk_forward_validate(
-                        rows, self._quality_signal, timeframe=timeframe,
+                        deep_rows, self._quality_signal, timeframe=timeframe,
                         required_side=signal.get("signal")
                     )
-                    validation_status = validation.get("status")
-                    if validation_status == "PASS":
+                    status = validation.get("status")
+                    if status == "PASS":
                         accuracy_counts["pass"] += 1
-                    elif validation_status == "WEAK":
+                    elif status == "WEAK":
                         accuracy_counts["weak"] += 1
                         continue
                     else:
@@ -687,31 +727,54 @@ class DemoAutoAgent:
                     except (TypeError, ValueError):
                         payout = None
                     payout_bonus = min(max(payout or 0.0, 0.0), 100.0) / 20.0
-                    candidate = {
+                    batch_candidates.append({
                         "asset": symbol, "name": market.get("name", symbol),
                         "asset_type": market.get("assetType", "FOREX"),
                         "timeframe": timeframe, "signal": signal["signal"],
                         "quality_score": score, "buy_votes": signal.get("buy_votes"),
                         "sell_votes": signal.get("sell_votes"), "indicator_count": signal.get("indicator_count"),
                         "available_factors": signal.get("available_factors"),
-                        "neutral_votes": signal.get("neutral_votes"),
-                        "payout": payout,
+                        "neutral_votes": signal.get("neutral_votes"), "payout": payout,
                         "validation": validation,
                         "live_win_rate": live_row.get("win_rate") if live_row else None,
                         "live_resolved_trades": live_resolved,
                         "price": signal.get("price"), "candleTime": signal.get("candleTime"),
                         "rank": round(score + payout_bonus + min(validation.get("win_rate") or 0, 100) / 100.0, 2)
-                    }
-                    if best is None or candidate["rank"] > best["rank"]:
-                        best = candidate
+                    })
                 except Exception as exc:
                     logger.warning("Auto-scan failed for %s %s: %s", symbol, timeframe, str(exc)[:220])
                     continue
+
+        cycle_candidates = prior_candidates + batch_candidates
+        cycle_accuracy = {key: prior_accuracy.get(key, 0) + accuracy_counts.get(key, 0)
+                          for key in ("pass", "weak", "insufficient")}
+        cycle_scanned = prior_scanned + scanned
+        next_offset = offset + len(batch)
+        cycle_complete = next_offset >= len(markets)
+        best = max(cycle_candidates, key=lambda item: item.get("rank", 0), default=None)
+
         with self._lock:
             self._state["scanned_markets"] = scanned
-            self._state["best_candidate"] = dict(best) if best else None
-            self._state["accuracy_summary"] = dict(accuracy_counts)
-        return best, scanned
+            self._state["scan_cycle_scanned"] = cycle_scanned
+            self._state["scan_cycle_asset_offset"] = min(next_offset, len(markets))
+            self._state["scan_cycle_market_count"] = len(markets)
+            self._state["scan_cycle_complete"] = cycle_complete
+            self._state["accuracy_summary"] = dict(cycle_accuracy)
+            if cycle_complete:
+                self._state["last_full_scan_combinations"] = cycle_scanned
+                self._state["scan_offset"] = 0
+                self._state["scan_cycle_scanned"] = 0
+                self._state["scan_cycle_asset_offset"] = 0
+                self._state["scan_cycle_candidates"] = []
+                self._state["scan_cycle_accuracy"] = {"pass": 0, "weak": 0, "insufficient": 0}
+                self._state["scan_cycle_complete"] = True
+                self._state["best_candidate"] = dict(best) if best else None
+            else:
+                self._state["scan_offset"] = next_offset
+                self._state["scan_cycle_candidates"] = cycle_candidates
+                self._state["scan_cycle_accuracy"] = cycle_accuracy
+                self._state["best_candidate"] = dict(best) if best else None
+        return (best if cycle_complete else None), scanned
 
     def _run(self):
         while not self._stop.is_set():
@@ -744,11 +807,25 @@ class DemoAutoAgent:
                     if self._stop.is_set():
                         break
                     if not candidate:
+                        cycle = self.snapshot()
                         with self._lock:
                             self._state["first_entry_pending"] = False
-                            self._state["last_message"] = ("Проверено " + str(scanned) +
-                                " комбинаций Forex/OTC и таймфреймов: сильного сигнала пока нет. Продолжаем поиск.")
-                        self._stop.wait(3)
+                            if cycle.get("scan_cycle_complete"):
+                                self._state["last_message"] = (
+                                    "Полный проход каталога завершён: " +
+                                    str(cycle.get("last_full_scan_combinations", 0)) +
+                                    " проверок актив × таймфрейм. Подходящего сигнала с подтверждённой OOS-историей нет."
+                                )
+                                self._state["scan_cycle_complete"] = False
+                            else:
+                                self._state["last_message"] = (
+                                    "Поиск лучшего актива: проверено " +
+                                    str(cycle.get("scan_cycle_asset_offset", 0)) + "/" +
+                                    str(cycle.get("scan_cycle_market_count", 0)) +
+                                    " активов · " + str(cycle.get("scan_cycle_scanned", 0)) +
+                                    " комбинаций. Ждём завершения полного прохода каталога."
+                                )
+                        self._stop.wait(2)
                         continue
                     with self._lock:
                         self._state.update({
@@ -771,7 +848,7 @@ class DemoAutoAgent:
                     # request deep broker history only after a strong signal appears.
                     raw_rows = self._get_candles(state["asset"], state["timeframe"], 300)
                     rows = self._closed_candles(raw_rows, state["timeframe"])
-                if len(rows) < MIN_CLOSED_CANDLES:
+                if len(rows) < MIN_CLOSED_CANDLES or not self._candles_are_fresh(rows, state["timeframe"]):
                     with self._lock:
                         self._state["last_message"] = (
                             "Ожидаем 120 закрытых свечей для строгого фильтра (получено " +
@@ -912,9 +989,10 @@ class DemoAutoAgent:
                     state["asset"], state["timeframe"], 1500, deep=True
                 )
                 confirm_rows = self._closed_candles(confirm_raw, state["timeframe"])
-                if len(confirm_rows) < MIN_CLOSED_CANDLES:
+                if (len(confirm_rows) < MIN_CLOSED_CANDLES or
+                        not self._candles_are_fresh(confirm_rows, state["timeframe"])):
                     with self._lock:
-                        self._state["last_message"] = "Повторная проверка: недостаточно закрытых свечей. Вход отменён."
+                        self._state["last_message"] = "Повторная проверка: недостаточно свежих закрытых свечей. Вход отменён."
                     self._stop.wait(2)
                     continue
                 confirm = self._quality_signal(confirm_rows)
