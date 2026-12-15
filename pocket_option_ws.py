@@ -312,7 +312,7 @@ class PocketOptionWebSocketClient:
                     if isinstance(row, dict):
                         samples.append({"keys": list(row.keys())[:10]})
                     elif isinstance(row, (list, tuple)):
-                        samples.append([type(v).__name__ for v in row[:4]])
+                        samples.append([str(v)[:80] for v in row[:4]])
                     else:
                         samples.append(type(row).__name__)
             if rows:
