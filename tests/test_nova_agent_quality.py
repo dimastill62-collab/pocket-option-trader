@@ -135,5 +135,24 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(state["last_full_scan_combinations"], 13 * 6)
         self.assertEqual(len(calls), 13 * 6)
 
+    def test_auto_scanner_respects_selected_timeframes(self):
+        agent = DemoAutoAgent()
+        calls = []
+        agent.configure(
+            get_client=lambda: None,
+            get_markets=lambda: [
+                {"symbol": "EURUSD", "name": "Euro / U.S. Dollar", "assetType": "FOREX", "payout": 90},
+            ],
+            get_candles=lambda symbol, timeframe, count, deep=False: calls.append(timeframe) or [],
+            analyze=lambda rows: {},
+        )
+        with agent._lock:
+            agent._state["scan_timeframes"] = ["15s", "1m"]
+        best, scanned = agent._scan_best_market()
+        self.assertIsNone(best)
+        self.assertEqual(scanned, 2)
+        self.assertEqual(calls, ["15s", "1m"])
+
+
 if __name__ == "__main__":
     unittest.main()
