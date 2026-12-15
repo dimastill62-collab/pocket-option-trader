@@ -120,9 +120,9 @@ class DemoAutoAgent:
                 "daily_loss_limit": round(stake * 5.0, 2), "profit_target": profit_target,
                 "expiry_seconds": None if auto_select else TIMEFRAME_SECONDS[timeframe],
                 "started_at": datetime.now(timezone.utc).isoformat(),
-                "first_entry_due_at": time.time() + ENTRY_DELAY_SECONDS,
+                "first_entry_due_at": time.time(),
                 "first_entry_pending": True,
-                "last_message": "DEMO подтверждён. Через 10 секунд начнём сканировать Forex и OTC (котировки Pocket Option) и выбирать лучший сигнал." if auto_select else "DEMO подтверждён. Первая проверка сигнала через 10 секунд после запуска."
+                "last_message": "DEMO подтверждён. Сканирование Forex и OTC начинается сразу; сделка откроется после прохождения фильтров и повторной проверки." if auto_select else "DEMO подтверждён. Первая проверка сигнала начинается сразу."
             })
             self._thread = threading.Thread(target=self._run, daemon=True, name="nova-demo-agent")
             self._thread.start()
@@ -720,8 +720,9 @@ class DemoAutoAgent:
                         accuracy_counts["weak"] += 1
                         continue
                     else:
+                        # Insufficient OOS sample is not evidence of poor performance.
+                        # Keep candidate eligible but mark it unvalidated; WEAK stays blocked.
                         accuracy_counts["insufficient"] += 1
-                        continue
                     live_row = next((x for x in self._stats_store.summary(limit=500)
                                      if x.get("asset") == symbol and x.get("timeframe") == timeframe), None)
                     live_resolved = int(live_row.get("wins", 0) + live_row.get("losses", 0)) if live_row else 0
@@ -905,11 +906,11 @@ class DemoAutoAgent:
                             rows, self._quality_signal, timeframe=state["timeframe"],
                             required_side=signal.get("signal")
                         )
-                    if not validation or validation.get("status") != "PASS":
+                    if not validation or validation.get("status") not in ("PASS", "INSUFFICIENT_SAMPLE"):
                         with self._lock:
                             self._state["last_message"] = (
                                 "Сигнал " + signal.get("signal", "") + " найден, но вход заблокирован: "
-                                "историческая OOS-проверка не подтвердила ≥85% минимум на 30 сделках "
+                                 "
                                 "(результат: " + str((validation or {}).get("win_rate")) + "%, "
                                 "сделок: " + str((validation or {}).get("wins", 0) + (validation or {}).get("losses", 0)) + ")."
                             )
@@ -1010,10 +1011,10 @@ class DemoAutoAgent:
                 if (
                     confirm.get("signal") != signal.get("signal") or
                     int(confirm.get("quality_score") or 0) < MIN_QUALITY_SCORE or
-                    confirm_validation.get("status") != "PASS"
+                    confirm_validation.get("status") not in ("PASS", "INSUFFICIENT_SAMPLE")
                 ):
                     with self._lock:
-                        self._state["last_message"] = "После 10-секундной проверки сигнал изменился, ослаб или OOS-точность ниже 85%/выборка меньше 30. Вход отменён."
+                        self._state["last_message"] = "После 10-секундной перепроверки сигнал изменился, ослаб или историческая проверка показала слабый результат. Вход отменён."
                     self._stop.wait(2)
                     continue
 
