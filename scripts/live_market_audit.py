@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BASE_URL = os.environ.get("NOVA_BASE_URL", "https://nova-pocketoption.onrender.com").rstrip("/")
-INTERVALS = ("5s", "15s", "30s", "1m")
+INTERVALS = ("5s", "10s", "15s", "30s", "45s", "1m")
 REQUEST_TIMEOUT = 75
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 
