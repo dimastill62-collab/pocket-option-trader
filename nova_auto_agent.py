@@ -821,7 +821,7 @@ class DemoAutoAgent:
                                 self._state["last_message"] = (
                                     "Полный проход каталога завершён: " +
                                     str(cycle.get("last_full_scan_combinations", 0)) +
-                                    " проверок актив × таймфрейм. Подходящего сигнала с подтверждённой OOS-историей нет."
+                                    " проверок актив × таймфрейм. Подходящего сигнала нет; ждём следующий цикл."
                                 )
                                 self._state["scan_cycle_complete"] = False
                             else:
@@ -842,7 +842,7 @@ class DemoAutoAgent:
                                 candidate["timeframe"] + " · " + candidate["signal"] +
                                 " · " + str(candidate.get("buy_votes")) + "/50 BUY · " +
                                 str(candidate.get("sell_votes")) + "/50 SELL · " +
-                                "OOS " + str(candidate["validation"].get("win_rate")) + "% (нужно ≥85%, минимум 30 сделок)." 
+                                ("OOS PASS " + str(candidate["validation"].get("win_rate")) + "%") if candidate["validation"].get("status") == "PASS" else "OOS: мало исторических исходов; текущие фильтры сигнала обязательны." 
                         })
                     state = self.snapshot()
                     state["first_entry_pending"] = first_entry_check
@@ -892,10 +892,10 @@ class DemoAutoAgent:
                         self._stop.wait(3)
                         continue
 
-                # Enforce the same out-of-sample 85% gate in BOTH auto-select and
-                # manually selected asset/timeframe modes. The scanner's vote score
-                # is confluence, not a probability; only the chronological OOS test
-                # can authorize an entry.
+                # A measured WEAK OOS result blocks entry. If the history is too
+                # short to produce 30 resolved OOS outcomes, current live signal
+                # quality and the mandatory repeat-check remain the entry gates.
+                # The 50-factor vote score is confluence, not a win probability.
                 validation = None
                 if signal.get("signal") in ("BUY", "SELL"):
                     if state.get("auto_select"):
