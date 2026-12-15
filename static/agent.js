@@ -64,7 +64,7 @@ function renderAgentState(data) {
   }
   document.querySelectorAll('input[name="agentTimeframe"]').forEach(input => {
     input.disabled = !!data.running;
-    input.checked = (data.scan_timeframes || ["5s","10s","15s","30s","45s","1m"]).includes(input.value);
+    if (data.running) input.checked = (data.scan_timeframes || []).includes(input.value);
   });
 
   const perfStorage = agentEl("performanceStorage");
