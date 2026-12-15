@@ -87,7 +87,7 @@ def get_client():
                 current_url=current_url, ws_url=ws_url
             )
             if not CLIENT.is_connected():
-                raise RuntimeError("Pocket Option не подтвердил auth/success.")
+                raise RuntimeError("Pocket Option не прислал активный каталог/поток рыночных данных.")
             return CLIENT
         except Exception as exc:
             CLIENT = None
@@ -533,7 +533,10 @@ def health():
         client = get_client()
         return jsonify({
             "status": "connected" if client.is_connected() else "disconnected",
-            "provider": "Pocket Option WebSocket • authenticated session",
+            "provider": "Pocket Option WebSocket • read-only market feed",
+            "marketFeedReady": bool(client.is_connected()),
+            "socketAuthAck": bool(getattr(client, "authenticated", False)),
+            "accountDemoVerified": None,
             "venue": "TradingView Forex · Pocket Option tradable pairs",
             "time": datetime.now(timezone.utc).isoformat()
         })
