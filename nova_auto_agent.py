@@ -867,7 +867,7 @@ class DemoAutoAgent:
                 if first_entry_check:
                     with self._lock:
                         self._state["first_entry_pending"] = False
-                        self._state["last_message"] = "10 секунд после запуска прошло. Выполняем первую проверку Forex/OTC-сигнала."
+                        self._state["last_message"] = "Запуск подтверждён. Выполняем первую проверку Forex/OTC-сигнала."
                     state = self.snapshot()
 
                 signal = self._quality_signal(rows)
@@ -909,10 +909,9 @@ class DemoAutoAgent:
                     if not validation or validation.get("status") not in ("PASS", "INSUFFICIENT_SAMPLE"):
                         with self._lock:
                             self._state["last_message"] = (
-                                "Сигнал " + signal.get("signal", "") + " найден, но вход заблокирован: "
-                                 "
-                                "(результат: " + str((validation or {}).get("win_rate")) + "%, "
-                                "сделок: " + str((validation or {}).get("wins", 0) + (validation or {}).get("losses", 0)) + ")."
+                                "Сигнал " + signal.get("signal", "") + " найден, но историческая проверка показала слабый результат. "
+                                "OOS: " + str((validation or {}).get("win_rate")) + "%, "
+                                "разрешённых исходов: " + str((validation or {}).get("wins", 0) + (validation or {}).get("losses", 0)) + "."
                             )
                         self._stop.wait(3)
                         continue
