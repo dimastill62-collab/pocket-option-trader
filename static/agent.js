@@ -66,13 +66,13 @@ function renderAgentState(data) {
   }
 
   const perfStorage = agentEl("performanceStorage");
-  if (perfStorage) perfStorage.textContent = data.performance_storage || "SQLITE";
+  if (perfStorage) perfStorage.textContent = data.performance_storage || "JSON • TEMPORARY";
   const perf = agentEl("agentPerformance");
   if (perf) {
     perf.innerHTML = "";
     const stats = data.performance || [];
     if (!stats.length) {
-      perf.textContent = data.performance_storage === "SQLITE_PERSISTENT_PATH" ? "Пока нет рассчитанных DEMO-сделок. История будет храниться на подключённом постоянном диске." : "Пока нет рассчитанных DEMO-сделок. Локальная SQLite-база на бесплатном диске Render может очищаться при перезапуске или новом деплое.";
+      perf.textContent = data.performance_storage === "SQLITE_PERSISTENT_PATH" ? "Пока нет рассчитанных DEMO-сделок. История будет храниться на подключённом постоянном диске." : "Пока нет рассчитанных DEMO-сделок. JSON-файл на бесплатном диске Render временный и может очищаться при перезапуске или новом деплое.";
     } else {
       stats.forEach(item => {
         const row = document.createElement("div");
