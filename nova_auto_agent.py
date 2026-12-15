@@ -3,8 +3,11 @@
 The worker refuses to start unless the connected broker session reports demo mode.
 It uses a user-selected stake, one open trade at a time, and hard session limits.
 """
+import logging
 import threading
 import time
+
+logger = logging.getLogger("nova.auto_agent")
 from datetime import datetime, timezone
 from trade_stats import TradeStatsStore
 from signal_accuracy import walk_forward_validate
@@ -689,7 +692,8 @@ class DemoAutoAgent:
                     }
                     if best is None or candidate["rank"] > best["rank"]:
                         best = candidate
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Auto-scan failed for %s %s: %s", symbol, timeframe, str(exc)[:220])
                     continue
         with self._lock:
             self._state["scanned_markets"] = scanned
