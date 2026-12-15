@@ -60,8 +60,8 @@
             <div class="chart-tools">
               <span class="feed-label"><i></i> BROKER FEED</span>
               <select id="interval" aria-label="Таймфрейм">
-                <option value="5s">5s</option><option value="15s">15s</option><option value="30s">30s</option>
-                <option value="1m" selected>1m</option><option value="2m">2m</option><option value="3m">3m</option>
+                <option value="5s">5s</option><option value="10s">10s</option><option value="15s">15s</option>
+                <option value="30s">30s</option><option value="45s">45s</option><option value="1m" selected>1m</option><option value="2m">2m</option><option value="3m">3m</option>
                 <option value="5m">5m</option><option value="10m">10m</option><option value="15m">15m</option>
                 <option value="30m">30m</option><option value="1h">1h</option>
               </select>
@@ -152,7 +152,7 @@
           <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">SQLITE</span><button class="outline-button" id="exportAgentHistory" type="button">ЭКСПОРТ ИСТОРИИ ↓</button></div>
           <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. Хранится в памяти до перезапуска сервиса.</span></div>
         </div>
-        <p class="agent-safety">Сканирование идёт партиями по 12 Forex/OTC-активов на четырёх таймфреймах: 5s, 15s, 30s и 1m; каталог обходится по кругу. Вход: минимум 40 из 50 доступных факторов за одно направление, максимум 5 против; минимум 40 факторов должны быть доступны. 10 факторов, зависящих от объёма (VWMA, MFI и 8 volume/money-flow), отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Исторический walk-forward фильтр требует не менее 85% на 30+ исходах; это не обещание будущей доходности. Лимиты: выбранное количество сделок (1–20) • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
+        <p class="agent-safety">NOVA проверяет весь каталог Forex + OTC партиями по 12 активов на шести таймфреймах: 5s, 10s, 15s, 30s, 45s и 1m. Лучший кандидат выбирается только после полного прохода каталога; перед ордером котировки и все 50 факторов проверяются повторно. Вход: минимум 40 из 50 доступных факторов за одно направление, максимум 5 против; минимум 40 факторов должны быть доступны. 10 факторов, зависящих от объёма (VWMA, MFI и 8 volume/money-flow), отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Исторический walk-forward фильтр требует не менее 85% на 30+ исходах; это не обещание будущей доходности. Лимиты: выбранное количество сделок (1–20) • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
       </section>
 
       <section class="method-strip panel" id="method">
