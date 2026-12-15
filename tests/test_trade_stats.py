@@ -68,6 +68,21 @@ class TradeStatsStoreTests(unittest.TestCase):
                 })
             self.assertEqual([r["trade_id"] for r in store.history(2)], ["3", "2"])
 
+    def test_corrupt_history_is_not_silently_replaced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "history.json")
+            original = "{not valid json"
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write(original)
+            store = TradeStatsStore(path)
+            with self.assertRaisesRegex(RuntimeError, "refusing to overwrite"):
+                store.record_trade({
+                    "trade_id": "new", "asset": "A", "timeframe": "1m",
+                    "outcome": "WIN", "profit": 1
+                })
+            with open(path, encoding="utf-8") as stream:
+                self.assertEqual(stream.read(), original)
+
 
 if __name__ == "__main__":
     unittest.main()
