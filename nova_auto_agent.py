@@ -641,6 +641,11 @@ class DemoAutoAgent:
                     raw = self._get_candles(symbol, timeframe, 300)
                     rows = self._closed_candles(raw, timeframe)
                     scanned += 1
+                    # Retry with broker-paginated history only if the recent window
+                    # does not contain the 120 closed candles required by the engine.
+                    if len(rows) < MIN_CLOSED_CANDLES:
+                        raw = self._get_candles(symbol, timeframe, 300, deep=True)
+                        rows = self._closed_candles(raw, timeframe)
                     if len(rows) < MIN_CLOSED_CANDLES:
                         continue
                     signal = self._quality_signal(rows)
