@@ -397,7 +397,8 @@ class DemoAutoAgent:
                 obv.append(obv[-1] + (volumes[j] if closes[j] > closes[j-1] else
                                       -volumes[j] if closes[j] < closes[j-1] else 0.0))
                 multiplier = safe_div((closes[j] - lows[j]) - (highs[j] - closes[j]),
-                                      highs[j] - lows[j])                ad_line.append(ad_line[-1] + multiplier * volumes[j])
+                                      highs[j] - lows[j])
+                ad_line.append(ad_line[-1] + multiplier * volumes[j])
             pos_flow = neg_flow = 0.0
             for j in range(n-14, n):
                 flow = typical[j] * volumes[j]
