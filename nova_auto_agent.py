@@ -60,6 +60,9 @@ class DemoAutoAgent:
         with self._lock:
             data = dict(self._state)
             data["history"] = list(self._state["history"][-30:])
+        persisted_history = self._stats_store.history(limit=30)
+        if persisted_history:
+            data["history"] = persisted_history
         data["performance"] = self._stats_store.summary(limit=30)
         data["performance_storage"] = self._stats_store.status
         return data
@@ -1023,7 +1026,11 @@ class DemoAutoAgent:
                         "profit": profit_for_accounting,
                         "quality_score": confirm.get("quality_score"),
                         "opened_at": opened_at,
-                        "closed_at": datetime.now(timezone.utc).isoformat()
+                        "closed_at": datetime.now(timezone.utc).isoformat(),
+                        "time": datetime.now(timezone.utc).isoformat(),
+                        "status": outcome.upper(),
+                        "balance_before": balance_before,
+                        "balance_after": balance_after
                     })
                 except Exception as stats_exc:
                     with self._lock:
