@@ -14,7 +14,7 @@ import threading
 class TradeStatsStore:
     def __init__(self, db_path=None):
         self.db_path = db_path or os.environ.get("NOVA_DB_PATH", "/tmp/nova_history.sqlite3")
-        self.status = "SQLITE_LOCAL_FILE"
+        self.status = "SQLITE_PERSISTENT_PATH" if os.environ.get("NOVA_DB_PATH") else "SQLITE_EPHEMERAL"
         self._lock = threading.RLock()
         self._initialize()
 
@@ -69,6 +69,21 @@ class TradeStatsStore:
                 (trade_id, asset, timeframe, outcome, profit, score, payload),
             )
             return cursor.rowcount == 1
+
+    def history(self, limit=500):
+        limit = max(1, min(5000, int(limit)))
+        with self._lock, self._connect() as connection:
+            rows = connection.execute(
+                "SELECT payload FROM demo_trades ORDER BY recorded_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            try:
+                result.append(json.loads(row["payload"]))
+            except (TypeError, ValueError):
+                continue
+        return result
 
     def summary(self, limit=30):
         limit = max(0, int(limit))
