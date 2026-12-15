@@ -13,8 +13,14 @@ import threading
 
 class TradeStatsStore:
     def __init__(self, db_path=None):
-        self.db_path = db_path or os.environ.get("NOVA_DB_PATH", "/tmp/nova_history.sqlite3")
-        self.status = "SQLITE_PERSISTENT_PATH" if os.environ.get("NOVA_DB_PATH") else "SQLITE_EPHEMERAL"
+        configured_path = os.environ.get("NOVA_DB_PATH")
+        self.db_path = db_path or configured_path or "/tmp/nova_history.sqlite3"
+        if configured_path:
+            self.status = "SQLITE_PERSISTENT_PATH"
+        elif db_path:
+            self.status = "SQLITE_LOCAL_FILE"
+        else:
+            self.status = "SQLITE_EPHEMERAL"
         self._lock = threading.RLock()
         self._initialize()
 
