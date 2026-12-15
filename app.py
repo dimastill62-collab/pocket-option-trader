@@ -420,13 +420,37 @@ def get_candles(symbol, interval, count=240, deep=False):
             return cached[1]
     client = get_client()
     if seconds < 60:
-        # Request broker-native 5s/15s/30s candle history. The live tick stream
-        # is not historical: subscribing to it only yields a handful of recent
-        # ticks and cannot build the 120 closed candles required by NOVA.
-        # Never synthesize short candles from 1m data or an external quote feed.
-        raw = client.candles(symbol, seconds, min(1500, max(count, 240)), deep=deep)
-        result = [normalize_candle(c) for c in raw or []]
-        result.sort(key=lambda x: x["time"])
+        # Build short-timeframe candles only from actual Pocket Option live ticks.
+        # This is not a synthetic interpolation: each OHLC value is derived from
+        # broker tick prices and timestamps. Historical short candles are not
+        # available from this feed, so the scanner waits until enough real ticks
+        # have accumulated instead of blocking on unsupported history requests.
+        tick_rows = client.ticks(symbol, limit=5000)
+        buckets = {}
+        for tick in tick_rows or []:
+            try:
+                stamp, price = float(tick[0]), float(tick[1])
+                if stamp > 10**12:
+                    stamp /= 1000
+                if stamp <= 0 or stamp > now + 2 or price <= 0:
+                    continue
+                bucket = int(stamp) // seconds * seconds
+                item = buckets.get(bucket)
+                if item is None:
+                    buckets[bucket] = {
+                        "time": bucket, "open": price, "high": price,
+                        "low": price, "close": price, "volume": 1
+                    }
+                else:
+                    item["high"] = max(item["high"], price)
+                    item["low"] = min(item["low"], price)
+                    item["close"] = price
+                    item["volume"] += 1
+            except (TypeError, ValueError, IndexError, OverflowError):
+                continue
+        current_bucket = int(now) // seconds * seconds
+        result = [buckets[k] for k in sorted(buckets) if k < current_bucket]
+        result = result[-count:]
     else:
         # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
         base_period = 300 if seconds >= 300 and seconds % 300 == 0 else 60
