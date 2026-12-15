@@ -103,7 +103,58 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(scanned, 12)
         self.assertEqual({timeframe for _, timeframe, _, _ in calls}, {"5s", "15s", "30s", "1m"})
         self.assertEqual({symbol for symbol, _, _, _ in calls}, {"EURUSD", "GBPJPY", "EURUSD_otc"})
-        self.assertTrue(all(count == 300 and not deep for _, _, count, deep in calls))
+        self.assertEqual(sum(1 for _, _, count, deep in calls if count == 300 and not deep), 12)
+        self.assertEqual(sum(1 for _, _, count, deep in calls if count == 300 and deep), 12)
+
+    def test_agent_retries_deep_history_when_shallow_request_raises(self):
+        import time
+
+        agent = DemoAutoAgent()
+        calls = []
+        markets = [{
+            "symbol": "EURUSD_otc", "name": "EUR/USD OTC",
+            "assetType": "OTC", "payout": 90
+        }]
+
+        def get_candles(symbol, timeframe, count, deep=False):
+            calls.append((symbol, timeframe, count, deep))
+            if not deep:
+                raise RuntimeError("short history timeout")
+            seconds = {"5s": 5, "15s": 15, "30s": 30, "1m": 60}[timeframe]
+            now = int(time.time())
+            return [{
+                "time": now - seconds * 200 + index * seconds,
+                "open": 1.0, "high": 1.0, "low": 1.0,
+                "close": 1.0, "volume": 0
+            } for index in range(140)]
+
+        agent.configure(
+            get_client=lambda: None,
+            get_markets=lambda: markets,
+            get_candles=get_candles,
+            analyze=lambda rows: {}
+        )
+        best, scanned = agent._scan_best_market()
+
+        self.assertIsNone(best)
+        self.assertEqual(scanned, 4)
+        self.assertEqual(len(calls), 8)
+        self.assertEqual(
+            [(timeframe, deep) for _, timeframe, _, deep in calls],
+            [(timeframe, deep) for timeframe in ("5s", "15s", "30s", "1m")
+             for deep in (False, True)]
+        )
+
+    def test_balance_reader_rounds_real_balance_and_rejects_unknown_value(self):
+        class BalanceClient:
+            def __init__(self, value):
+                self.value = value
+
+            def balance(self):
+                return self.value
+
+        self.assertEqual(DemoAutoAgent._read_balance(BalanceClient(123.456)), 123.46)
+        self.assertIsNone(DemoAutoAgent._read_balance(BalanceClient(-1)))
 
 
 if __name__ == "__main__":

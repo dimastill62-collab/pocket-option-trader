@@ -638,9 +638,19 @@ class DemoAutoAgent:
                 try:
                     # Fast pass on the broker's recent window. Deep history is fetched
                     # only when the 50-factor engine finds a qualifying direction.
-                    raw = self._get_candles(symbol, timeframe, 300)
+                    deep_requested = False
+                    try:
+                        raw = self._get_candles(symbol, timeframe, 300)
+                    except Exception:
+                        raw = self._get_candles(symbol, timeframe, 300, deep=True)
+                        deep_requested = True
                     rows = self._closed_candles(raw, timeframe)
                     scanned += 1
+                    # Retry with broker-paginated history only if the recent window
+                    # does not contain the 120 closed candles required by the engine.
+                    if len(rows) < MIN_CLOSED_CANDLES and not deep_requested:
+                        raw = self._get_candles(symbol, timeframe, 300, deep=True)
+                        rows = self._closed_candles(raw, timeframe)
                     if len(rows) < MIN_CLOSED_CANDLES:
                         continue
                     signal = self._quality_signal(rows)

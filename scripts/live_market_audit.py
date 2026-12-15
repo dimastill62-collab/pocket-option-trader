@@ -24,22 +24,29 @@ from signal_accuracy import walk_forward_validate
 
 
 def get_json(path, timeout=REQUEST_TIMEOUT):
-    request = urllib.request.Request(
-        BASE_URL + path,
-        headers={"Accept": "application/json", "User-Agent": "NOVA-PocketOption-Live-Audit/1.1"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read()
-            return response.status, json.loads(raw.decode("utf-8"))
-    except urllib.error.HTTPError as exc:
+    # Render's free instance can briefly return a gateway error while waking up.
+    # Retry only transient HTTP gateway responses once; do not multiply long broker timeouts.
+    for attempt in range(2):
+        request = urllib.request.Request(
+            BASE_URL + path,
+            headers={"Accept": "application/json", "User-Agent": "NOVA-PocketOption-Live-Audit/1.1"},
+        )
         try:
-            payload = json.loads(exc.read().decode("utf-8"))
-        except Exception:
-            payload = {"error": str(exc)}
-        return exc.code, payload
-    except Exception as exc:
-        return 0, {"error": type(exc).__name__ + ": " + str(exc)[:240]}
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                raw = response.read()
+                return response.status, json.loads(raw.decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            try:
+                payload = json.loads(exc.read().decode("utf-8"))
+            except Exception:
+                payload = {"error": str(exc)}
+            if exc.code in (502, 503, 504) and attempt == 0:
+                time.sleep(1)
+                continue
+            return exc.code, payload
+        except Exception as exc:
+            return 0, {"error": type(exc).__name__ + ": " + str(exc)[:240]}
+    return 0, {"error": "Transient gateway retries exhausted"}
 
 
 def main():

@@ -698,14 +698,36 @@ def scan_api():
         def scan_one(item):
             last_error = "Свечи брокера недоступны"
             try:
-                rows = get_candles(item["symbol"], interval, 300)
+                deep_requested = False
+                try:
+                    rows = get_candles(item["symbol"], interval, 300)
+                except Exception as shallow_error:
+                    # A missing short-history response can still be recoverable by
+                    # the broker's paginated history endpoint.
+                    try:
+                        rows = get_candles(item["symbol"], interval, 300, deep=True)
+                        deep_requested = True
+                    except Exception as deep_error:
+                        raise RuntimeError(
+                            "Обычная и расширенная история недоступны: " +
+                            str(deep_error)[:180]
+                        ) from shallow_error
                 closed_rows = [
                     row for row in rows
                     if int(row["time"]) + seconds <= time.time()
                 ]
+                # Some Pocket Option short-timeframe responses contain only ~80 recent bars.
+                # Retry with broker-paginated history only when the normal window is insufficient.
+                if len(closed_rows) < 120 and not deep_requested:
+                    rows = get_candles(item["symbol"], interval, 300, deep=True)
+                    deep_requested = True
+                    closed_rows = [
+                        row for row in rows
+                        if int(row["time"]) + seconds <= time.time()
+                    ]
                 if len(closed_rows) < 120:
                     raise RuntimeError(
-                        "Недостаточно закрытых свечей для 50-факторного анализа: " + str(len(closed_rows)) + "/120"
+                        "Недостаточно закрытых свечей даже после расширенной истории: " + str(len(closed_rows)) + "/120"
                     )
                 last_closed = closed_rows[-1]
                 age = max(0, time.time() - (int(last_closed["time"]) + seconds))
