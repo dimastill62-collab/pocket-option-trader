@@ -98,6 +98,26 @@ def main():
     }
     print("BROKER " + json.dumps(report["broker_status"], ensure_ascii=False))
 
+    # Audit the settled trade ledger without exposing trade identifiers or account data.
+    history_status, history_payload = get_json("/api/agent/history.json")
+    history_rows = history_payload if isinstance(history_payload, list) else []
+    settled_rows = [
+        row for row in history_rows
+        if str(row.get("status", "")).upper() in ("WIN", "LOSS", "DRAW")
+    ]
+    missing_balances = [
+        row for row in settled_rows
+        if row.get("balance_before") is None or row.get("balance_after") is None
+    ]
+    report["trade_history"] = {
+        "http_status": history_status,
+        "records": len(history_rows),
+        "settled_records": len(settled_rows),
+        "settled_records_missing_balance": len(missing_balances),
+        "balance_fields_present": len(settled_rows) - len(missing_balances),
+    }
+    print("TRADE_HISTORY " + json.dumps(report["trade_history"], ensure_ascii=False))
+
     total_checks = len(symbols) * len(INTERVALS)
     completed = 0
     for interval in INTERVALS:
@@ -136,6 +156,10 @@ def main():
                     "buy_votes": row.get("buy_votes"),
                     "sell_votes": row.get("sell_votes"),
                     "available_factors": row.get("available_factors"),
+                    "unavailable_factors": row.get("unavailable_factors"),
+                    "buy_neutral_sell_votes": [
+                        row.get("buy_votes"), row.get("neutral_votes"), row.get("sell_votes")
+                    ],
                     "factor_rows": len(row.get("factors") or []),
                     "candles": row.get("candles"),
                     "candle_age_seconds": row.get("candle_age_seconds"),
@@ -146,6 +170,14 @@ def main():
                     summary[signal.lower()] += 1
                 if signal != "NO_DATA":
                     if row["factor_rows"] != 50:
+                        summary["factor_count_errors"] += 1
+                    vote_values = row.get("buy_neutral_sell_votes") or []
+                    if (
+                        len(vote_values) != 3
+                        or any(not isinstance(value, int) for value in vote_values)
+                        or sum(vote_values) + int(row.get("unavailable_factors") or 0) != 50
+                        or int(row.get("available_factors") or 0) + int(row.get("unavailable_factors") or 0) != 50
+                    ):
                         summary["factor_count_errors"] += 1
                     if not isinstance(row.get("candles"), int) or row["candles"] < 120:
                         summary["candle_history_errors"] += 1
@@ -245,6 +277,10 @@ def main():
         report["issues"].append("Отдельное брокерское соединение для DEMO не подтверждено.")
     if report["broker_status"].get("demo_confirmed") is not True:
         report["issues"].append("DEMO-режим не подтверждён; сделки не запускались.")
+    if report["trade_history"].get("http_status") != 200:
+        report["issues"].append("Не удалось прочитать историю DEMO-сделок.")
+    if report["trade_history"].get("settled_records_missing_balance", 0):
+        report["issues"].append("В истории есть закрытые сделки без баланса до или после расчёта.")
 
     for item in report["validations"]:
         if item["status"] != "PASS":
