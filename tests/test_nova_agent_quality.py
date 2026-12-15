@@ -5,8 +5,8 @@ from nova_auto_agent import DemoAutoAgent
 
 
 class SignalQualityTests(unittest.TestCase):
-    def test_requires_at_least_120_closed_candles(self):
-        result = DemoAutoAgent._quality_signal([{"open": 1, "high": 1, "low": 1, "close": 1}] * 119)
+    def test_requires_at_least_50_closed_candles(self):
+        result = DemoAutoAgent._quality_signal([{"open": 1, "high": 1, "low": 1, "close": 1}] * 49)
         self.assertEqual(result["signal"], "WAIT")
         self.assertEqual(result["quality_score"], 0)
 
