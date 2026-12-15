@@ -10,17 +10,18 @@ class TradeStatsStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "history.sqlite3")
             store = TradeStatsStore(path)
-            self.assertEqual(store.status, "SQLITE_LOCAL_FILE")
+            self.assertEqual(store.status, "SQLITE_EPHEMERAL")
             trade = {
                 "trade_id": "demo-1", "asset": "EURUSD_otc", "timeframe": "15s",
                 "direction": "BUY", "stake": 1, "outcome": "WIN", "profit": 0.9,
-                "quality_score": 88, "closed_at": "2026-12-13T00:00:00+00:00"
+                "quality_score": 88, "closed_at": "2026-12-13T00:00:00+00:00",
+                "balance_before": 100.0, "balance_after": 100.9
             }
             self.assertTrue(store.record_trade(trade))
             self.assertFalse(store.record_trade(trade))
             store.record_trade({
                 **trade, "trade_id": "demo-2", "outcome": "LOSS", "profit": -1,
-                "quality_score": 80
+                "quality_score": 80, "balance_before": 100.9, "balance_after": 99.9
             })
             row = store.summary()[0]
             self.assertEqual(row["trades"], 2)
@@ -32,9 +33,14 @@ class TradeStatsStoreTests(unittest.TestCase):
             self.assertAlmostEqual(row["net_profit"], -0.1)
             self.assertEqual(row["avg_quality"], 84.0)
 
-            # A new store instance must see the same persisted records.
+            # A new store instance must see the same persisted records and balance snapshots.
             reopened = TradeStatsStore(path)
             self.assertEqual(reopened.summary()[0]["trades"], 2)
+            history = {item["trade_id"]: item for item in reopened.history()}
+            self.assertEqual(history["demo-1"]["balance_before"], 100.0)
+            self.assertEqual(history["demo-1"]["balance_after"], 100.9)
+            self.assertEqual(history["demo-2"]["balance_before"], 100.9)
+            self.assertEqual(history["demo-2"]["balance_after"], 99.9)
 
     def test_draws_do_not_dilute_resolved_trade_win_rate(self):
         with tempfile.TemporaryDirectory() as directory:
