@@ -784,7 +784,9 @@ class DemoAutoAgent:
             return None, 0
 
         signature = "|".join(str(m["symbol"]) for m in markets)
-        batch_size = min(12, len(markets))
+        # Keep the first-response batch small so the agent can act on an early
+        # indicator-confirmed candidate instead of waiting through a large catalogue.
+        batch_size = min(4, len(markets))
         with self._lock:
             if self._state.get("scan_cycle_signature") != signature:
                 self._state.update({
@@ -841,6 +843,9 @@ class DemoAutoAgent:
                         "live_resolved_trades": 0, "price": signal.get("price"),
                         "candleTime": signal.get("candleTime"), "rank": round(score, 2)
                     })
+                    # Prefer the first timeframe that passes the strict gate (5s,
+                    # then 10s, then 15s); avoid extra broker history calls per asset.
+                    break
                 except Exception as exc:
                     logger.warning("Auto-scan failed for %s %s: %s", symbol, timeframe, str(exc)[:220])
             return found, checked
