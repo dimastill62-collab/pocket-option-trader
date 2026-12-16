@@ -353,10 +353,14 @@ def get_candles(symbol, interval, count=240, deep=False):
         rows.sort(key=lambda x: x["time"])
         result = rows if seconds == base_period else aggregate(rows, seconds)
     result = result[-count:]
-    if len(result) < 30:
+    # Short intervals are built from real broker ticks. A chart must render
+    # as soon as the first completed tick bucket exists; signal analysis
+    # independently waits for 50 closed candles in stream_api/scan_api.
+    minimum_rows = 1 if seconds < 60 else 30
+    if len(result) < minimum_rows:
         raise RuntimeError(
-            "Недостаточно реальных свечей от Pocket Option для анализа (" +
-            str(len(result)) + "). Возможно, Forex-рынок закрыт или брокер ограничил историю."
+            "Pocket Option пока не передал достаточно данных (" +
+            str(len(result)) + " свечей). Ожидаем реальные котировки брокера."
         )
     with CACHE_LOCK:
         CANDLE_CACHE[key] = (now + (2 if seconds < 60 else 8), result)
