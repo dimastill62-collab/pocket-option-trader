@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=4">
+  <link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -21,7 +21,7 @@
       <div class="side-label">WORKSPACE</div>
       <a class="side-link active" href="#terminal"><span>◫</span> Терминал</a>
       <a class="side-link" href="#scanner"><span>⌕</span> Сканер рынков</a>
-      <a class="side-link" href="#method"><span>⌁</span> Аналитика</a>
+      <a class="side-link" href="#method"><span>⌁</span> Метод сигналов</a>
       <div class="side-spacer"></div>
       <div class="connection-card">
         <div class="connection-head"><span class="pulse" id="connectionDot"></span><b id="connectionText">Подключение</b></div>
@@ -99,9 +99,7 @@
             <p class="read-only-note">Автосделки доступны только после явного запуска агента и подтверждения DEMO-счёта.</p>
           </div>
           <div class="panel factor-panel">
-            <div class="panel-title"><span>50-FACTOR BREAKDOWN</span><span class="factor-count" id="factorCount">0/50</span></div>
-            <div class="factor-summary" id="factorSummary">Ждём данные закрытых свечей.</div>
-            <div class="factor-list" id="factorList"><div class="list-placeholder">Ожидаем анализ.</div></div>
+            <div class="panel-title"><span>СИГНАЛЬНОЕ СОСТОЯНИЕ</span><span class="factor-count">READ ONLY</span></div><div class="factor-summary">Показываем только подтверждённое направление: ВВЕРХ или ВНИЗ. Если подтверждения нет — сигнал не публикуется.</div>
           </div>
           <div class="panel reasons-panel">
             <div class="panel-title"><span>ANALYSIS NOTES</span><span class="tiny-dot"></span></div>
@@ -118,55 +116,22 @@
           <div class="asset-list" id="assetList"><div class="list-placeholder">Загрузка каталога Pocket Option…</div></div>
         </div>
         <div class="panel scanner-panel" id="scanner">
-          <div class="section-head"><div><div class="eyebrow">MARKET SCANNER</div><h2>Signal radar</h2></div><button class="outline-button" id="scanButton">SCAN FOREX + OTC ↗</button></div>
-          <p class="panel-description">Проверка Forex и OTC по закрытым свечам Pocket Option: 50 факторов. Вход требует минимум 30 голосов в одну сторону, не более 5 против, включая минимум 18 голосов индикаторов и 4 фактора теханализа, а также силу сигнала 80/100. Forex-каталог сверяется с TradingView.</p>
+          <div class="section-head"><div><div class="eyebrow">MARKET SCANNER</div><h2>Сигналы рынка</h2></div><button class="outline-button" id="scanButton">SCAN FOREX + OTC ↗</button></div>
+          <p class="panel-description">Проверка Forex и OTC по закрытым свечам Pocket Option: 50 факторов. В список попадают только подтверждённые направления ВВЕРХ или ВНИЗ по 50 факторам. Forex-каталог сверяется с TradingView.</p>
           <div class="scan-metrics"><div><b id="scanBuy">—</b><small>BUY</small></div><div><b id="scanSell">—</b><small>SELL</small></div><div><b id="scanTotal">—</b><small>SCANNED</small></div></div>
           <div class="scan-meta" id="scanMeta">Сила индикаторного сигнала, не вероятность выигрыша.</div>
           <div class="scan-list" id="scanResults"><div class="list-placeholder">Запусти сканирование, чтобы увидеть сигналы.</div></div>
         </div>
       </section>
 
-      <section class="agent-section panel" id="auto-agent">
-        <div class="agent-head">
-          <div><div class="eyebrow">04 / NOVA AUTO PILOT + AUTO TRADER</div><h2>Автопилот + автотрейдер <em>единая система · DEMO</em></h2>
-          <p>Один запуск объединяет полный поиск лучшего Forex/OTC-актива, проверку 50 факторов, повторное подтверждение сигнала и автоматическое открытие/закрытие DEMO-сделки. Выбирай нужные таймфреймы: робот ищет сигналы только на отмеченных интервалах. Входы — исключительно по 50 индикаторам.</p></div>
-          <span class="agent-badge" id="agentMode">DEMO CHECK…</span>
-        </div>
-        <div class="agent-grid">
-          <div class="agent-stat"><small>СОСТОЯНИЕ</small><b id="agentState">ОСТАНОВЛЕН</b></div>
-          <div class="agent-stat"><small>СДЕЛКИ В СЕССИИ</small><b id="agentTrades">0 / 5</b></div>
-          <div class="agent-stat"><small>WIN / LOSS / DRAW</small><b id="agentResults">0 / 0 / 0</b></div>
-          <div class="agent-stat"><small>УБЫТОК В СЕССИИ</small><b id="agentLoss">$0.00 / $5.00</b></div>
-          <div class="agent-stat"><small>ЦЕЛЬ ПРИБЫЛИ</small><b id="agentProfitProgress">$0.00 / $5.00</b></div>
-        </div>
-        <div class="agent-key-row"><label for="agentKey">КЛЮЧ УПРАВЛЕНИЯ (NOVA_AGENT_CONTROL_KEY В RENDER)</label><input id="agentKey" type="password" autocomplete="off" placeholder="Введи ключ, заданный в Render"></div>
-        <div class="agent-controls">
-          <div><small>РЕЖИМ ВЫБОРА РЫНКА</small><strong id="agentSelection">AUTO · поиск лучшего Forex/OTC-сигнала · 5s–1m</strong></div>
-          <fieldset class="agent-timeframes"><legend>ТАЙМФРЕЙМЫ ДЛЯ АВТОТОРГОВЛИ</legend><div class="agent-timeframe-options"><label><input type="checkbox" name="agentTimeframe" value="5s" checked> 5s</label><label><input type="checkbox" name="agentTimeframe" value="10s" checked> 10s</label><label><input type="checkbox" name="agentTimeframe" value="15s" checked> 15s</label><label><input type="checkbox" name="agentTimeframe" value="30s" checked> 30s</label><label><input type="checkbox" name="agentTimeframe" value="45s" checked> 45s</label><label><input type="checkbox" name="agentTimeframe" value="1m" checked> 1m</label></div><small>Можно отметить один или несколько. По умолчанию выбраны все.</small></fieldset>
-          <label class="agent-stake-control" for="agentStake"><small>СУММА ОДНОЙ СДЕЛКИ · USD</small><input id="agentStake" type="number" min="1" max="100" step="1" value="1" inputmode="decimal"></label>
-          <label class="agent-stake-control" for="agentProfitTarget"><small>ЦЕЛЬ ПРИБЫЛИ ЗА СЕССИЮ · USD</small><input id="agentProfitTarget" type="number" min="1" max="1000" step="0.5" value="5" inputmode="decimal"></label>
-          <label class="agent-stake-control" for="agentMaxTrades"><small>КОЛИЧЕСТВО СДЕЛОК ЗА СЕССИЮ</small><select id="agentMaxTrades"><option value="1">1 сделка</option><option value="3">3 сделки</option><option value="5" selected>5 сделок</option><option value="10">10 сделок</option><option value="15">15 сделок</option><option value="20">20 сделок</option></select></label>
-          <button class="agent-start" id="agentStart" type="button">ЗАПУСТИТЬ АВТОПИЛОТ + АВТОТРЕЙДЕР</button>
-          <button class="agent-stop" id="agentStop" type="button" disabled>ОСТАНОВИТЬ</button>
-        </div>
-        <div class="agent-message" id="agentMessage">Для запуска требуется подключённая авторизованная DEMO-сессия Pocket Option.</div>
-        <div class="agent-message" id="agentAccuracy">РЕЖИМ: 50 факторов · минимум 30 голосов в одну сторону · максимум 5 против · минимум 18 индикаторов и 4 фактора теханализа · согласованность 80/100 · повторная проверка перед входом.</div>
-        <div class="agent-history" id="agentHistory"><span class="muted">История автоматических сделок появится здесь.</span></div>
-        <div class="agent-performance">
-          <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">JSON / TEMPORARY</span><button class="outline-button" id="exportAgentHistory" type="button">ЭКСПОРТ ИСТОРИИ ↓</button></div>
-          <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. JSON-файл без SQLite; на бесплатном диске Render история может очищаться после перезапуска или нового деплоя.</span></div>
-        </div>
-        <p class="agent-safety">ЕДИНЫЙ ЦИКЛ: автопилот проверяет весь каталог Forex + OTC партиями по 12 активов на выбранных таймфреймах (5s, 10s, 15s, 30s, 45s и 1m). Лучший кандидат выбирается только после полного прохода каталога; перед ордером котировки и 50 факторов проверяются повторно. Условия сигнала: минимум 30 голосов за одно направление, максимум 5 против, минимум 18 голосов классических индикаторов и 4 голоса теханализа; дополнительно сила сигнала должна быть не ниже 80/100. Доступно минимум 40 факторов: 32 индикатора и 8 факторов теханализа. 10 факторов, зависящих от объёма (VWMA, MFI и 8 volume/money-flow), отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Исторический win-rate не блокирует вход. Лимиты: выбранное количество сделок (1–20) • остановка при достижении цели чистой прибыли • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
-      </section>
-
       <section class="method-strip panel" id="method">
         <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>50 FACTORS · 30+ VOTES · max 5 opposite · strength ≥80/100 · closed candles</p></div>
-        <div class="method-tags"><span>Broker-native data</span><span>Forex + OTC</span><span>Demo Auto</span><span>No Binance</span></div>
+        <div class="method-tags"><span>Broker-native data</span><span>Forex + OTC</span><span>Signal only · no orders</span><span>No Binance</span></div>
       </section>
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=4"></script>
-  <script src="/static/agent.js?v=5"></script>
+  <script src="/static/app.js?v=5"></script>
+  
 </body>
 </html>
