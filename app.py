@@ -2,12 +2,11 @@ import os
 import json
 import time
 import threading
-import hmac
 import urllib.request
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from flask import Flask, jsonify, render_template, request, Response
+from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
 
@@ -25,8 +24,6 @@ TV_FOREX_LOCK = threading.Lock()
 MARKETS_LOCK = threading.Lock()
 CANDLE_CACHE = {}
 CACHE_LOCK = threading.Lock()
-BROKER_CLIENT = None
-BROKER_CLIENT_LOCK = threading.RLock()
 
 
 def get_client():
@@ -92,112 +89,6 @@ def get_client():
         except Exception as exc:
             CLIENT = None
             raise RuntimeError("Подключение Pocket Option не подтверждено: " + str(exc)[:220]) from None
-
-def get_broker_client():
-    """Create the official BinaryOptionsToolsV2 bridge for broker history and DEMO orders."""
-    global BROKER_CLIENT
-    with BROKER_CLIENT_LOCK:
-        if BROKER_CLIENT is not None:
-            try:
-                if BROKER_CLIENT.is_connected() and BROKER_CLIENT.is_responsive(90):
-                    return BROKER_CLIENT
-                BROKER_CLIENT.close()
-            except Exception:
-                pass
-            BROKER_CLIENT = None
-
-        credential = os.environ.get("POCKET_OPTION_SSID", "").strip()
-        if not credential:
-            raise RuntimeError("Не задан POCKET_OPTION_SSID в Render Environment.")
-        uid = os.environ.get("POCKET_OPTION_UID", "").strip()
-        demo_flag = os.environ.get("POCKET_OPTION_IS_DEMO", "1").strip()
-        platform = os.environ.get("POCKET_OPTION_PLATFORM", "2").strip()
-        try:
-            if credential.startswith("42["):
-                packet = json.loads(credential[2:])
-                if not isinstance(packet, list) or len(packet) < 2 or packet[0] != "auth":
-                    raise ValueError()
-                auth = packet[1]
-                if not isinstance(auth, dict):
-                    raise ValueError()
-                session_value = str(auth.get("session") or auth.get("sessionToken") or "").strip()
-                uid = str(auth.get("uid", uid)).strip()
-                # Preserve the complete Socket.IO AUTH payload. The broker library
-                # parses this JSON frame; passing only the session token causes
-                # "Failed to parse ssid: JSON parsing error".
-                auth_payload = dict(auth)
-                auth_payload.pop("sessionToken", None)
-                auth_payload["session"] = session_value
-                if uid:
-                    auth_payload["uid"] = int(uid) if uid.isdigit() else uid
-                auth_payload.setdefault("isDemo", int(demo_flag or "1"))
-                auth_payload.setdefault("platform", int(platform or "2"))
-            else:
-                # The read-only market socket accepts a raw session token, but the
-                # broker bridge requires the full serialized Socket.IO AUTH frame.
-                session_value = credential
-                if not uid:
-                    raise RuntimeError("Для DEMO-брокера нужен POCKET_OPTION_UID из того же AUTH.")
-                auth_payload = {
-                    "session": session_value,
-                    "isDemo": int(demo_flag or "1"),
-                    "uid": int(uid) if uid.isdigit() else uid,
-                    "platform": int(platform or "2"),
-                }
-            if not session_value or not auth_payload.get("uid"):
-                raise ValueError()
-            credential = "42" + json.dumps(["auth", auth_payload], separators=(",", ":"))
-        except RuntimeError:
-            raise
-        except Exception:
-            raise RuntimeError("Не удалось собрать полный AUTH SSID для DEMO-брокера. Проверь session и UID.") from None
-
-        try:
-            from BinaryOptionsToolsV2.pocketoption import PocketOption
-            BROKER_CLIENT = PocketOption(credential)
-
-            # BinaryOptionsToolsV2 establishes its sync client on a background
-            # loop. Give the handshake time to finish before checking status.
-            deadline = time.monotonic() + 15
-            connected = False
-            ssid_valid = False
-            while time.monotonic() < deadline:
-                try:
-                    connected = bool(BROKER_CLIENT.is_connected())
-                    ssid_valid = bool(BROKER_CLIENT.is_ssid_valid())
-                except Exception:
-                    connected = False
-                    ssid_valid = False
-                if connected and ssid_valid:
-                    break
-                time.sleep(0.5)
-
-            if not connected or not ssid_valid:
-                raise RuntimeError(
-                    "Pocket Option не подтвердил соединение/SSID за 15 секунд."
-                )
-
-            demo_confirmed = BROKER_CLIENT.is_demo() is True
-            if not demo_confirmed:
-                raise RuntimeError(
-                    "Pocket Option не подтвердил DEMO-счёт. Брокерский клиент закрывается; ордера запрещены."
-                )
-
-            logger = app.logger
-            logger.warning(
-                "NOVA broker bridge ready: connected=%s ssid_valid=%s demo_confirmed=%s",
-                connected, ssid_valid, demo_confirmed
-            )
-            return BROKER_CLIENT
-        except Exception as exc:
-            if BROKER_CLIENT is not None:
-                try:
-                    BROKER_CLIENT.close()
-                except Exception:
-                    pass
-            BROKER_CLIENT = None
-            raise RuntimeError("Брокерский коннектор не готов: " + str(exc)[:220]) from None
-
 
 def normalize_assets(raw):
     """Keep active OTC instruments from Pocket Option and regular currency pairs."""
@@ -844,82 +735,7 @@ def scan_api():
 
 
 
-# --- NOVA demo-only automatic execution ---
-from nova_auto_agent import agent
-
-agent.configure(get_broker_client, markets, get_candles, analyze_rows)
-
-@app.get("/api/agent/status")
-def agent_status():
-    state = agent.snapshot()
-
-    # Data feed and order-capable broker bridge are separate connections.
-    # Report their states independently so the UI can identify the failing layer.
-    data_client = CLIENT
-    data_connected = False
-    if data_client is not None:
-        try:
-            data_connected = bool(data_client.is_connected() and data_client.is_responsive(90))
-        except Exception:
-            data_connected = False
-    state["market_data_connected"] = data_connected
-    state["market_data_status"] = "CONNECTED" if data_connected else "DISCONNECTED"
-
-    try:
-        client = get_broker_client()
-        state["broker_connected"] = bool(client.is_connected())
-        state["demo_confirmed"] = client.is_demo() is True
-        state["account_mode"] = "DEMO" if state["demo_confirmed"] else "NOT_DEMO"
-        state["broker_status"] = "DEMO_CONFIRMED" if state["demo_confirmed"] else "CONNECTED_NOT_DEMO"
-        state["connection_error"] = None
-    except Exception as exc:
-        state["broker_connected"] = False
-        state["demo_confirmed"] = False
-        state["account_mode"] = "UNAVAILABLE"
-        state["broker_status"] = "BROKER_UNAVAILABLE"
-        state["connection_error"] = str(exc)[:240]
-        app.logger.warning("NOVA broker status unavailable: %s", str(exc)[:220])
-    return jsonify(state)
-
-@app.get("/api/agent/history.json")
-def agent_history_export():
-    # Export only settled DEMO trades; no credentials or broker session data.
-    history = agent._stats_store.history(limit=5000)
-    payload = json.dumps(history, ensure_ascii=False, indent=2)
-    return Response(
-        payload,
-        mimetype="application/json",
-        headers={"Content-Disposition": 'attachment; filename="nova-demo-trade-history.json"'}
-    )
-
-@app.post("/api/agent/start")
-def agent_start():
-    control_key = os.environ.get("NOVA_AGENT_CONTROL_KEY", "").strip()
-    supplied_key = request.headers.get("X-NOVA-Agent-Key", "")
-    if not control_key or not hmac.compare_digest(supplied_key, control_key):
-        return jsonify({"ok": False, "error": "Укажи правильный ключ управления NOVA; он задаётся в Render Environment."}), 403
-    body = request.get_json(silent=True) or {}
-    try:
-        state = agent.start(
-            str(body.get("asset") or "AUTO"),
-            str(body.get("timeframe") or "AUTO"),
-            stake=body.get("stake", 1.0),
-            auto_select=bool(body.get("auto_select", True)),
-            max_trades=body.get("max_trades", 5),
-            profit_target=body.get("profit_target", 5.0),
-            selected_timeframes=body.get("selected_timeframes")
-        )
-        return jsonify({"ok": True, "agent": state})
-    except Exception as exc:
-        return jsonify({"ok": False, "error": str(exc)[:300], "agent": agent.snapshot()}), 400
-
-@app.post("/api/agent/stop")
-def agent_stop():
-    control_key = os.environ.get("NOVA_AGENT_CONTROL_KEY", "").strip()
-    supplied_key = request.headers.get("X-NOVA-Agent-Key", "")
-    if not control_key or not hmac.compare_digest(supplied_key, control_key):
-        return jsonify({"ok": False, "error": "Укажи правильный ключ управления NOVA."}), 403
-    return jsonify({"ok": True, "agent": agent.stop("Остановлено пользователем.")})
+# Read-only signal service: all automatic order execution routes have been removed.
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
