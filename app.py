@@ -524,7 +524,17 @@ def stream_api():
             # Use the same broker-native candle loader as the read-only signal analysis.
             # Keep the browser EventSource alive even when the current candle has not changed.
             while True:
-                rows = get_candles(symbol, interval, 240)
+                try:
+                    rows = get_candles(symbol, interval, 240)
+                except Exception as feed_exc:
+                    # Keep the browser stream alive while Pocket Option starts
+                    # sending ticks for the selected symbol. A first empty tick
+                    # buffer is normal immediately after a symbol subscription.
+                    message = {"error": str(feed_exc)[:220], "symbol": symbol,
+                               "interval": interval, "provider": "Pocket Option live ticks"}
+                    yield "event: feed_wait\\ndata: " + json.dumps(message, ensure_ascii=False) + "\\n\\n"
+                    time.sleep(2)
+                    continue
                 rows = sorted(
                     (normalize_candle(row) for row in (rows or [])),
                     key=lambda row: row["time"]
