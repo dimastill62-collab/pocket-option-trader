@@ -17,6 +17,8 @@ MIN_CLOSED_CANDLES = 50
 MIN_QUALITY_SCORE = 85  # Confluence score, not a probability or win rate
 MIN_DIRECTIONAL_VOTES = 43
 MAX_OPPOSING_VOTES = 3
+TARGET_LIVE_WIN_RATE = 85.0
+MIN_LIVE_RESOLVED_TRADES = 30
 
 TIMEFRAME_SECONDS = {
     "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60,
@@ -662,6 +664,41 @@ class DemoAutoAgent:
             "reason": reason
         }
 
+    def _passes_live_performance_gate(self, asset, timeframe):
+        """After a 30-trade warm-up, pause markets below the 85% observed win-rate target.
+
+        This is a historical performance filter, not a prediction or guarantee.
+        Draws are excluded from the resolved-trade denominator.
+        """
+        rows = self._stats_store.summary(limit=5000)
+        market = next(
+            (row for row in rows
+             if str(row.get("asset")) == str(asset)
+             and str(row.get("timeframe")) == str(timeframe)),
+            None,
+        )
+        if not market or int(market.get("resolved_trades") or 0) < MIN_LIVE_RESOLVED_TRADES:
+            return True, {
+                "status": "WARMUP",
+                "resolved_trades": int((market or {}).get("resolved_trades") or 0),
+                "required_trades": MIN_LIVE_RESOLVED_TRADES,
+                "target_win_rate": TARGET_LIVE_WIN_RATE,
+            }
+        win_rate = float(market.get("win_rate") or 0)
+        if win_rate < TARGET_LIVE_WIN_RATE:
+            return False, {
+                "status": "BELOW_TARGET",
+                "resolved_trades": int(market.get("resolved_trades") or 0),
+                "win_rate": win_rate,
+                "target_win_rate": TARGET_LIVE_WIN_RATE,
+            }
+        return True, {
+            "status": "TARGET_MET",
+            "resolved_trades": int(market.get("resolved_trades") or 0),
+            "win_rate": win_rate,
+            "target_win_rate": TARGET_LIVE_WIN_RATE,
+        }
+
     @staticmethod
     def _passes_strict_indicator_gate(signal):
         """Require an unusually strong 50-factor consensus; never interpret it as a win guarantee."""
@@ -1118,6 +1155,20 @@ class DemoAutoAgent:
                             "Сделка не отправлена."
                         )
                     self._stop.wait(3)
+                    continue
+
+                performance_ok, performance = self._passes_live_performance_gate(
+                    state["asset"], state["timeframe"]
+                )
+                if not performance_ok:
+                    with self._lock:
+                        self._state["last_message"] = (
+                            "Вход пропущен: фактический WIN RATE актива "
+                            + str(performance.get("win_rate")) + "% ниже целевых "
+                            + str(TARGET_LIVE_WIN_RATE) + "% на "
+                            + str(performance.get("resolved_trades")) + " закрытых сделках."
+                        )
+                    self._stop.wait(2)
                     continue
 
                 direction = confirm["signal"]
