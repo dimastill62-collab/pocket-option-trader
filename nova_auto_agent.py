@@ -899,7 +899,20 @@ class DemoAutoAgent:
                         continue
 
                 if state.get("auto_select"):
-                    candidate, scanned = self._scan_best_market()
+                    # Fast first-entry path: scan broker-native M1 histories across
+                    # Forex + OTC in bounded parallelism before the full six-timeframe
+                    # cycle. Keep the same closed-candle, freshness and 50-factor gates.
+                    scan_timeframes = tuple(state.get("scan_timeframes") or AUTO_SCAN_TIMEFRAMES)
+                    if first_entry_check and "1m" in scan_timeframes:
+                        candidate, scanned = self._scan_initial_m1()
+                        if candidate:
+                            logger.info("Fast first-entry candidate: %s %s %s score=%s",
+                                        candidate.get("asset"), candidate.get("timeframe"),
+                                        candidate.get("signal"), candidate.get("quality_score"))
+                        else:
+                            candidate, scanned = self._scan_best_market()
+                    else:
+                        candidate, scanned = self._scan_best_market()
                     if self._stop.is_set():
                         break
                     if not candidate:
