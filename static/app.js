@@ -151,6 +151,18 @@ async function loadDashboard(){
    $("sourceLabel").textContent="POCKET OPTION LIVE WEBSOCKET";
   }catch(e){$("updatedAt").textContent="Feed parse error"}
  };
+ source.addEventListener("feed_wait",event=>{
+  try{
+   const d=JSON.parse(event.data);
+   $("chartEmpty").hidden=false;
+   $("chartEmpty").querySelector("b").textContent="Ожидаем котировки Pocket Option";
+   $("chartEmpty").querySelector("small").textContent=d.error||"Подписка на выбранный актив активна; ждём первые реальные тики.";
+   $("signalWord").textContent="ОЖИДАНИЕ ДАННЫХ";
+   $("signalCaption").textContent="Поток не закрыт — получение котировок продолжается";
+   $("signalState").textContent="WAITING FOR TICKS";
+   setConnection(true,"Pocket Option · ждём тики выбранного актива");
+  }catch(e){}
+ });
  source.addEventListener("feed_error",event=>{
   try{
    const d=JSON.parse(event.data);
