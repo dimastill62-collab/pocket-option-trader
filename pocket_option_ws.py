@@ -491,12 +491,15 @@ class PocketOptionWebSocketClient:
 
     @staticmethod
     def normalize_symbol(symbol):
+        # Canonicalize broker tick keys and UI symbols identically.
+        # Forex: "AUD/JPY" -> "AUDJPY"; OTC: "AUD/JPY OTC" -> "AUDJPY_otc".
         s = str(symbol).strip()
-        if s.upper().endswith(" OTC"):
-            return s[:-4].upper().replace("/", "") + "_otc"
-        if s.upper().endswith("_OTC"):
-            return s[:-4].upper().replace("/", "") + "_otc"
-        return s
+        upper = s.upper()
+        if upper.endswith(" OTC"):
+            return s[:-4].upper().replace("/", "").replace(" ", "") + "_otc"
+        if upper.endswith("_OTC"):
+            return s[:-4].upper().replace("/", "").replace(" ", "") + "_otc"
+        return upper.replace("/", "").replace(" ", "")
 
     def is_connected(self):
         # The server may have started closing the transport before the reader
