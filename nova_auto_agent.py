@@ -14,7 +14,9 @@ from trade_stats import TradeStatsStore
 
 ENTRY_DELAY_SECONDS = 0
 MIN_CLOSED_CANDLES = 50
-MIN_QUALITY_SCORE = 65  # More responsive signal floor; score is not a probability or win rate
+MIN_QUALITY_SCORE = 85  # Confluence score, not a probability or win rate
+MIN_DIRECTIONAL_VOTES = 43
+MAX_OPPOSING_VOTES = 3
 
 TIMEFRAME_SECONDS = {
     "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60,
@@ -655,6 +657,19 @@ class DemoAutoAgent:
         }
 
     @staticmethod
+    def _passes_strict_indicator_gate(signal):
+        """Require an unusually strong 50-factor consensus; never interpret it as a win guarantee."""
+        if signal.get("signal") not in ("BUY", "SELL"):
+            return False
+        if int(signal.get("quality_score") or 0) < MIN_QUALITY_SCORE:
+            return False
+        if int(signal.get("available_factors") or 0) < 40:
+            return False
+        side_votes = int(signal.get("buy_votes" if signal["signal"] == "BUY" else "sell_votes") or 0)
+        opposing_votes = int(signal.get("sell_votes" if signal["signal"] == "BUY" else "buy_votes") or 0)
+        return side_votes >= MIN_DIRECTIONAL_VOTES and opposing_votes <= MAX_OPPOSING_VOTES
+
+    @staticmethod
     def _candles_are_fresh(rows, timeframe):
         """Reject stale broker history before ranking or submitting an order."""
         if not rows:
@@ -685,8 +700,7 @@ class DemoAutoAgent:
                 if len(rows) < MIN_CLOSED_CANDLES or not self._candles_are_fresh(rows, "1m"):
                     return None
                 signal = self._quality_signal(rows)
-                if (signal.get("signal") not in ("BUY", "SELL") or
-                        int(signal.get("quality_score") or 0) < MIN_QUALITY_SCORE):
+                if not self._passes_strict_indicator_gate(signal):
                     return None
                 validation = {"status": "INDICATORS_ONLY", "win_rate": None,
                               "wins": 0, "losses": 0}
@@ -798,11 +812,9 @@ class DemoAutoAgent:
                     if len(rows) < MIN_CLOSED_CANDLES or not self._candles_are_fresh(rows, timeframe):
                         continue
                     signal = self._quality_signal(rows)
-                    if signal.get("signal") not in ("BUY", "SELL"):
+                    if not self._passes_strict_indicator_gate(signal):
                         continue
                     score = int(signal.get("quality_score") or 0)
-                    if score < MIN_QUALITY_SCORE:
-                        continue
 
                     # Indicator-only mode: no deep historical-performance gate.
                     validation = {"status": "INDICATORS_ONLY", "win_rate": None,
@@ -989,7 +1001,7 @@ class DemoAutoAgent:
                 with self._lock:
                     self._state["last_candle"] = candle_key
 
-                if signal.get("signal") not in ("BUY", "SELL") or int(signal.get("quality_score") or 0) < MIN_QUALITY_SCORE:
+                if not self._passes_strict_indicator_gate(signal):
                     with self._lock:
                         self._state["last_message"] = (
                             "Новый закрытый бар проверен: " + signal.get("reason", "фильтры не пройдены")
@@ -1033,16 +1045,9 @@ class DemoAutoAgent:
                 confirm_key = str(confirm.get("candleTime") or confirm_rows[-1].get("time"))
                 if (
                     confirm.get("signal") != signal.get("signal") or
-                    int(confirm.get("quality_score") or 0) < MIN_QUALITY_SCORE or
-                    confirm.get("available_factors", 0) < 40 or
+                    not self._passes_strict_indicator_gate(confirm) or
                     confirm.get("indicator_available", 0) < 32 or
-                    confirm.get("ta_available", 0) < 8 or
-                    (confirm.get("signal") == "BUY" and
-                     (confirm.get("buy_votes", 0) < 30 or confirm.get("sell_votes", 0) > 5 or
-                      confirm.get("indicator_buy_votes", 0) < 18 or confirm.get("ta_buy_votes", 0) < 4)) or
-                    (confirm.get("signal") == "SELL" and
-                     (confirm.get("sell_votes", 0) < 30 or confirm.get("buy_votes", 0) > 5 or
-                      confirm.get("indicator_sell_votes", 0) < 18 or confirm.get("ta_sell_votes", 0) < 4))
+                    confirm.get("ta_available", 0) < 8
                 ):
                     with self._lock:
                         self._state["last_message"] = "При повторной проверке направление или голоса индикаторов изменились. Вход отменён."
@@ -1090,7 +1095,7 @@ class DemoAutoAgent:
                         "quality_score": confirm.get("quality_score"),
                         "balance_before": balance_before, "balance_after": None
                     }
-                    self._state["last_message"] = "DEMO-сделка открыта после повторной проверки индикаторов. Ожидаем расчёт результата."
+                    self._state["last_message"] = "DEMO-сделка подтверждена брокером после строгой повторной проверки индикаторов. Ожидаем расчёт результата."
                 self._append_history({
                     "time": opened_at, "asset": state["asset"], "direction": direction,
                     "stake": state["stake"], "status": "OPEN", "quality_score": confirm.get("quality_score"),
