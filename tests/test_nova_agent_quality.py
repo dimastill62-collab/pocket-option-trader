@@ -137,6 +137,49 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(state["last_full_scan_combinations"], 13 * 6)
         self.assertEqual(len(calls), 13 * 6)
 
+    def test_fast_initial_m1_scan_selects_best_fresh_indicator_candidate(self):
+        agent = DemoAutoAgent()
+        calls = []
+        now = int(time.time())
+        markets = [
+            {"symbol": "EURUSD", "name": "EUR/USD", "assetType": "FOREX", "payout": 90},
+            {"symbol": "GBPJPY_otc", "name": "GBP/JPY OTC", "assetType": "OTC", "payout": 85},
+            {"symbol": "AAPL", "name": "Apple", "assetType": "STOCK", "payout": 95},
+        ]
+
+        def candles(symbol, timeframe, count, deep=False):
+            calls.append((symbol, timeframe, count, deep))
+            return [
+                {"time": now - (61 - index) * 60, "open": 1.0, "high": 1.01,
+                 "low": 0.99, "close": 1.0 if symbol == "EURUSD" else 2.0,
+                 "volume": 100}
+                for index in range(60)
+            ]
+
+        agent.configure(
+            get_client=lambda: None,
+            get_markets=lambda: markets,
+            get_candles=candles,
+            analyze=lambda rows: {},
+        )
+        agent._candles_are_fresh = lambda rows, timeframe: True
+        agent._quality_signal = lambda rows: {
+            "signal": "BUY", "quality_score": 85 if rows[-1]["close"] == 1.0 else 92,
+            "buy_votes": 35, "sell_votes": 3, "neutral_votes": 12,
+            "indicator_count": 50, "available_factors": 50,
+            "price": rows[-1]["close"], "candleTime": rows[-1]["time"],
+        }
+
+        best, scanned = agent._scan_initial_m1()
+
+        self.assertEqual(scanned, 2)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(call[1:] == ("1m", 300, False) for call in calls))
+        self.assertEqual(best["asset"], "GBPJPY_otc")
+        self.assertEqual(best["timeframe"], "1m")
+        self.assertEqual(best["signal"], "BUY")
+        self.assertEqual(best["quality_score"], 92)
+
     def test_auto_scanner_respects_selected_timeframes(self):
         agent = DemoAutoAgent()
         calls = []
