@@ -35,15 +35,15 @@ The agent refuses to start unless the broker connection is live and `client.is_d
 - Stop after 5 stake units of session losses or 3 consecutive losses.
 - 60-second cooldown between entries.
 - First scan begins 10 seconds after start; a later signal is rechecked after a 10-second delay.
-- Requires at least 40 of 50 available directional factors to agree, with no more than 5 opposite votes and at least 40 factors available.
-- Requires chronological walk-forward validation of at least 85% on 30 or more resolved out-of-sample outcomes before an entry.
+- Requires at least 30 directional votes, no more than 10 opposite votes, at least 18 indicator votes and 4 technical-analysis votes, at least 40 available factors (32 indicators + 8 technical-analysis factors), and a signal-strength score of at least 80/100.
+- Uses current closed-candle indicator confluence only; historical win-rate / walk-forward validation is not an entry filter. Signal strength is a confluence score, not a win probability.
 - Uses the selected OTC asset and selected timeframe; trade expiry matches that timeframe.
 - Stops on connection loss, ambiguous trade result, or any broker/API exception.
 - The worker runs in the web service process. On Render Free, service sleep/restarts stop the worker; it is not a guaranteed 24/7 process.
 - Trade history and limits are in-memory for the current agent session; a service restart resets the session counters.
 
 ## Analysis
-The signal engine evaluates 50 directional factors: 12 trend, 12 momentum, 8 volatility, 8 volume/money-flow and 10 structure/price-action factors. BUY/SELL requires 40+ votes in one direction, no more than 5 opposite votes, and at least 40 available factors. Ten volume-dependent factors (VWMA, MFI and the eight volume/money-flow factors) are unavailable when Pocket Option does not supply real positive volume; volume is never fabricated. A quality score is a confluence metric, not a calibrated probability or guarantee.
+The signal engine evaluates 50 directional factors: 12 trend, 12 momentum, 8 volatility, 8 volume/money-flow and 10 structure/price-action factors. BUY/SELL requires at least 30 votes in one direction, no more than 10 opposite votes, at least 18 votes from the indicator group and 4 from technical-analysis structure, at least 40 available factors (32 indicators + 8 technical-analysis factors), and signal strength of at least 80/100. Ten volume-dependent factors (VWMA, MFI and the eight volume/money-flow factors) are unavailable when Pocket Option does not supply real positive volume; volume is never fabricated. A quality score is a confluence metric, not a calibrated probability or guarantee.
 
 ## API
 - `GET /api/agent/status` — connection, demo confirmation, status and session history.
