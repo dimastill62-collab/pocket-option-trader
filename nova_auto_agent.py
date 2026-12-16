@@ -760,17 +760,15 @@ class DemoAutoAgent:
         batch = markets[offset:offset + batch_size]
         with self._lock:
             scan_timeframes = tuple(self._state.get("scan_timeframes") or AUTO_SCAN_TIMEFRAMES)
-        batch_candidates = []
-        scanned = 0
-        accuracy_counts = {"pass": 0, "weak": 0, "insufficient": 0}
-        for market in batch:
-            if self._stop.is_set():
-                break
+        def evaluate_market(market):
+            """Evaluate every user-selected interval for one asset; each worker owns one asset."""
             symbol = market["symbol"]
+            found = []
+            checked = 0
             for timeframe in scan_timeframes:
                 if self._stop.is_set():
                     break
-                scanned += 1
+                checked += 1
                 try:
                     raw = self._get_candles(symbol, timeframe, 300)
                     rows = self._closed_candles(raw, timeframe)
@@ -784,16 +782,13 @@ class DemoAutoAgent:
                         continue
 
                     # Indicator-only mode: no deep historical-performance gate.
-                    # Keep the fresh broker candles and their 50-factor vote result.
                     validation = {"status": "INDICATORS_ONLY", "win_rate": None,
                                   "wins": 0, "losses": 0}
-                    live_row = None
-                    live_resolved = 0
                     try:
                         payout = float(market.get("payout")) if market.get("payout") is not None else None
                     except (TypeError, ValueError):
                         payout = None
-                    batch_candidates.append({
+                    found.append({
                         "asset": symbol, "name": market.get("name", symbol),
                         "asset_type": market.get("assetType", "FOREX"),
                         "timeframe": timeframe, "signal": signal["signal"],
@@ -801,14 +796,27 @@ class DemoAutoAgent:
                         "sell_votes": signal.get("sell_votes"), "indicator_count": signal.get("indicator_count"),
                         "available_factors": signal.get("available_factors"),
                         "neutral_votes": signal.get("neutral_votes"), "payout": payout,
-                        "validation": validation,
-                        "live_win_rate": live_row.get("win_rate") if live_row else None,
-                        "live_resolved_trades": live_resolved,                        "price": signal.get("price"), "candleTime": signal.get("candleTime"),
-                        "rank": round(score, 2)
+                        "validation": validation, "live_win_rate": None,
+                        "live_resolved_trades": 0, "price": signal.get("price"),
+                        "candleTime": signal.get("candleTime"), "rank": round(score, 2)
                     })
                 except Exception as exc:
                     logger.warning("Auto-scan failed for %s %s: %s", symbol, timeframe, str(exc)[:220])
-                    continue
+            return found, checked
+
+        batch_candidates = []
+        scanned = 0
+        accuracy_counts = {"pass": 0, "weak": 0, "insufficient": 0}
+        # Four independent assets at a time reduce full-catalog latency while
+        # keeping broker history/tick requests bounded on Render's free instance.
+        with ThreadPoolExecutor(max_workers=min(4, len(batch) or 1)) as pool:
+            futures = [pool.submit(evaluate_market, market) for market in batch]
+            for future in as_completed(futures):
+                if self._stop.is_set():
+                    break
+                found, checked = future.result()
+                batch_candidates.extend(found)
+                scanned += checked
 
         cycle_candidates = prior_candidates + batch_candidates
         cycle_accuracy = {key: prior_accuracy.get(key, 0) + accuracy_counts.get(key, 0)
