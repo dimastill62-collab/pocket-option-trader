@@ -317,6 +317,26 @@ def get_candles(symbol, interval, count=240, deep=False):
         # available from this feed, so the scanner waits until enough real ticks
         # have accumulated instead of blocking on unsupported history requests.
         tick_rows = client.ticks(symbol, limit=5000)
+
+        # Probe broker-native 1-second history occasionally when the live tick
+        # buffer is empty. Do not retry on every SSE poll.
+        if len(tick_rows or []) < 2:
+            request_history = False
+            with SHORT_HISTORY_LOCK:
+                last_attempt = SHORT_HISTORY_REQUESTS.get(symbol, 0)
+                if now - last_attempt >= 30:
+                    SHORT_HISTORY_REQUESTS[symbol] = now
+                    request_history = True
+            if request_history:
+                try:
+                    client.candles(symbol, period=1, count=500, timeout=6)
+                except Exception as history_exc:
+                    app.logger.info(
+                        "Short history unavailable: symbol=%s reason=%s",
+                        symbol, str(history_exc)[:120]
+                    )
+                tick_rows = client.ticks_for(symbol, limit=5000)
+
         buckets = {}
         for tick in tick_rows or []:
             try:
@@ -339,8 +359,19 @@ def get_candles(symbol, interval, count=240, deep=False):
                     item["volume"] += 1
             except (TypeError, ValueError, IndexError, OverflowError):
                 continue
-        current_bucket = int(now) // seconds * seconds
-        result = [buckets[k] for k in sorted(buckets) if k < current_bucket]
+        # Accept broker-native one-second OHLC only when timestamp spacing
+        # confirms second-level data. Never resample M1 candles into fake bars.
+        if not buckets:
+            one_second_rows = client.candles_for(symbol, period=1, limit=5000)
+            stamps = [int(row["time"]) for row in one_second_rows]
+            gaps = [b - a for a, b in zip(stamps, stamps[1:]) if b > a]
+            if gaps and sorted(gaps)[len(gaps) // 2] <= 2:
+                result = aggregate(one_second_rows, seconds)
+            else:
+                result = []
+        else:
+            current_bucket = int(now) // seconds * seconds
+            result = [buckets[k] for k in sorted(buckets) if k < current_bucket]
         result = result[-count:]
     else:
         # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
