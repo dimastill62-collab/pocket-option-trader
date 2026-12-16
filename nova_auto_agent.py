@@ -599,28 +599,51 @@ class DemoAutoAgent:
         neutral_votes = sum(1 for vote in votes if vote == 0)
         unavailable = sum(1 for vote in votes if vote is None)
         available = factor_total - unavailable
+        # Two independent confluence groups: classic indicators (1-40) and
+        # technical-analysis / price-action structure (41-50).
+        indicator_group = votes[:40]
+        ta_group = votes[40:]
+        indicator_available = sum(1 for vote in indicator_group if vote is not None)
+        ta_available = sum(1 for vote in ta_group if vote is not None)
+        indicator_buy = sum(1 for vote in indicator_group if vote == 1)
+        indicator_sell = sum(1 for vote in indicator_group if vote == -1)
+        ta_buy = sum(1 for vote in ta_group if vote == 1)
+        ta_sell = sum(1 for vote in ta_group if vote == -1)
         dominant_votes = max(buy_votes, sell_votes)
         quality_score = int(round(dominant_votes * 100.0 / max(available, 1)))
         extension = abs(closes[-1] - e21[-1]) / max(atr14, 1e-12)
 
-        if available < 40:
+        if available < 40 or indicator_available < 32 or ta_available < 8:
             side = "WAIT"
-            reason = "Доступно только " + str(available) + "/50 факторов; требуется минимум 40."
-        elif buy_votes >= 40 and sell_votes <= 5 and extension <= 1.50:
+            reason = ("Недостаточно подтверждений: всего " + str(available) + "/50; " +
+                      "индикаторы " + str(indicator_available) + "/40; теханализ " +
+                      str(ta_available) + "/10.")
+        elif (buy_votes >= 40 and sell_votes <= 5 and
+              indicator_buy >= 30 and ta_buy >= 7 and extension <= 1.50):
             side = "BUY"
-            reason = "BUY: " + str(buy_votes) + "/50 факторов за рост, " + str(sell_votes) + " против."
-        elif sell_votes >= 40 and buy_votes <= 5 and extension <= 1.50:
+            reason = ("BUY: " + str(buy_votes) + "/50 всего; индикаторы " +
+                      str(indicator_buy) + "/40, теханализ " + str(ta_buy) +
+                      "/10; против " + str(sell_votes) + ".")
+        elif (sell_votes >= 40 and buy_votes <= 5 and
+              indicator_sell >= 30 and ta_sell >= 7 and extension <= 1.50):
             side = "SELL"
-            reason = "SELL: " + str(sell_votes) + "/50 факторов за снижение, " + str(buy_votes) + " против."
+            reason = ("SELL: " + str(sell_votes) + "/50 всего; индикаторы " +
+                      str(indicator_sell) + "/40, теханализ " + str(ta_sell) +
+                      "/10; против " + str(buy_votes) + ".")
         else:
             side = "WAIT"
-            reason = ("Нет порога 40/50: BUY " + str(buy_votes) + ", SELL " +
-                      str(sell_votes) + ", доступно " + str(available) + "/50; " +
-                      ("цена слишком удалена от EMA21." if extension > 1.50 else "ожидаем согласования факторов."))
+            reason = ("Нет совместного подтверждения: BUY " + str(buy_votes) +
+                      ", SELL " + str(sell_votes) + "/50; индикаторы BUY/SELL " +
+                      str(indicator_buy) + "/" + str(indicator_sell) +
+                      "; теханализ BUY/SELL " + str(ta_buy) + "/" + str(ta_sell) +
+                      (". Цена слишком удалена от EMA21." if extension > 1.50 else "."))
 
         return {
             "signal": side, "quality_score": quality_score,
             "indicator_count": factor_total, "available_factors": available,
+            "indicator_available": indicator_available, "ta_available": ta_available,
+            "indicator_buy_votes": indicator_buy, "indicator_sell_votes": indicator_sell,
+            "ta_buy_votes": ta_buy, "ta_sell_votes": ta_sell,
             "buy_votes": buy_votes, "sell_votes": sell_votes,
             "neutral_votes": neutral_votes, "unavailable_factors": unavailable,
             "factors": factor_details,
