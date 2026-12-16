@@ -610,7 +610,7 @@ class DemoAutoAgent:
         ta_buy = sum(1 for vote in ta_group if vote == 1)
         ta_sell = sum(1 for vote in ta_group if vote == -1)
         dominant_votes = max(buy_votes, sell_votes)
-        quality_score = int(round(dominant_votes * 100.0 / max(available, 1)))
+        quality_score = int(round(dominant_votes * 100.0 / max(buy_votes + sell_votes, 1)))
         extension = abs(closes[-1] - e21[-1]) / max(atr14, 1e-12)
 
         if available < 40 or indicator_available < 32 or ta_available < 8:
@@ -618,13 +618,13 @@ class DemoAutoAgent:
             reason = ("Недостаточно подтверждений: всего " + str(available) + "/50; " +
                       "индикаторы " + str(indicator_available) + "/40; теханализ " +
                       str(ta_available) + "/10.")
-        elif (buy_votes >= 30 and sell_votes <= 10 and
+        elif (buy_votes >= 30 and sell_votes <= 5 and
               indicator_buy >= 18 and ta_buy >= 4 and extension <= 1.50):
             side = "BUY"
             reason = ("BUY: " + str(buy_votes) + "/50 всего; индикаторы " +
                       str(indicator_buy) + "/40, теханализ " + str(ta_buy) +
                       "/10; против " + str(sell_votes) + ".")
-        elif (sell_votes >= 30 and buy_votes <= 10 and
+        elif (sell_votes >= 30 and buy_votes <= 5 and
               indicator_sell >= 18 and ta_sell >= 4 and extension <= 1.50):
             side = "SELL"
             reason = ("SELL: " + str(sell_votes) + "/50 всего; индикаторы " +
@@ -1037,10 +1037,10 @@ class DemoAutoAgent:
                     confirm.get("indicator_available", 0) < 32 or
                     confirm.get("ta_available", 0) < 8 or
                     (confirm.get("signal") == "BUY" and
-                     (confirm.get("buy_votes", 0) < 30 or confirm.get("sell_votes", 0) > 10 or
+                     (confirm.get("buy_votes", 0) < 30 or confirm.get("sell_votes", 0) > 5 or
                       confirm.get("indicator_buy_votes", 0) < 18 or confirm.get("ta_buy_votes", 0) < 4)) or
                     (confirm.get("signal") == "SELL" and
-                     (confirm.get("sell_votes", 0) < 30 or confirm.get("buy_votes", 0) > 10 or
+                     (confirm.get("sell_votes", 0) < 30 or confirm.get("buy_votes", 0) > 5 or
                       confirm.get("indicator_sell_votes", 0) < 18 or confirm.get("ta_sell_votes", 0) < 4))
                 ):
                     with self._lock:
