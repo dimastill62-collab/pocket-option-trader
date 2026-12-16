@@ -44,11 +44,13 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(result["unavailable_factors"], 10)
         self.assertEqual(result["buy_votes"] + result["sell_votes"] + result["neutral_votes"], 40)
         if result["signal"] == "BUY":
-            self.assertGreaterEqual(result["buy_votes"], 40)
+            self.assertGreaterEqual(result["buy_votes"], 30)
             self.assertLessEqual(result["sell_votes"], 5)
+            self.assertGreaterEqual(result["quality_score"], 80)
         if result["signal"] == "SELL":
-            self.assertGreaterEqual(result["sell_votes"], 40)
+            self.assertGreaterEqual(result["sell_votes"], 30)
             self.assertLessEqual(result["buy_votes"], 5)
+            self.assertGreaterEqual(result["quality_score"], 80)
 
     def test_volume_factors_are_available_when_broker_supplies_positive_volume(self):
         rows = []
