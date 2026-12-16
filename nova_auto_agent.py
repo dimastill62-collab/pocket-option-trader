@@ -12,9 +12,9 @@ logger = logging.getLogger("nova.auto_agent")
 from datetime import datetime, timezone
 from trade_stats import TradeStatsStore
 
-ENTRY_DELAY_SECONDS = 10
+ENTRY_DELAY_SECONDS = 0
 MIN_CLOSED_CANDLES = 50
-MIN_QUALITY_SCORE = 70  # more frequent signals; confluence score, not a probability or win rate
+MIN_QUALITY_SCORE = 80  # 40/50 confluence floor; score is not a probability or win rate
 
 TIMEFRAME_SECONDS = {
     "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60,
@@ -618,13 +618,13 @@ class DemoAutoAgent:
             reason = ("Недостаточно подтверждений: всего " + str(available) + "/50; " +
                       "индикаторы " + str(indicator_available) + "/40; теханализ " +
                       str(ta_available) + "/10.")
-        elif (buy_votes >= 35 and sell_votes <= 10 and
+        elif (buy_votes >= 40 and sell_votes <= 5 and
               indicator_buy >= 24 and ta_buy >= 6 and extension <= 1.50):
             side = "BUY"
             reason = ("BUY: " + str(buy_votes) + "/50 всего; индикаторы " +
                       str(indicator_buy) + "/40, теханализ " + str(ta_buy) +
                       "/10; против " + str(sell_votes) + ".")
-        elif (sell_votes >= 35 and buy_votes <= 10 and
+        elif (sell_votes >= 40 and buy_votes <= 5 and
               indicator_sell >= 24 and ta_sell >= 6 and extension <= 1.50):
             side = "SELL"
             reason = ("SELL: " + str(sell_votes) + "/50 всего; индикаторы " +
@@ -1008,7 +1008,7 @@ class DemoAutoAgent:
                     self._state["last_message"] = (
                         ("Первая проверка: " if first_entry_check else "") +
                         signal["signal"] + " (" + str(signal["quality_score"]) +
-                        "/100). Повторная проверка через 10 секунд перед DEMO-входом."
+                        "/100). Немедленная повторная проверка индикаторов перед DEMO-входом."
                     )
                 if self._stop.wait(ENTRY_DELAY_SECONDS):
                     break
@@ -1037,14 +1037,14 @@ class DemoAutoAgent:
                     confirm.get("indicator_available", 0) < 32 or
                     confirm.get("ta_available", 0) < 8 or
                     (confirm.get("signal") == "BUY" and
-                     (confirm.get("buy_votes", 0) < 35 or confirm.get("sell_votes", 0) > 10 or
+                     (confirm.get("buy_votes", 0) < 40 or confirm.get("sell_votes", 0) > 5 or
                       confirm.get("indicator_buy_votes", 0) < 24 or confirm.get("ta_buy_votes", 0) < 6)) or
                     (confirm.get("signal") == "SELL" and
-                     (confirm.get("sell_votes", 0) < 35 or confirm.get("buy_votes", 0) > 10 or
+                     (confirm.get("sell_votes", 0) < 40 or confirm.get("buy_votes", 0) > 5 or
                       confirm.get("indicator_sell_votes", 0) < 24 or confirm.get("ta_sell_votes", 0) < 6))
                 ):
                     with self._lock:
-                        self._state["last_message"] = "После 10-секундной перепроверки направление или голоса индикаторов изменились. Вход отменён."
+                        self._state["last_message"] = "При повторной проверке направление или голоса индикаторов изменились. Вход отменён."
                     self._stop.wait(2)
                     continue
 
@@ -1089,7 +1089,7 @@ class DemoAutoAgent:
                         "quality_score": confirm.get("quality_score"),
                         "balance_before": balance_before, "balance_after": None
                     }
-                    self._state["last_message"] = "DEMO-сделка открыта после 10-секундной перепроверки. Ожидаем расчёт результата."
+                    self._state["last_message"] = "DEMO-сделка открыта после повторной проверки индикаторов. Ожидаем расчёт результата."
                 self._append_history({
                     "time": opened_at, "asset": state["asset"], "direction": direction,
                     "stake": state["stake"], "status": "OPEN", "quality_score": confirm.get("quality_score"),
