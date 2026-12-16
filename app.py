@@ -741,9 +741,9 @@ def scan_api():
                     row for row in rows
                     if int(row["time"]) + seconds <= time.time()
                 ]
-                if len(closed_rows) < 120:
+                if len(closed_rows) < 50:
                     raise RuntimeError(
-                        "Недостаточно закрытых свечей для 50-факторного анализа: " + str(len(closed_rows)) + "/120"
+                        "Недостаточно закрытых свечей для 50-факторного анализа: " + str(len(closed_rows)) + "/50"
                     )
                 last_closed = closed_rows[-1]
                 age = max(0, time.time() - (int(last_closed["time"]) + seconds))
