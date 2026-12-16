@@ -413,15 +413,52 @@ class PocketOptionWebSocketClient:
                     sample_shapes[source_name].append({"type":type(sample).__name__})
         by_timestamp = {}
         parsed_counts = {}
+        tick_count = 0
+        # Pocket Option's fast-history event can contain [timestamp, price]
+        # tick pairs rather than OHLC rows. Build minute OHLC candles directly
+        # from those real broker prices; do not fabricate volume.
+        try:
+            period_seconds = max(60, int(period))
+        except (TypeError, ValueError):
+            period_seconds = 60
         for source_name, candidates in candidate_sets:
             parsed = [row for row in (self._parse_candle(value) for value in candidates) if row]
+            ticks = []
+            for value in candidates:
+                if not isinstance(value, (list, tuple)) or len(value) != 2:
+                    continue
+                try:
+                    stamp, price = float(value[0]), float(value[1])
+                    if stamp > 10**12:
+                        stamp /= 1000.0
+                    if stamp <= 0 or stamp > time.time() + 2 or price <= 0:
+                        continue
+                    ticks.append((stamp, price))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+            ticks.sort(key=lambda item: item[0])
+            tick_bars = {}
+            for stamp, price in ticks:
+                bucket = int(stamp) // period_seconds * period_seconds
+                bar = tick_bars.get(bucket)
+                if bar is None:
+                    tick_bars[bucket] = {
+                        "time": bucket, "open": price, "high": price,
+                        "low": price, "close": price, "volume": 0
+                    }
+                else:
+                    bar["high"] = max(bar["high"], price)
+                    bar["low"] = min(bar["low"], price)
+                    bar["close"] = price
+            parsed.extend(tick_bars.values())
+            tick_count += len(ticks)
             parsed_counts[source_name] = len(parsed)
             for row in parsed:
                 by_timestamp[row["time"]] = row
         candles = sorted(by_timestamp.values(), key=lambda row: row["time"])
         logger.warning(
-            "PO history decoded: type=%s keys_or_shape=%s parsed_by_source=%s parsed_unique=%s index=%s symbol=%s period=%s",
-            type(data).__name__, shape, parsed_counts, len(candles),
+            "PO history decoded: type=%s keys_or_shape=%s parsed_by_source=%s parsed_unique=%s tick_points=%s index=%s symbol=%s period=%s",
+            type(data).__name__, shape, parsed_counts, len(candles), tick_count,
             idx, str(symbol)[:40], period
         )
         if not candles:
