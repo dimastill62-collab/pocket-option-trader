@@ -696,9 +696,9 @@ class DemoAutoAgent:
                     payout = float(market.get("payout")) if market.get("payout") is not None else None
                 except (TypeError, ValueError):
                     payout = None
-                rank = (int(signal.get("quality_score") or 0) +
-                        min(max(payout or 0.0, 0.0), 100.0) / 20.0 +
-                        min(float(validation.get("win_rate") or 0), 100.0) / 100.0)
+                # Rank eligible markets strictly by the 50-factor indicator score.
+                # Payout and historical win-rate data must not influence entry selection.
+                rank = int(signal.get("quality_score") or 0)
                 return {
                     "asset": symbol, "name": market.get("name", symbol),
                     "asset_type": market.get("assetType", "FOREX"),
