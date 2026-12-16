@@ -244,9 +244,9 @@ async function scan(){
   waitRows.forEach(x=>{const k=String(x.score??0);scoreCounts[k]=(scoreCounts[k]||0)+1});
   const scoreText=Object.entries(scoreCounts).sort((a,b)=>Number(a[0])-Number(b[0])).map(([k,v])=>k+":"+v).join(" ");
   const examples=waitRows.slice().sort((a,b)=>Math.max(b.buy_votes||0,b.sell_votes||0)-Math.max(a.buy_votes||0,a.sell_votes||0)).slice(0,4)
-    .map(x=>(x.symbol||x.name)+" BUY "+(x.buy_votes??0)+"/50 · SELL "+(x.sell_votes??0)+"/50").join(" · ");
+    .map(x=>(x.symbol||x.name)+" BUY "+(x.buy_votes??0)+"/50 · SELL "+(x.sell_votes??0)+"/50"+(x.indicator_buy_votes!=null?" · IND "+x.indicator_buy_votes+"/"+x.indicator_sell_votes+" · TA "+x.ta_buy_votes+"/"+x.ta_sell_votes:"")).join(" · ");
   const errors=noDataRows.slice(0,3).map(x=>(x.symbol||"")+": "+(x.error||"нет данных")).join(" · ");
-  if(meta)meta.textContent="Готово: "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · голоса ["+(scoreText||"—")+"]"+(examples?" · ближе всего: "+examples:"")+(errors?" · ошибки: "+errors:"")+" · "+interval+" · 50 факторов; вход 40+";
+  if(meta)meta.textContent="Готово: "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · голоса ["+(scoreText||"—")+"]"+(examples?" · ближе всего: "+examples:"")+(errors?" · ошибки: "+errors:"")+" · "+interval+" · вход 35+, против ≤10; индикаторы ≥24, TA ≥6";
 
  }catch(e){
   $("scanResults").textContent="Ошибка сканирования после "+all.length+" активов: "+e.message;
