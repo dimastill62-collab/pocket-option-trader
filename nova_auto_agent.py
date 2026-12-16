@@ -830,8 +830,8 @@ class DemoAutoAgent:
         batch_candidates = []
         scanned = 0
         accuracy_counts = {"pass": 0, "weak": 0, "insufficient": 0}
-        # Four independent assets at a time reduce full-catalog latency while
-        # keeping broker history/tick requests bounded on Render's free instance.
+        # Bounded parallel scan; short timeframes are evaluated first so the
+        # first eligible batch can produce an entry without waiting for all markets.
         with ThreadPoolExecutor(max_workers=min(4, len(batch) or 1)) as pool:
             futures = [pool.submit(evaluate_market, market) for market in batch]
             for future in as_completed(futures):
@@ -842,6 +842,7 @@ class DemoAutoAgent:
                 scanned += checked
 
         cycle_candidates = prior_candidates + batch_candidates
+        batch_best = max(batch_candidates, key=lambda item: item.get("rank", 0), default=None)
         cycle_accuracy = {key: prior_accuracy.get(key, 0) + accuracy_counts.get(key, 0)
                           for key in ("pass", "weak", "insufficient")}
         cycle_scanned = prior_scanned + scanned
@@ -870,7 +871,9 @@ class DemoAutoAgent:
                 self._state["scan_cycle_candidates"] = cycle_candidates
                 self._state["scan_cycle_accuracy"] = cycle_accuracy
                 self._state["best_candidate"] = dict(best) if best else None
-        return (best if cycle_complete else None), scanned
+        # Do not wait for the entire Forex + OTC catalogue. Return the best
+        # indicator-confirmed candidate from this completed batch immediately.
+        return batch_best, scanned
 
     def _run(self):
         while not self._stop.is_set():
@@ -899,20 +902,9 @@ class DemoAutoAgent:
                         continue
 
                 if state.get("auto_select"):
-                    # Fast first-entry path: scan broker-native M1 histories across
-                    # Forex + OTC in bounded parallelism before the full six-timeframe
-                    # cycle. Keep the same closed-candle, freshness and 50-factor gates.
-                    scan_timeframes = tuple(state.get("scan_timeframes") or AUTO_SCAN_TIMEFRAMES)
-                    if first_entry_check and "1m" in scan_timeframes:
-                        candidate, scanned = self._scan_initial_m1()
-                        if candidate:
-                            logger.info("Fast first-entry candidate: %s %s %s score=%s",
-                                        candidate.get("asset"), candidate.get("timeframe"),
-                                        candidate.get("signal"), candidate.get("quality_score"))
-                        else:
-                            candidate, scanned = self._scan_best_market()
-                    else:
-                        candidate, scanned = self._scan_best_market()
+                    # Start directly with the requested short intervals (5s/10s/15s).
+                    # Never divert the first entry to a slower M1-only pre-scan.
+                    candidate, scanned = self._scan_best_market()
                     if self._stop.is_set():
                         break
                     if not candidate:
@@ -932,7 +924,7 @@ class DemoAutoAgent:
                                     str(cycle.get("scan_cycle_asset_offset", 0)) + "/" +
                                     str(cycle.get("scan_cycle_market_count", 0)) +
                                     " активов · " + str(cycle.get("scan_cycle_scanned", 0)) +
-                                    " комбинаций. Ждём завершения полного прохода каталога."
+                                    " комбинаций. Продолжаем поиск следующей пачкой."
                                 )
                         self._stop.wait(2)
                         continue
@@ -1005,12 +997,8 @@ class DemoAutoAgent:
                     self._stop.wait(2)
                     continue
 
-                last_at = state.get("last_trade_at")
-                if last_at and time.time() - last_at < 60:
-                    with self._lock:
-                        self._state["last_message"] = "Пауза безопасности 60 секунд после предыдущей сделки."
-                    self._stop.wait(2)
-                    continue
+                # No fixed 60-second cooldown: the next entry is still gated by
+                # a fresh closed candle, the full indicator quorum, and one-open-trade rule.
                 if state.get("open_trade"):
                     self._stop.wait(2)
                     continue
@@ -1200,7 +1188,7 @@ class DemoAutoAgent:
                 if hit_loss_streak:
                     self.stop("Достигнут лимит последовательных убытков.")
                     break
-                self._stop.wait(3)
+                self._stop.wait(0.25)
             except Exception as exc:
                 self.stop("Аварийная остановка: " + str(exc)[:220])
                 break
