@@ -60,7 +60,7 @@ function renderAgentState(data) {
       (data.scan_cycle_scanned ? " · проверок " + data.scan_cycle_scanned : "");
   const accuracyEl = agentEl("agentAccuracy");
   if (accuracyEl) {
-    accuracyEl.textContent = "ТОЛЬКО ИНДИКАТОРЫ · 50 факторов · минимум 40 доступных · 40+ голосов за BUY или SELL · максимум 5 голосов против · повторная проверка через 10 секунд. Исторический win-rate не блокирует вход.";
+    accuracyEl.textContent = "ТОЛЬКО ИНДИКАТОРЫ · 50 факторов · минимум 40 доступных · 30+ голосов за BUY или SELL · максимум 10 против · минимум 18 голосов индикаторов и 4 TA · сила сигнала ≥80/100. Исторический win-rate не блокирует вход.";
   }
   document.querySelectorAll('input[name="agentTimeframe"]').forEach(input => {
     input.disabled = !!data.running;
