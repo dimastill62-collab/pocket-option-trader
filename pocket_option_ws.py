@@ -304,7 +304,8 @@ class PocketOptionWebSocketClient:
                             t /= 1000
                         if p > 0 and t > 0:
                             key = self.normalize_symbol(symbol)
-                            self._ticks[key].append((t, p))
+                            with self.lock:
+                                self._ticks[key].append((t, p))
                             parsed += 1
                 except (TypeError, ValueError):
                     pass
@@ -391,7 +392,7 @@ class PocketOptionWebSocketClient:
             return
         if period is None:
             period = 60
-        key = (str(symbol), int(period))
+        key = (self.normalize_symbol(symbol), int(period))
 
         sample_shapes = {}
         for source_name, candidates in candidate_sets:
@@ -537,7 +538,13 @@ class PocketOptionWebSocketClient:
         raise PocketOptionWebSocketError("Подключение есть, но Pocket Option не прислал updateAssets.")
 
     def ticks_for(self, symbol, limit=1000):
-        return list(self._ticks[self.normalize_symbol(symbol)])[-int(limit):]
+        with self.lock:
+            return list(self._ticks[self.normalize_symbol(symbol)])[-int(limit):]
+
+    def candles_for(self, symbol, period=60, limit=1000):
+        key = (self.normalize_symbol(symbol), int(period))
+        with self.lock:
+            return list(self.history.get(key, []))[-int(limit):]
 
     async def _subscribe(self, symbol, period):
         asset = self.normalize_symbol(symbol)
