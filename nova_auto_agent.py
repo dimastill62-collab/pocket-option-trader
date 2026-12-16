@@ -14,7 +14,7 @@ from trade_stats import TradeStatsStore
 
 ENTRY_DELAY_SECONDS = 0
 MIN_CLOSED_CANDLES = 50
-MIN_QUALITY_SCORE = 65  # Slightly stronger signal floor; score is not a probability or win rate
+MIN_QUALITY_SCORE = 80  # Stronger signal floor; score is not a probability or win rate
 
 TIMEFRAME_SECONDS = {
     "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60,
