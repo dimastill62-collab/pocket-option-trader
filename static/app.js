@@ -109,23 +109,6 @@ function drawChart(rows){
  $("yTop").textContent=fmt(max);$("yMid").textContent=fmt((max+min)/2);$("yLow").textContent=fmt(min);
  $("candleCount").textContent=rows.length+" CANDLES";
 }
-function renderFactors(factors){
- const host=$("factorList");if(!host)return;
- host.innerHTML="";
- const rows=Array.isArray(factors)?factors:[];
- $("factorCount").textContent=rows.length+"/50";
- const counts={BUY:0,SELL:0,NEUTRAL:0,UNAVAILABLE:0};
- rows.forEach(f=>{counts[f.vote]=(counts[f.vote]||0)+1;
-  const row=document.createElement("div");row.className="factor-row "+String(f.vote||"").toLowerCase();
-  const number=document.createElement("small");number.textContent=String(f.id).padStart(2,"0");
-  const name=document.createElement("span");name.textContent=f.name;
-  const vote=document.createElement("b");vote.textContent=f.vote;
-  row.append(number,name,vote);host.appendChild(row);
- });
- $("factorSummary").textContent="ВВЕРХ "+counts.BUY+" · ВНИЗ "+counts.SELL;
- if(!rows.length)host.textContent="Ожидаем минимум 50 закрытых свечей."
-}
-
 function renderSignal(d){
  currentSignal=d;lastCandles=d.candles||[];
  const asset=assets.find(x=>x.symbol===selectedSymbol);
