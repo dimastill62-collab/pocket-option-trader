@@ -708,9 +708,13 @@ class DemoAutoAgent:
             return False
         if int(signal.get("available_factors") or 0) < 40:
             return False
+        available = int(signal.get("available_factors") or 0)
         side_votes = int(signal.get("buy_votes" if signal["signal"] == "BUY" else "sell_votes") or 0)
         opposing_votes = int(signal.get("sell_votes" if signal["signal"] == "BUY" else "buy_votes") or 0)
-        return side_votes >= MIN_DIRECTIONAL_VOTES and opposing_votes <= MAX_OPPOSING_VOTES
+        # Keep the same ~86% directional consensus when some broker factors
+        # (most often volume-derived ones) are unavailable: 43/50 or 35/40.
+        required_votes = min(MIN_DIRECTIONAL_VOTES, max(32, (available * 86 + 99) // 100))
+        return side_votes >= required_votes and opposing_votes <= MAX_OPPOSING_VOTES
 
     @staticmethod
     def _candles_are_fresh(rows, timeframe):
@@ -1017,7 +1021,9 @@ class DemoAutoAgent:
                                     " активов · " + str(cycle.get("scan_cycle_scanned", 0)) +
                                     " комбинаций. Продолжаем поиск следующей пачкой."
                                 )
-                        self._stop.wait(2)
+                        # Keep scanning the next batch immediately on startup;
+                        # do not add an artificial pause before the first eligible entry.
+                        self._stop.wait(0.25)
                         continue
                     with self._lock:
                         self._state.update({
