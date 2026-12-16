@@ -623,19 +623,19 @@ class DemoAutoAgent:
         quality_score = int(round(dominant_votes * 100.0 / max(buy_votes + sell_votes, 1)))
         extension = abs(closes[-1] - e21[-1]) / max(atr14, 1e-12)
 
-        if available < 40 or indicator_available < 32 or ta_available < 8:
+        if available < 35 or indicator_available < 28 or ta_available < 7:
             side = "WAIT"
-            reason = ("Недостаточно подтверждений: всего " + str(available) + "/50; " +
+            reason = ("Недостаточно доступных факторов: всего " + str(available) + "/50; " +
                       "индикаторы " + str(indicator_available) + "/40; теханализ " +
                       str(ta_available) + "/10.")
-        elif (buy_votes >= 30 and sell_votes <= 5 and
-              indicator_buy >= 18 and ta_buy >= 4 and extension <= 1.50):
+        elif (buy_votes >= 25 and sell_votes <= 10 and
+              indicator_buy >= 15 and ta_buy >= 3 and extension <= 1.75):
             side = "BUY"
             reason = ("BUY: " + str(buy_votes) + "/50 всего; индикаторы " +
                       str(indicator_buy) + "/40, теханализ " + str(ta_buy) +
                       "/10; против " + str(sell_votes) + ".")
-        elif (sell_votes >= 30 and buy_votes <= 5 and
-              indicator_sell >= 18 and ta_sell >= 4 and extension <= 1.50):
+        elif (sell_votes >= 25 and buy_votes <= 10 and
+              indicator_sell >= 15 and ta_sell >= 3 and extension <= 1.75):
             side = "SELL"
             reason = ("SELL: " + str(sell_votes) + "/50 всего; индикаторы " +
                       str(indicator_sell) + "/40, теханализ " + str(ta_sell) +
