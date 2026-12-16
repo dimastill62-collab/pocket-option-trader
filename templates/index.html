@@ -119,7 +119,7 @@
         </div>
         <div class="panel scanner-panel" id="scanner">
           <div class="section-head"><div><div class="eyebrow">MARKET SCANNER</div><h2>Signal radar</h2></div><button class="outline-button" id="scanButton">SCAN FOREX + OTC ↗</button></div>
-          <p class="panel-description">Проверка Forex и OTC по закрытым свечам Pocket Option: 50 факторов, вход только при 40+ голосах в одну сторону и не более 5 против. Forex-каталог сверяется с TradingView.</p>
+          <p class="panel-description">Проверка Forex и OTC по закрытым свечам Pocket Option: 50 факторов. Сигнал требует 35+ голосов в одну сторону, не более 10 против, включая минимум 24 голоса индикаторов и 6 факторов теханализа. Forex-каталог сверяется с TradingView.</p>
           <div class="scan-metrics"><div><b id="scanBuy">—</b><small>BUY</small></div><div><b id="scanSell">—</b><small>SELL</small></div><div><b id="scanTotal">—</b><small>SCANNED</small></div></div>
           <div class="scan-meta" id="scanMeta">Сила индикаторного сигнала, не вероятность выигрыша.</div>
           <div class="scan-list" id="scanResults"><div class="list-placeholder">Запусти сканирование, чтобы увидеть сигналы.</div></div>
@@ -150,17 +150,17 @@
           <button class="agent-stop" id="agentStop" type="button" disabled>ОСТАНОВИТЬ</button>
         </div>
         <div class="agent-message" id="agentMessage">Для запуска требуется подключённая авторизованная DEMO-сессия Pocket Option.</div>
-        <div class="agent-message" id="agentAccuracy">РЕЖИМ: ТОЛЬКО ИНДИКАТОРЫ · 50 факторов · 40+ голосов в одну сторону · максимум 5 против · повторная проверка перед входом.</div>
+        <div class="agent-message" id="agentAccuracy">РЕЖИМ: 50 факторов · 35+ голосов в одну сторону · максимум 10 против · минимум 24 индикатора и 6 факторов теханализа · повторная проверка перед входом.</div>
         <div class="agent-history" id="agentHistory"><span class="muted">История автоматических сделок появится здесь.</span></div>
         <div class="agent-performance">
           <div class="panel-title"><span>ИСТОРИЧЕСКАЯ СТАТИСТИКА · ПО РЫНКАМ</span><span id="performanceStorage">JSON / TEMPORARY</span><button class="outline-button" id="exportAgentHistory" type="button">ЭКСПОРТ ИСТОРИИ ↓</button></div>
           <div id="agentPerformance" class="performance-list"><span class="muted">Статистика по активам и таймфреймам появится после первых рассчитанных DEMO-сделок. JSON-файл без SQLite; на бесплатном диске Render история может очищаться после перезапуска или нового деплоя.</span></div>
         </div>
-        <p class="agent-safety">ЕДИНЫЙ ЦИКЛ: автопилот проверяет весь каталог Forex + OTC партиями по 12 активов на шести таймфреймах: 5s, 10s, 15s, 30s, 45s и 1m. Лучший кандидат выбирается только после полного прохода каталога; перед ордером котировки и все 50 факторов проверяются повторно. Вход: минимум 40 из 50 доступных факторов за одно направление, максимум 5 против; минимум 40 факторов должны быть доступны. 10 факторов, зависящих от объёма (VWMA, MFI и 8 volume/money-flow), отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Торговля запускается только по выбранным таймфреймам и текущим индикаторам; исторический win-rate не используется как фильтр. Лимиты: выбранное количество сделок (1–20) • остановка при достижении цели чистой прибыли • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
+        <p class="agent-safety">ЕДИНЫЙ ЦИКЛ: автопилот проверяет весь каталог Forex + OTC партиями по 12 активов на шести таймфреймах: 5s, 10s, 15s, 30s, 45s и 1m. Лучший кандидат выбирается только после полного прохода каталога; перед ордером котировки и все 50 факторов проверяются повторно. Вход: минимум 35 голосов за одно направление и максимум 10 против; из них минимум 24 голоса классических индикаторов и 6 голосов теханализа. Доступно должно быть минимум 40 факторов, включая 32 индикатора и 8 факторов теханализа. 10 факторов, зависящих от объёма (VWMA, MFI и 8 volume/money-flow), отключаются, если брокер не передаёт реальный объём — он не подменяется искусственными значениями. Торговля запускается только по выбранным таймфреймам и текущим индикаторам; исторический win-rate не используется как фильтр. Лимиты: выбранное количество сделок (1–20) • остановка при достижении цели чистой прибыли • стоп при убытке 5 размеров ставки • 3 убытка подряд • одна открытая сделка • пауза 60 секунд.</p>
       </section>
 
       <section class="method-strip panel" id="method">
-        <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>50 FACTORS · 40+ VOTES · max 5 opposite · closed candles · 10s recheck</p></div>
+        <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>50 FACTORS · 35+ VOTES · max 10 opposite · closed candles · 10s recheck</p></div>
         <div class="method-tags"><span>Broker-native data</span><span>Forex + OTC</span><span>Demo Auto</span><span>No Binance</span></div>
       </section>
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
