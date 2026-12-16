@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 let assets = [], selectedSymbol = "", busy = false, lastCandles = [], currentSignal = null, liveSource = null, liveKey = "";
-const TF_SECONDS = {"5s":5,"15s":15,"30s":30,"1m":60,"2m":120,"3m":180,"5m":300,"10m":600,"15m":900,"30m":1800,"1h":3600};
+const TF_SECONDS = {"5s":5,"10s":10,"15s":15,"30s":30,"45s":45,"1m":60,"2m":120,"3m":180,"5m":300,"10m":600,"15m":900,"30m":1800,"1h":3600};
 const fmt = n => Number(n).toLocaleString("en-US",{maximumFractionDigits:6});
 const timeFmt = t => new Date(Number(t)*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:TF_SECONDS[$("interval").value]<60?"2-digit":undefined});
 async function api(url){
@@ -211,7 +211,7 @@ async function scan(){
    const conf=document.createElement("span");conf.className="scan-conf";
    conf.textContent=(x.strength!=null?x.strength+"/100":"—");
    const detail=document.createElement("small");detail.className="scan-detail";
-   detail.textContent=(x.timeframe||interval)+" · сила сигнала";
+   detail.textContent="BUY "+(x.buy_votes??"—")+" · SELL "+(x.sell_votes??"—")+" / 50 факторов · сила сигнала";
    row.append(n,side,conf,detail);row.addEventListener("click",()=>selectAsset(x.symbol));$("scanResults").appendChild(row);
   });
   if(!directional.length)$("scanResults").textContent="Пока нет подтверждённых сигналов вверх или вниз.";
