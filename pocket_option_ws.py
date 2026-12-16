@@ -437,6 +437,17 @@ class PocketOptionWebSocketClient:
                 except (TypeError, ValueError, OverflowError):
                     continue
             ticks.sort(key=lambda item: item[0])
+            if ticks:
+                # Keep the real historical tick stream available to the short
+                # timeframe builder (5s–45s), which otherwise sees only ticks
+                # received after the web service starts.
+                tick_symbol = self.normalize_symbol(symbol)
+                with self.lock:
+                    known_ticks = set(self._ticks[tick_symbol])
+                    for tick in ticks:
+                        if tick not in known_ticks:
+                            self._ticks[tick_symbol].append(tick)
+                            known_ticks.add(tick)
             tick_bars = {}
             for stamp, price in ticks:
                 bucket = int(stamp) // period_seconds * period_seconds
