@@ -24,6 +24,7 @@ TIMEFRAME_SECONDS = {
     "30m": 1800, "1h": 3600,
 }
 AUTO_SCAN_TIMEFRAMES = ("5s", "10s", "15s", "30s", "45s", "1m")
+MARKET_TIMEFRAMES = {"OTC": ("5s", "10s", "15s"), "FOREX": ("1m",)}
 
 class DemoAutoAgent:
     def __init__(self):
@@ -112,9 +113,14 @@ class DemoAutoAgent:
         if client.is_demo() is not True:
             raise RuntimeError("Брокер не подтвердил DEMO-счёт. Автоматическая торговля заблокирована.")
         if not auto_select:
-            symbols = {x["symbol"] for x in self._get_markets()}
-            if asset not in symbols:
-                raise ValueError("Выбранный актив отсутствует в Forex-каталоге TradingView / Pocket Option.")
+            market_by_symbol = {x["symbol"]: x for x in self._get_markets() if x.get("symbol")}
+            market = market_by_symbol.get(asset)
+            if not market:
+                raise ValueError("Выбранный актив отсутствует в каталоге Pocket Option.")
+            asset_type = str(market.get("assetType") or "").upper()
+            if timeframe not in MARKET_TIMEFRAMES.get(asset_type, ()):
+                required = "5s, 10s или 15s" if asset_type == "OTC" else "1m" if asset_type == "FOREX" else "поддерживаемый таймфрейм"
+                raise ValueError(f"Для {asset_type or 'этого актива'} разрешён только таймфрейм: {required}.")
         with self._lock:
             if self._state["running"]:
                 raise RuntimeError("Агент уже работает.")
@@ -130,7 +136,7 @@ class DemoAutoAgent:
                 "started_at": datetime.now(timezone.utc).isoformat(),
                 "first_entry_due_at": time.time(),
                 "first_entry_pending": True,
-                "last_message": "DEMO подтверждён. Сканирование Forex и OTC начинается сразу; сделка откроется после прохождения фильтров и повторной проверки." if auto_select else "DEMO подтверждён. Первая проверка сигнала начинается сразу."
+                "last_message": "DEMO подтверждён. OTC сканируется только на 5/10/15 сек, Forex — только на 1 минуте. Вход сразу после прохождения фильтров и повторной проверки." if auto_select else "DEMO подтверждён. Первая проверка сигнала начинается сразу."
             })
             self._thread = threading.Thread(target=self._run, daemon=True, name="nova-demo-agent")
             self._thread.start()
@@ -688,7 +694,7 @@ class DemoAutoAgent:
         It does not manufacture short candles or bypass the 50-factor / freshness gates.
         """
         markets = [m for m in (self._get_markets() or [])
-                   if m.get("assetType") in ("FOREX", "OTC") and m.get("symbol")]
+                   if str(m.get("assetType") or "").upper() == "FOREX" and m.get("symbol")]
         if not markets:
             return None, 0
 
@@ -795,14 +801,14 @@ class DemoAutoAgent:
                                   {"pass": 0, "weak": 0, "insufficient": 0})
 
         batch = markets[offset:offset + batch_size]
-        with self._lock:
-            scan_timeframes = tuple(self._state.get("scan_timeframes") or AUTO_SCAN_TIMEFRAMES)
         def evaluate_market(market):
-            """Evaluate every user-selected interval for one asset; each worker owns one asset."""
+            """Forex is M1 only; OTC is restricted to 5s/10s/15s."""
             symbol = market["symbol"]
+            asset_type = str(market.get("assetType") or "").upper()
+            market_timeframes = MARKET_TIMEFRAMES.get(asset_type, ())
             found = []
             checked = 0
-            for timeframe in scan_timeframes:
+            for timeframe in market_timeframes:
                 if self._stop.is_set():
                     break
                 checked += 1
