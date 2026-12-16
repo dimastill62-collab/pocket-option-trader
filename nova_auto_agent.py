@@ -786,7 +786,7 @@ class DemoAutoAgent:
         signature = "|".join(str(m["symbol"]) for m in markets)
         # Keep the first-response batch small so the agent can act on an early
         # indicator-confirmed candidate instead of waiting through a large catalogue.
-        batch_size = min(4, len(markets))
+        batch_size = min(8, len(markets))
         with self._lock:
             if self._state.get("scan_cycle_signature") != signature:
                 self._state.update({
@@ -811,7 +811,7 @@ class DemoAutoAgent:
             found = []
             checked = 0
             for timeframe in market_timeframes:
-                if self._stop.is_set():
+                if self._stop.is_set() or scan_cancel.is_set():
                     break
                 checked += 1
                 try:
@@ -853,16 +853,47 @@ class DemoAutoAgent:
         batch_candidates = []
         scanned = 0
         accuracy_counts = {"pass": 0, "weak": 0, "insufficient": 0}
-        # Bounded parallel scan; short timeframes are evaluated first so the
-        # first eligible batch can produce an entry without waiting for all markets.
-        with ThreadPoolExecutor(max_workers=min(4, len(batch) or 1)) as pool:
-            futures = [pool.submit(evaluate_market, market) for market in batch]
+        # Parallel shortlist: return as soon as a market passes every strict
+        # indicator gate. Remaining queued work is cancelled; in-flight broker
+        # reads are allowed to finish without delaying the first entry decision.
+        scan_cancel = threading.Event()
+        pool = ThreadPoolExecutor(max_workers=min(8, len(batch) or 1))
+        futures = [pool.submit(evaluate_market, market) for market in batch]
+        early_candidate = None
+        try:
             for future in as_completed(futures):
                 if self._stop.is_set():
                     break
                 found, checked = future.result()
-                batch_candidates.extend(found)
                 scanned += checked
+                if found:
+                    early_candidate = max(found, key=lambda item: item.get("rank", 0))
+                    batch_candidates.extend(found)
+                    scan_cancel.set()
+                    for pending in futures:
+                        if pending is not future:
+                            pending.cancel()
+                    break
+                batch_candidates.extend(found)
+        finally:
+            pool.shutdown(wait=early_candidate is None, cancel_futures=True)
+
+        if early_candidate is not None:
+            next_offset = offset + len(batch)
+            cycle_candidates = prior_candidates + batch_candidates
+            with self._lock:
+                self._state["scanned_markets"] = scanned
+                self._state["scan_cycle_scanned"] = prior_scanned + scanned
+                self._state["scan_cycle_asset_offset"] = min(next_offset, len(markets))
+                self._state["scan_cycle_market_count"] = len(markets)
+                self._state["scan_cycle_complete"] = next_offset >= len(markets)
+                self._state["best_candidate"] = dict(early_candidate)
+                self._state["scan_offset"] = 0 if next_offset >= len(markets) else next_offset
+                self._state["scan_cycle_candidates"] = [] if next_offset >= len(markets) else cycle_candidates
+            logger.info("Fast scan accepted first strict indicator candidate: %s %s %s",
+                        early_candidate.get("asset"), early_candidate.get("timeframe"),
+                        early_candidate.get("signal"))
+            return early_candidate, scanned
 
         cycle_candidates = prior_candidates + batch_candidates
         batch_best = max(batch_candidates, key=lambda item: item.get("rank", 0), default=None)
