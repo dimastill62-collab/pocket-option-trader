@@ -532,7 +532,7 @@ def stream_api():
                     # buffer is normal immediately after a symbol subscription.
                     message = {"error": str(feed_exc)[:220], "symbol": symbol,
                                "interval": interval, "provider": "Pocket Option live ticks"}
-                    yield "event: feed_wait\\ndata: " + json.dumps(message, ensure_ascii=False) + "\\n\\n"
+                    yield "event: feed_wait\ndata: " + json.dumps(message, ensure_ascii=False) + "\n\n"
                     time.sleep(2)
                     continue
                 rows = sorted(
