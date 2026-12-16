@@ -14,7 +14,7 @@ from trade_stats import TradeStatsStore
 
 ENTRY_DELAY_SECONDS = 10
 MIN_CLOSED_CANDLES = 50
-MIN_QUALITY_SCORE = 80  # indicator confluence score; not a probability or win rate
+MIN_QUALITY_SCORE = 70  # more frequent signals; confluence score, not a probability or win rate
 
 TIMEFRAME_SECONDS = {
     "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60,
@@ -618,14 +618,14 @@ class DemoAutoAgent:
             reason = ("Недостаточно подтверждений: всего " + str(available) + "/50; " +
                       "индикаторы " + str(indicator_available) + "/40; теханализ " +
                       str(ta_available) + "/10.")
-        elif (buy_votes >= 40 and sell_votes <= 5 and
-              indicator_buy >= 30 and ta_buy >= 7 and extension <= 1.50):
+        elif (buy_votes >= 35 and sell_votes <= 10 and
+              indicator_buy >= 24 and ta_buy >= 6 and extension <= 1.50):
             side = "BUY"
             reason = ("BUY: " + str(buy_votes) + "/50 всего; индикаторы " +
                       str(indicator_buy) + "/40, теханализ " + str(ta_buy) +
                       "/10; против " + str(sell_votes) + ".")
-        elif (sell_votes >= 40 and buy_votes <= 5 and
-              indicator_sell >= 30 and ta_sell >= 7 and extension <= 1.50):
+        elif (sell_votes >= 35 and buy_votes <= 10 and
+              indicator_sell >= 24 and ta_sell >= 6 and extension <= 1.50):
             side = "SELL"
             reason = ("SELL: " + str(sell_votes) + "/50 всего; индикаторы " +
                       str(indicator_sell) + "/40, теханализ " + str(ta_sell) +
@@ -1034,10 +1034,14 @@ class DemoAutoAgent:
                     confirm.get("signal") != signal.get("signal") or
                     int(confirm.get("quality_score") or 0) < MIN_QUALITY_SCORE or
                     confirm.get("available_factors", 0) < 40 or
+                    confirm.get("indicator_available", 0) < 32 or
+                    confirm.get("ta_available", 0) < 8 or
                     (confirm.get("signal") == "BUY" and
-                     (confirm.get("buy_votes", 0) < 40 or confirm.get("sell_votes", 0) > 5)) or
+                     (confirm.get("buy_votes", 0) < 35 or confirm.get("sell_votes", 0) > 10 or
+                      confirm.get("indicator_buy_votes", 0) < 24 or confirm.get("ta_buy_votes", 0) < 6)) or
                     (confirm.get("signal") == "SELL" and
-                     (confirm.get("sell_votes", 0) < 40 or confirm.get("buy_votes", 0) > 5))
+                     (confirm.get("sell_votes", 0) < 35 or confirm.get("buy_votes", 0) > 10 or
+                      confirm.get("indicator_sell_votes", 0) < 24 or confirm.get("ta_sell_votes", 0) < 6))
                 ):
                     with self._lock:
                         self._state["last_message"] = "После 10-секундной перепроверки направление или голоса индикаторов изменились. Вход отменён."
