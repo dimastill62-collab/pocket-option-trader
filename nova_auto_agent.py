@@ -1002,8 +1002,8 @@ class DemoAutoAgent:
                     self._stop.wait(2)
                     continue
 
-                # The launch delay already elapsed for the first entry; later entries wait
-                # 10 seconds after a signal before a fresh validation.
+                # Recompute the same 50 indicator factors immediately before order submission;
+                # no extra timer or non-indicator confirmation delay is applied.
                 with self._lock:
                     self._state["last_message"] = (
                         ("Первая проверка: " if first_entry_check else "") +
