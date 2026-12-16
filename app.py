@@ -6,11 +6,11 @@ import urllib.request
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, Response
 
 app = Flask(__name__)
 
-# Pocket Option integration: read-only analytics plus guarded DEMO-only automatic execution.
+# Pocket Option integration: read-only market data and directional signals only.
 TIMEFRAMES = {
     "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60, "2m": 120,
     "3m": 180, "5m": 300, "10m": 600, "15m": 900,
@@ -347,8 +347,7 @@ def get_candles(symbol, interval, count=240, deep=False):
         base_period = 300 if seconds >= 300 and seconds % 300 == 0 else 60
         base_count = min(1500, max(count * (seconds // base_period + 3), 240))
         # Use the same authenticated, read-only Pocket Option market socket as
-        # the live chart. The order-capable DEMO bridge may return only a single
-        # candle on some broker history requests; it remains isolated to order execution.
+        # the live chart. Signal generation uses the read-only broker candle feed.
         raw = get_client().candles(symbol, base_period, base_count, deep=deep)
         rows = [normalize_candle(c) for c in raw or []]
         rows.sort(key=lambda x: x["time"])
@@ -390,7 +389,7 @@ def rsi(values, period=14):
 
 
 def analyze_rows(rows):
-    """Use the same 50-factor confluence engine for terminal, scanner and auto-agent."""
+    """Use the same 50-factor confluence engine for terminal and read-only scanner."""
     from nova_auto_agent import DemoAutoAgent
 
     result = DemoAutoAgent._quality_signal(rows)
@@ -518,7 +517,7 @@ def stream_api():
             seconds = TIMEFRAMES[interval]
             last_signature = None
             last_heartbeat = time.monotonic()
-            # Use the same broker-native candle loader as analysis and the DEMO agent.
+            # Use the same broker-native candle loader as the read-only signal analysis.
             # Keep the browser EventSource alive even when the current candle has not changed.
             while True:
                 rows = get_candles(symbol, interval, 240)
