@@ -142,14 +142,7 @@ function renderSignal(d){
  $("signalOrb").className="signal-orb "+d.signal.toLowerCase();
  $("confidence").textContent=(d.strength??0)+" / 100";
  $("confidenceBar").style.width=(d.strength??0)+"%";
- $("rsi").textContent=d.rsi;
- $("emaTrend").textContent=d.ema9>d.ema21?"BULLISH":d.ema9<d.ema21?"BEARISH":"NEUTRAL";
- $("macdTrend").textContent=d.macd>d.macdSignal?"BULLISH":"BEARISH";
- $("payout").textContent=d.payout==null?"—":d.payout+"%";
- $("reasons").innerHTML="";
- (d.reasons||[]).forEach(reason=>{const el=document.createElement("span");el.className="reason";el.textContent=reason;$("reasons").appendChild(el)});
- if(!d.reasons?.length)$("reasons").textContent="Нет заметок.";
- renderFactors(d.factors||[]);
+
  $("chartEmpty").hidden=true;drawChart(lastCandles);
 }
 async function loadDashboard(){
