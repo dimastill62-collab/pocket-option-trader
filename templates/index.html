@@ -83,28 +83,16 @@
 
         <aside class="right-column">
           <div class="signal-panel panel">
-            <div class="panel-title"><span>AI SIGNAL</span><span class="signal-state" id="signalState">WAITING</span></div>
+            <div class="panel-title"><span>DIRECTION SIGNAL</span><span class="signal-state" id="signalState">WAITING</span></div>
             <div class="signal-orb wait" id="signalOrb"><span id="signalArrow">—</span></div>
             <div class="signal-word" id="signalWord">ОЖИДАНИЕ</div>
             <div class="signal-caption" id="signalCaption">Собираем данные брокера</div>
-            <div class="confidence-row"><span>SIGNAL STRENGTH · NOT WIN RATE</span><b id="confidence">—</b></div>
+            <div class="confidence-row"><span>СИЛА СИГНАЛА</span><b id="confidence">—</b></div>
             <div class="confidence-track"><i id="confidenceBar"></i></div>
-            <div class="signal-stats">
-              <div><small>RSI (14)</small><b id="rsi">—</b></div>
-              <div><small>EMA TREND</small><b id="emaTrend">—</b></div>
-              <div><small>MACD</small><b id="macdTrend">—</b></div>
-              <div><small>PAYOUT</small><b id="payout">—</b></div>
-            </div>
-            <button class="primary-button" id="analyzeButton">ОБНОВИТЬ АНАЛИЗ <span>↗</span></button>
+              <button class="primary-button" id="analyzeButton">ОБНОВИТЬ АНАЛИЗ <span>↗</span></button>
             <p class="read-only-note">Автосделки доступны только после явного запуска агента и подтверждения DEMO-счёта.</p>
           </div>
-          <div class="panel factor-panel">
-            <div class="panel-title"><span>СИГНАЛЬНОЕ СОСТОЯНИЕ</span><span class="factor-count">READ ONLY</span></div><div class="factor-summary">Показываем только подтверждённое направление: ВВЕРХ или ВНИЗ. Если подтверждения нет — сигнал не публикуется.</div>
-          </div>
-          <div class="panel reasons-panel">
-            <div class="panel-title"><span>ANALYSIS NOTES</span><span class="tiny-dot"></span></div>
-            <div id="reasons" class="reasons"><span class="muted">Причины появятся после получения свечей.</span></div>
-          </div>
+div>
         </aside>
       </section>
 
