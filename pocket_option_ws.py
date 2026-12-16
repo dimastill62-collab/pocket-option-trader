@@ -59,6 +59,7 @@ class PocketOptionWebSocketClient:
         self.history_waiters = {}
         self.request_index = 0
         self.subscriptions = set()
+        self.subscription_sent_at = {}
         self.lock = threading.RLock()
         self._submit(self._connect(), timeout=35)
 
@@ -546,10 +547,10 @@ class PocketOptionWebSocketClient:
         with self.lock:
             return list(self.history.get(key, []))[-int(limit):]
 
-    async def _subscribe(self, symbol, period):
+    async def _subscribe(self, symbol, period, force=False):
         asset = self.normalize_symbol(symbol)
         key = (asset, int(period))
-        if key in self.subscriptions:
+        if key in self.subscriptions and not force:
             return
         await self.ws.send_str("42" + json.dumps(
             ["changeSymbol", {"asset": asset, "period": int(period)}],
@@ -557,14 +558,26 @@ class PocketOptionWebSocketClient:
         ))
         await self.ws.send_str("42" + json.dumps(["subfor", asset], separators=(",", ":")))
         self.subscriptions.add(key)
+        with self.lock:
+            self.subscription_sent_at[key] = time.time()
 
     def ticks(self, symbol, limit=1000):
         if self.is_connected():
             try:
-                self._submit(self._subscribe(symbol, 1), timeout=8)
+                asset = self.normalize_symbol(symbol)
+                key = (asset, 1)
+                recent = self.ticks_for(asset, limit=1)
+                last_tick_at = recent[-1][0] if recent else 0
+                with self.lock:
+                    last_subscribe = self.subscription_sent_at.get(key, 0)
+                # Pocket Option can silently drop a symbol subscription. Reissue
+                # changeSymbol/subfor every 5s until this symbol's own ticks arrive.
+                stale = not last_tick_at or time.time() - float(last_tick_at) > 5
+                if stale and time.time() - last_subscribe >= 5:
+                    self._submit(self._subscribe(asset, 1, force=True), timeout=8)
                 time.sleep(0.35)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("PO tick subscription refresh skipped: %s", type(exc).__name__)
         return self.ticks_for(symbol, limit)
 
     def candles(self, symbol, period=60, count=240, timeout=25, deep=False):
