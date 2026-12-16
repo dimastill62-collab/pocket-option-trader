@@ -122,7 +122,7 @@ function renderFactors(factors){
   const vote=document.createElement("b");vote.textContent=f.vote;
   row.append(number,name,vote);host.appendChild(row);
  });
- $("factorSummary").textContent="BUY "+counts.BUY+" · SELL "+counts.SELL+" · NEUTRAL "+counts.NEUTRAL+" · NO DATA "+counts.UNAVAILABLE;
+ $("factorSummary").textContent="ВВЕРХ "+counts.BUY+" · ВНИЗ "+counts.SELL;
  if(!rows.length)host.textContent="Ожидаем минимум 50 закрытых свечей."
 }
 
@@ -135,10 +135,10 @@ function renderSignal(d){
  $("priceChange").textContent="POCKET OPTION QUOTE";
  $("sourceLabel").textContent="POCKET OPTION WEBSOCKET";
  $("updatedAt").textContent=new Date().toLocaleTimeString();
- $("signalWord").textContent=d.signal==="BUY"?"BUY":d.signal==="SELL"?"SELL":"WAIT";
- $("signalCaption").textContent=d.signal==="BUY"?"Бычье направление подтверждено":d.signal==="SELL"?"Медвежье направление подтверждено":"Недостаточно подтверждений для входа";
- $("signalState").textContent=d.signal==="WAIT"?"NEUTRAL":d.signal;
- $("signalArrow").textContent=d.signal==="BUY"?"↗":d.signal==="SELL"?"↘":"—";
+ $("signalWord").textContent=d.signal==="BUY"?"ВВЕРХ":d.signal==="SELL"?"ВНИЗ":"НЕТ СИГНАЛА";
+ $("signalCaption").textContent=d.signal==="BUY"?"Направление цены вверх":d.signal==="SELL"?"Направление цены вниз":"Нет подтверждённого направления";
+ $("signalState").textContent=d.signal==="BUY"?"UP":d.signal==="SELL"?"DOWN":"NO SIGNAL";
+ $("signalArrow").textContent=d.signal==="BUY"?"↑":d.signal==="SELL"?"↓":"—";
  $("signalOrb").className="signal-orb "+d.signal.toLowerCase();
  $("confidence").textContent=(d.strength??0)+" / 100";
  $("confidenceBar").style.width=(d.strength??0)+"%";
@@ -161,7 +161,7 @@ async function loadDashboard(){
  $("chartEmpty").hidden=false;
  $("chartEmpty").querySelector("b").textContent="Подключаем живые свечи";
  $("chartEmpty").querySelector("small").textContent="Открываем поток Pocket Option";
- $("signalWord").textContent="ОЖИДАНИЕ";$("signalCaption").textContent="Получаем поток брокера";
+ $("signalWord").textContent="ПОИСК СИГНАЛА";$("signalCaption").textContent="Ожидаем подтверждение направления";
  $("signalState").textContent="CONNECTING";
  const source=new EventSource("/api/stream?"+new URLSearchParams({symbol:selectedSymbol,interval:$("interval").value}));
  liveSource=source;
@@ -224,20 +224,21 @@ async function scan(){
    $("scanResults").innerHTML='<div class="list-placeholder">Проверено '+all.length+' из '+total+' рынков…</div>';
    if(!(d.results||[]).length)break;
   }while(offset<total);
-  all.sort((a,b)=>((a.signal!=="BUY"&&a.signal!=="SELL")-(b.signal!=="BUY"&&b.signal!=="SELL"))||((b.strength||0)-(a.strength||0)));
+  const directional=all.filter(x=>x.signal==="BUY"||x.signal==="SELL");
+  directional.sort((a,b)=>(b.strength||0)-(a.strength||0));
   $("scanResults").innerHTML="";
-  all.forEach(x=>{
+  directional.forEach(x=>{
    const row=document.createElement("div");row.className="scan-row";
    const n=document.createElement("div"),s=document.createElement("strong"),sub=document.createElement("small");
    s.textContent=x.name||x.symbol;sub.textContent=x.symbol;n.append(s,sub);
-   const side=document.createElement("span");side.className="scan-side "+String(x.signal).toLowerCase();side.textContent=x.signal;
+   const side=document.createElement("span");side.className="scan-side "+String(x.signal).toLowerCase();side.textContent=x.signal==="BUY"?"↑ ВВЕРХ":"↓ ВНИЗ";
    const conf=document.createElement("span");conf.className="scan-conf";
-   conf.textContent=x.buy_votes!=null?(x.buy_votes+"/50 BUY · "+(x.sell_votes||0)+" SELL"):(x.strength!=null?x.strength+"/100":"—");
+   conf.textContent=(x.strength!=null?x.strength+"/100":"—");
    const detail=document.createElement("small");detail.className="scan-detail";
-   detail.textContent="Доступно "+(x.available_factors??"—")+"/50 · "+(x.candles||0)+" закрытых свечей";
+   detail.textContent=(x.timeframe||interval)+" · сила сигнала";
    row.append(n,side,conf,detail);row.addEventListener("click",()=>selectAsset(x.symbol));$("scanResults").appendChild(row);
   });
-  if(!all.length)$("scanResults").textContent="Нет результатов.";
+  if(!directional.length)$("scanResults").textContent="Пока нет подтверждённых сигналов вверх или вниз.";
   const waitRows=all.filter(x=>x.signal==="WAIT");
   const noDataRows=all.filter(x=>x.signal==="NO_DATA");
   const scoreCounts={};
@@ -246,7 +247,7 @@ async function scan(){
   const examples=waitRows.slice().sort((a,b)=>Math.max(b.buy_votes||0,b.sell_votes||0)-Math.max(a.buy_votes||0,a.sell_votes||0)).slice(0,4)
     .map(x=>(x.symbol||x.name)+" BUY "+(x.buy_votes??0)+"/50 · SELL "+(x.sell_votes??0)+"/50"+(x.indicator_buy_votes!=null?" · IND "+x.indicator_buy_votes+"/"+x.indicator_sell_votes+" · TA "+x.ta_buy_votes+"/"+x.ta_sell_votes:"")).join(" · ");
   const errors=noDataRows.slice(0,3).map(x=>(x.symbol||"")+": "+(x.error||"нет данных")).join(" · ");
-  if(meta)meta.textContent="Готово: "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · голоса ["+(scoreText||"—")+"]"+(examples?" · ближе всего: "+examples:"")+(errors?" · ошибки: "+errors:"")+" · "+interval+" · вход 35+, против ≤10; индикаторы ≥24, TA ≥6";
+  if(meta)meta.textContent="Готово: "+all.length+" проверено · сигналов вверх: "+buy+" · вниз: "+sell+" · "+interval+". Публикуются только подтверждённые направления.";
 
  }catch(e){
   $("scanResults").textContent="Ошибка сканирования после "+all.length+" активов: "+e.message;
