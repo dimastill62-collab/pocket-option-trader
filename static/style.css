@@ -650,3 +650,16 @@ footer{border-top:1px solid #1a2740;margin-top:18px}
 .chart-tooltip{position:absolute;z-index:4;top:10px;left:45px;padding:7px 9px;border:1px solid #344765;border-radius:5px;background:#0b1423ee;color:#dce7f8;font:9px/1.6 var(--mono);pointer-events:none;white-space:nowrap}
 #priceChart{cursor:crosshair}
 @media(max-width:680px){.indicator-toggles{display:none}.chart-tooltip{font-size:8px}}
+
+
+/* Compact, evidence-based market condition panel. */
+.market-metrics-panel{padding:15px 16px}
+.market-metrics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.market-metric{min-width:0;padding:10px 11px;border:1px solid rgba(133,157,190,.12);border-radius:9px;background:rgba(8,17,30,.55)}
+.market-metric small{display:block;color:#8294aa;font-size:9px;letter-spacing:.08em;margin-bottom:6px}
+.market-metric b{display:block;color:#dce8f7;font:600 13px "DM Mono",monospace;overflow-wrap:anywhere}
+.market-metric b[data-state="up"]{color:#35d69a}
+.market-metric b[data-state="down"]{color:#ff687e}
+.market-metrics-note{margin:11px 1px 0;color:#7f91a7;font-size:10px;line-height:1.5}
+@media(max-width:1100px){.market-metrics-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.market-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
