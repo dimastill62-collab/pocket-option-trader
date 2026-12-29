@@ -86,7 +86,8 @@ class WalkForwardTests(unittest.TestCase):
 
     def test_gap_between_candles_is_not_scored_as_one_expiry(self):
         rows = self.make_rows(240)
-        for row in rows[180:]:\n            row["time"] += 60
+        for row in rows[180:]:
+            row["time"] += 60
 
         def consistent_buy(prefix):
             return {"signal": "BUY", "quality_score": 90}
