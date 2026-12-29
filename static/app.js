@@ -276,7 +276,8 @@ $("assetSearch").addEventListener("input",renderAssets);
 $("interval").addEventListener("change",()=>{loadDashboard();loadMTF()});
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",loadDashboard);
-$("scanButton").addEventListener("click",scan);\n$("mtfRefresh").addEventListener("click",loadMTF);
+$("scanButton").addEventListener("click",scan);
+$("mtfRefresh").addEventListener("click",loadMTF);
 $("clock").textContent=new Date().toLocaleTimeString();
 setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString(),1000);
 
