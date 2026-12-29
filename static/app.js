@@ -63,7 +63,7 @@ function renderAssets(){
  });
 }
 function selectAsset(symbol){
- selectedSymbol=symbol;renderAssets();loadDashboard();
+ selectedSymbol=symbol;renderAssets();loadDashboard();loadMTF();
 }
 async function loadMarkets(refresh=false){
  $("assetCount").textContent="…";$("assetList").innerHTML='<div class="list-placeholder">Подключение к брокеру…</div>';
@@ -74,7 +74,7 @@ async function loadMarkets(refresh=false){
   setConnection(true,"TradingView Forex + Pocket Option OTC");
   if(!assets.length)throw new Error("Каталог Forex TradingView / Pocket Option пуст.");
   if(!selectedSymbol||!assets.some(x=>x.symbol===selectedSymbol))selectedSymbol=assets[0].symbol;
-  renderAssets();await loadDashboard();
+  renderAssets();await loadDashboard();loadMTF();
  }catch(e){
   setConnection(false,"Ошибка WebSocket / guest demo");
   $("assetCount").textContent="—";$("assetList").innerHTML="";
@@ -180,7 +180,36 @@ async function loadDashboard(){
  };
 }
 
-async function scan(){
+
+async function loadMTF(){
+ if(!selectedSymbol)return;
+ const box=$("mtfResults"),button=$("mtfRefresh");
+ if(button)button.disabled=true;
+ box.innerHTML='<div class="list-placeholder">Сравниваем закрытые свечи 3m · 5m · 15m · 1h…</div>';
+ try{
+  const d=await api("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:"3m,5m,15m,1h"}));
+  $("mtfDecision").textContent=d.signal||"WAIT";
+  $("mtfDecision").className="mtf-"+String(d.signal||"WAIT").toLowerCase();
+  $("mtfReady").textContent=(d.readyCount??0)+" / "+(d.requestedTimeframes||[]).length;
+  $("mtfConflict").textContent=d.conflict?"YES":"NO";
+  $("mtfNote").textContent=d.note||"";
+  box.innerHTML="";
+  (d.results||[]).forEach(x=>{
+   const card=document.createElement("div");card.className="mtf-card";
+   const head=document.createElement("div");head.className="mtf-card-head";
+   const tf=document.createElement("b");tf.textContent=x.timeframe;
+   const sig=document.createElement("span");sig.className="mtf-"+String(x.signal||"WAIT").toLowerCase();sig.textContent=x.status==="ready"?x.signal:"NO DATA";
+   head.append(tf,sig);
+   const detail=document.createElement("div");detail.className="mtf-card-detail";
+   detail.textContent=x.status==="ready"?"Strength "+x.strength+"/100 · BUY "+x.buyVotes+" · SELL "+x.sellVotes:x.error||"Недостаточно данных";
+   card.append(head,detail);box.appendChild(card);
+  });
+ }catch(e){
+  $("mtfDecision").textContent="WAIT";$("mtfReady").textContent="0 / 4";$("mtfConflict").textContent="—";
+  box.innerHTML="";const msg=document.createElement("div");msg.className="list-placeholder";msg.textContent=e.message;box.appendChild(msg);
+ }finally{if(button)button.disabled=false}
+}
+\nasync function scan(){
  const b=$("scanButton"),interval=$("interval").value;
  b.disabled=true;
  const all=[];
@@ -243,10 +272,10 @@ async function scan(){
  }finally{b.disabled=false;b.textContent="SCAN ALL ↗"}
 }
 $("assetSearch").addEventListener("input",renderAssets);
-$("interval").addEventListener("change",loadDashboard);
+$("interval").addEventListener("change",()=>{loadDashboard();loadMTF()});
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",loadDashboard);
-$("scanButton").addEventListener("click",scan);
+$("scanButton").addEventListener("click",scan);\n$("mtfRefresh").addEventListener("click",loadMTF);
 $("clock").textContent=new Date().toLocaleTimeString();
 setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString(),1000);
 
