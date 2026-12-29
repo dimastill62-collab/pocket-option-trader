@@ -490,8 +490,11 @@ $("scanButton")?.addEventListener("click",runScanner);
 $("scanStopButton")?.addEventListener("click",()=>{scannerRunning=false;$("scanMessage").textContent="Останавливаем сканирование после текущей страницы…";});
 
 
-/* Market filters for the three-column terminal. Favourites remain local to this page session. */
-let selectedMarket="all",selectedCategory="ALL";const favouriteSymbols=new Set();
+/* Market filters and favourites for the three-column terminal. */
+let selectedMarket="all",selectedCategory="ALL";
+const favouriteSymbols=new Set();
+try{JSON.parse(localStorage.getItem("pocketOptionFavourites")||"[]").forEach(s=>favouriteSymbols.add(String(s)));}catch(e){}
+function saveFavourites(){try{localStorage.setItem("pocketOptionFavourites",JSON.stringify([...favouriteSymbols]));}catch(e){}}
 function assetMatchesMarket(x){
  const text=(String(x.assetType||"")+" "+String(x.symbol||"")).toUpperCase();
  if(selectedMarket==="FAV")return favouriteSymbols.has(x.symbol);
@@ -499,10 +502,17 @@ function assetMatchesMarket(x){
  if(selectedMarket==="EXCHANGE")return !text.includes("OTC");
  return true;
 }
+function assetCategory(x){
+ const t=(String(x.assetType||"")+" "+String(x.symbol||"")+" "+String(x.name||"")).toUpperCase();
+ if(/CRYPTO|BITCOIN|ETHEREUM|LITECOIN|\b(BTC|ETH|LTC|XRP|ADA|DOGE|SOL|BNB)\b/.test(t))return "CRYPTO";
+ if(/STOCK|EQUITY|APPLE|TESLA|AMAZON|GOOGLE|MICROSOFT|\b(AAPL|TSLA|AMZN|GOOGL|MSFT|META|NVDA)\b/.test(t))return "STOCKS";
+ if(/INDEX|INDICES|NASDAQ|DOW|S&P|\b(NDX|SPX|DJI|DAX|FTSE|CAC|NIKKEI)\b/.test(t))return "INDICES";
+ if(/COMMODIT|GOLD|SILVER|OIL|BRENT|CRUDE|\b(XAU|XAG|WTI)\b/.test(t))return "COMMODITIES";
+ if(/FOREX|CURRENCY|FX|EUR|USD|GBP|JPY|CHF|AUD|CAD|NZD/.test(t))return "FOREX";
+ return String(x.assetType||"").toUpperCase().includes(selectedCategory)?selectedCategory:"OTHER";
+}
 function assetMatchesCategory(x){
- if(selectedCategory==="ALL")return true;
- const t=(String(x.assetType||"")+" "+String(x.name||"")).toUpperCase();
- return t.includes(selectedCategory);
+ return selectedCategory==="ALL"||assetCategory(x)===selectedCategory;
 }
 function setAssetFilter(kind,value){
  if(kind==="market")selectedMarket=value;else selectedCategory=value;
@@ -525,9 +535,10 @@ renderAssets=function(){
   strong.textContent=x.name;sub.textContent=x.symbol;name.append(strong,sub);
   const type=document.createElement("span");type.className="asset-type";type.textContent=x.assetType||"FOREX";
   const status=document.createElement("span");status.className="asset-status";status.textContent="● ACTIVE";
-  row.append(name,type,status);
+  const star=document.createElement("button");star.type="button";star.className="asset-favourite"+(favouriteSymbols.has(x.symbol)?" active":"");star.textContent=favouriteSymbols.has(x.symbol)?"★":"☆";star.title=favouriteSymbols.has(x.symbol)?"Убрать из избранного":"Добавить в избранное";star.setAttribute("aria-label",star.title);
+  star.addEventListener("click",e=>{e.stopPropagation();if(favouriteSymbols.has(x.symbol))favouriteSymbols.delete(x.symbol);else favouriteSymbols.add(x.symbol);saveFavourites();renderAssets();});
+  row.append(name,type,status,star);
   row.addEventListener("click",()=>selectAsset(x.symbol));
-  row.addEventListener("contextmenu",e=>{e.preventDefault();if(favouriteSymbols.has(x.symbol))favouriteSymbols.delete(x.symbol);else favouriteSymbols.add(x.symbol);renderAssets();});
   $("assetList").appendChild(row);
  });
 };
