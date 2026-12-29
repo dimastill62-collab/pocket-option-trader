@@ -117,7 +117,7 @@ function renderSignal(d){
   const factors=Number(d.available_factors??d.availableFactors??0);
   if(score<required||factors<40){d.signal="WAIT";d.modeGuardReason="Консервативный фильтр: требуется качество "+required+"/100 и не менее 40 доступных факторов."}
  }
- renderProDetails(d);recordSignal(d);
+ renderProDetails(d);
  currentSignal=d;lastCandles=d.candles||[];
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
@@ -205,17 +205,12 @@ window.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCa
 loadMarkets();
 
 const MODE_COPY={
- fast:"Быстрое направление по текущему активу и выбранному таймфрейму.",
- pro:"AI PRO раскрывает доступные факторы, голоса индикаторов и причины BUY / SELL / WAIT.",
- mtf:"Сверка направлений по нескольким независимым таймфреймам. При конфликте или нехватке истории — WAIT.",
- scanner:"Последовательная проверка доступных Forex и OTC активов. Автоматическое открытие сделок отключено.",
- scalping:"Скальпинг: сверхкороткие интервалы от 3 секунд для быстрых наблюдений. Высокая волатильность и шум; сигнал не гарантирован.",
- trend:"Тренд: короткие интервалы от 30 секунд для поиска локального направления; сверяй с более старшими периодами.",
- safe:"Безопасный: консервативный профиль на коротких интервалах от 30 секунд. Строгий фильтр качества данных; иначе WAIT. Безрисковой торговли не существует.",
- sniper:"Снайпер: точечный анализ от 5 секунд. Требует качества не ниже 92/100 и минимум 40 доступных факторов; иначе WAIT.",
- analytics:"Локальная история наблюдений текущей сессии. Статистика точности не заявляется без отдельного проверенного теста."
+ scalping:"Скальпинг: анализ от 5 секунд для быстрых движений. Высокая волатильность и рыночный шум.",
+ trend:"Тренд: старт с 30 секунд для поиска локального направления с подтверждением.",
+ safe:"Безопасный: консервативный фильтр на интервалах от 30 секунд. При недостатке подтверждений — WAIT. Безрисковой торговли не существует.",
+ sniper:"Снайпер: точечный анализ от 5 секунд. Требует качества не ниже 92/100 и минимум 40 доступных факторов; иначе WAIT."
 };
-let activeMode="fast",signalHistory=[];
+let activeMode="scalping";
 function setMode(mode){
  if(!MODE_COPY[mode])return;
  activeMode=mode;document.body.dataset.mode=mode;
@@ -245,29 +240,6 @@ function renderProDetails(d){
   const name=document.createElement("span");name.textContent=factor.name||factor.label||factor.id||"Фактор";
   const value=document.createElement("b");value.textContent=factor.signal||factor.vote||factor.value||"—";
   item.append(name,value);$("proFactors").appendChild(item);
- });
-}
-function recordSignal(d){
- const stamp=d.candleTime||d.candle_time||d.updatedAt||d.updated_at||"";
- const key=[selectedSymbol,$("interval").value,d.signal,stamp].join("|");
- if(signalHistory.length&&signalHistory[0].key===key)return;
- signalHistory.unshift({key,symbol:selectedSymbol,interval:$("interval").value,signal:d.signal||"WAIT",strength:d.strength??0,time:new Date().toLocaleTimeString()});
- signalHistory=signalHistory.slice(0,100);
- renderHistory();
-}
-function renderHistory(){
- const counts={BUY:0,SELL:0,WAIT:0};
- signalHistory.forEach(row=>counts[row.signal]=(counts[row.signal]||0)+1);
- $("historyTotal").textContent=signalHistory.length;$("historyBuy").textContent=counts.BUY;$("historySell").textContent=counts.SELL;$("historyWait").textContent=counts.WAIT;
- const list=$("historyList");list.innerHTML="";
- if(!signalHistory.length){list.innerHTML='<div class="list-placeholder">История появится после получения сигналов.</div>';return;}
- signalHistory.forEach(row=>{
-  const item=document.createElement("div");item.className="history-row";
-  const symbol=document.createElement("b");symbol.textContent=row.symbol;
-  const side=document.createElement("span");side.className="history-side "+row.signal.toLowerCase();side.textContent=row.signal;
-  const strength=document.createElement("span");strength.textContent=row.strength+"/100";
-  const time=document.createElement("small");time.textContent=row.time+" · "+row.interval;
-  item.append(symbol,side,strength,time);list.appendChild(item);
  });
 }
 document.querySelectorAll(".mode-tab").forEach(button=>button.addEventListener("click",()=>setMode(button.dataset.mode)));
