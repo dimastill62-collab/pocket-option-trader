@@ -6,11 +6,11 @@ Independent, read-only analytics terminal for Pocket Option market data.
 - Read-only Pocket Option Socket.IO market-data connector.
 - Broker-provided active instrument catalogue and broker-native quotes/candles.
 - Forex/OTC distinction; no OTC quote substitution with unrelated market feeds.
-- 18 selectable chart timeframes: 3s, 5s, 10s, 15s, 30s; 1m, 2m, 3m, 5m, 10m, 15m, 20m, 30m; 1h, 2h, 3h, 4h, 5h.
+- 17 selectable chart timeframes from 5 seconds to 5 hours: 5s, 10s, 15s, 30s; 1m, 2m, 3m, 5m, 10m, 15m, 20m, 30m; 1h, 2h, 3h, 4h, 5h.
 - Short candles are built only from real Pocket Option ticks or verified broker-native one-second candles. When the broker does not provide sufficient history, the UI/API reports insufficient data rather than fabricating candles.
 - Larger timeframes are aggregated from broker-native lower-timeframe candles.
 - 50-factor technical confluence engine; its strength score is not a win probability.
-- Multi-timeframe API: `GET /api/mtf?symbol=EURUSD&timeframes=3m,5m,15m,1h`.
+- Four user-facing analysis modes: Scalping, Trend, Safe, and Sniper. Each mode applies its own minimum signal-quality and available-factor thresholds; insufficient evidence returns WAIT.
 - Read-only endpoints: `/api/health`, `/api/bootstrap`, `/api/candles`, `/api/stream`, `/api/analyze`, `/api/scan`, `/api/mtf`.
 - No automated order execution. BUY/SELL/WAIT are analytical directions only.
 
@@ -26,7 +26,7 @@ The connector requires a private browser session from the user's own Pocket Opti
 Do not substitute `ci_session`, `po_uiid`, a TradingView session, or another broker's credentials. The app must report disconnected when broker authentication is not confirmed.
 
 ## Deployment
-Render Blueprint configuration is in `render.yaml`. It defines a Python web service in Frankfurt on the Free plan. A workspace billing suspension must be resolved in the Render Dashboard before Render can create or resume services.
+Render Blueprint configuration is in `render.yaml`. It defines a Python web service in Frankfurt on the Free plan. The current Render workspace is billing-suspended, so deployment there is blocked. Do not enable paid services or incur costs; use a verified free host or wait for an explicitly authorized free deployment path.
 
 ## Data integrity
 - Pocket Option quotes are never relabeled as TradingView or another broker's quotes.
