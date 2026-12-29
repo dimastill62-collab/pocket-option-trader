@@ -1,29 +1,30 @@
-"""Historical backtest and chronological walk-forward validation.
+"""Chronological, read-only validation on real broker candles.
 
-Each signal sees only candles available at its decision close. The next candle
-close is the one-candle settlement proxy. Simulated entries respect the agent's
-single-position rule and 60-second post-settlement cooldown.
+A decision is made after candle i closes. The evaluation proxy enters at the
+next contiguous candle's real OPEN and exits at that candle's real CLOSE.
+Gaps, malformed candles, and incomplete future candles are never scored.
 """
+import math
+
+TIMEFRAME_SECONDS = {
+    "5s": 5, "10s": 10, "15s": 15, "30s": 30,
+    "1m": 60, "2m": 120, "3m": 180, "5m": 300,
+    "10m": 600, "15m": 900, "20m": 1200, "30m": 1800,
+    "1h": 3600, "2h": 7200, "3h": 10800, "4h": 14400, "5h": 18000,
+}
 
 
-def _outcome(rows, index, signal_fn, min_score, required_side=None):
+def _valid_candle(row):
     try:
-        result = signal_fn(rows[:index + 1]) or {}
-        side = str(result.get("signal", "WAIT")).upper()
-        score = int(result.get("quality_score") or 0)
-        if side not in ("BUY", "SELL") or score < min_score:
-            return None
-        if required_side and side != str(required_side).upper():
-            return None
-        entry = float(rows[index]["close"])
-        exit_price = float(rows[index + 1]["close"])
-        if exit_price == entry:
-            return "draw"
-        if (exit_price > entry and side == "BUY") or (exit_price < entry and side == "SELL"):
-            return "win"
-        return "loss"
+        stamp = float(row["time"])
+        o, h, low, close = (float(row[key]) for key in ("open", "high", "low", "close"))
+        if not math.isfinite(stamp) or stamp <= 0:
+            return False
+        if not all(math.isfinite(value) and value > 0 for value in (o, h, low, close)):
+            return False
+        return h >= max(o, close, low) and low <= min(o, close, h)
     except (KeyError, TypeError, ValueError, OverflowError):
-        return None
+        return False
 
 
 def _metrics(stats):
@@ -32,17 +33,49 @@ def _metrics(stats):
         "trades": resolved + stats["draws"],
         "wins": stats["wins"], "losses": stats["losses"], "draws": stats["draws"],
         "resolved_trades": resolved,
-        "win_rate": round(stats["wins"] * 100.0 / resolved, 2) if resolved else None
+        "win_rate": round(stats["wins"] * 100.0 / resolved, 2) if resolved else None,
     }
 
 
-def _evaluate(rows, positions, signal_fn, min_score, cooldown_bars, required_side=None):
+def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
+             required_side=None):
+    """Use only the decision prefix, then the next contiguous real candle."""
+    try:
+        decision = signal_fn(rows[:index + 1]) or {}
+        side = str(decision.get("signal", "WAIT")).upper()
+        score = float(decision.get("quality_score") or 0)
+        factors = int(decision.get("available_factors") or 0)
+        if side not in ("BUY", "SELL") or score < min_score or factors < min_factors:
+            return None
+        if required_side and side != str(required_side).upper():
+            return None
+        decision_candle, expiry_candle = rows[index], rows[index + 1]
+        if int(float(expiry_candle["time"])) - int(float(decision_candle["time"])) != timeframe_seconds:
+            return None
+        entry = float(expiry_candle["open"])
+        exit_price = float(expiry_candle["close"])
+        if not math.isfinite(entry) or not math.isfinite(exit_price) or entry <= 0 or exit_price <= 0:
+            return None
+        if math.isclose(exit_price, entry, rel_tol=1e-12, abs_tol=1e-12):
+            return "draw"
+        if (exit_price > entry and side == "BUY") or (exit_price < entry and side == "SELL"):
+            return "win"
+        return "loss"
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def _evaluate(rows, positions, signal_fn, min_score, min_factors,
+              timeframe_seconds, cooldown_bars, required_side=None):
     stats = {"wins": 0, "losses": 0, "draws": 0}
     next_allowed = -1
     for index in positions:
         if index < next_allowed:
             continue
-        outcome = _outcome(rows, index, signal_fn, min_score, required_side)
+        outcome = _outcome(
+            rows, index, signal_fn, min_score, min_factors,
+            timeframe_seconds, required_side,
+        )
         if outcome:
             stats[{"win": "wins", "loss": "losses", "draw": "draws"}[outcome]] += 1
             next_allowed = index + cooldown_bars
@@ -50,30 +83,46 @@ def _evaluate(rows, positions, signal_fn, min_score, cooldown_bars, required_sid
 
 
 def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
-                          min_win_rate=85.0, min_score=80, folds=3,
-                          timeframe="1m", required_side=None):
-    """Run full-history backtest plus three chronological out-of-sample folds."""
-    rows = list(rows or [])
+                          min_win_rate=85.0, min_score=0, min_factors=0,
+                          folds=3, timeframe="1m", required_side=None):
+    """Run a bounded historical sample and chronological out-of-sample folds."""
+    timeframe_seconds = TIMEFRAME_SECONDS.get(str(timeframe))
     empty_stats = {"wins": 0, "losses": 0, "draws": 0}
     empty = {
         "status": "INSUFFICIENT_SAMPLE", "sample_count": 0, "wins": 0,
         "losses": 0, "draws": 0, "win_rate": None,
-        "historical": _metrics(empty_stats), "folds": []
+        "historical": _metrics(empty_stats), "folds": [],
+        "data_valid": False, "data_error": None,
     }
-    if len(rows) <= min_history + 2:
+    if timeframe_seconds is None:
+        empty["status"] = "INVALID_TIMEFRAME"
+        empty["data_error"] = "Unsupported timeframe."
         return empty
 
-    timeframe_seconds = {"5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60}.get(timeframe, 60)
-    # One candle to expiry, then the same 60-second cooldown as the live agent.
-    cooldown_bars = max(1, int((timeframe_seconds + 60 + timeframe_seconds - 1) // timeframe_seconds))
+    normalized = []
+    previous_stamp = None
+    for row in list(rows or []):
+        if not _valid_candle(row):
+            empty["status"] = "INVALID_DATA"
+            empty["data_error"] = "Malformed or non-finite OHLC candle."
+            return empty
+        stamp = int(float(row["time"]))
+        if previous_stamp is not None and stamp <= previous_stamp:
+            empty["status"] = "INVALID_DATA"
+            empty["data_error"] = "Candles are not strictly chronological and unique."
+            return empty
+        previous_stamp = stamp
+        normalized.append(row)
+    rows = normalized
+    if len(rows) <= min_history + 2:
+        empty["data_valid"] = True
+        empty["data_error"] = "Not enough historical candles."
+        return empty
+
+    # Expiry is one candle; add the live agent's 60-second cooldown.
+    cooldown_bars = max(1, (timeframe_seconds + 60 + timeframe_seconds - 1) // timeframe_seconds)
     start = min_history - 1
     end = len(rows) - 1
-    if end <= start:
-        return empty
-
-    # The live agent cannot enter more frequently than the expiry plus its
-    # 60-second cooldown. Sample historical decisions at cooldown-safe,
-    # evenly spaced bars so a 50-factor calculation remains bounded on Render.
     historical_step = max(cooldown_bars, (end - start + 89) // 90)
     positions = list(range(start, end, historical_step))
     oos_start = max(start, int(len(rows) * 0.55))
@@ -81,9 +130,13 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
     oos_step = max(cooldown_bars, (len(raw_oos_bars) + 59) // 60)
     oos_positions = list(range(oos_start, end, oos_step))
     if not positions or not oos_positions:
+        empty["data_valid"] = True
         return empty
 
-    historical_stats = _evaluate(rows, positions, signal_fn, min_score, cooldown_bars, required_side)
+    historical_stats = _evaluate(
+        rows, positions, signal_fn, min_score, min_factors,
+        timeframe_seconds, cooldown_bars, required_side,
+    )
 
     fold_count = max(1, min(int(folds), len(oos_positions)))
     fold_size = (len(oos_positions) + fold_count - 1) // fold_count
@@ -98,7 +151,10 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         for index in segment:
             if index < next_allowed:
                 continue
-            outcome = _outcome(rows, index, signal_fn, min_score, required_side)
+            outcome = _outcome(
+                rows, index, signal_fn, min_score, min_factors,
+                timeframe_seconds, required_side,
+            )
             if outcome:
                 key = {"win": "wins", "loss": "losses", "draw": "draws"}[outcome]
                 fold_stats[key] += 1
@@ -118,6 +174,8 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         "validation_samples": len(oos_positions), "sampling_step_bars": oos_step,
         "cooldown_bars": cooldown_bars,
         "required_win_rate": float(min_win_rate), "minimum_resolved_trades": int(min_trades),
+        "minimum_quality_score": float(min_score), "minimum_available_factors": int(min_factors),
         "required_side": str(required_side).upper() if required_side else "BOTH",
-        "method": "cooldown-safe evenly sampled full-history backtest + 3 chronological out-of-sample folds; next candle close; threshold applies to out-of-sample results; direction-specific when required_side is set"
+        "data_valid": True, "data_error": None,
+        "method": "decision after closed candle; next contiguous broker candle OPEN-to-CLOSE; chronological out-of-sample folds; no future candles in decision input",
     }
