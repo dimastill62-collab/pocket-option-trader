@@ -44,7 +44,7 @@ Never paste session tokens, cookies, or AUTH payloads into chat or commit them t
 - Flat candles are reported separately and excluded from win/loss calculations. Missing or malformed candles are never replaced with synthetic values.
 - A win rate is returned only after at least 20 resolved non-flat outcomes for the requested symbol/timeframe. Smaller samples show no percentage.
 - Results are in bounded process memory only and reset when the service restarts or redeploys. Missing contiguous candles are marked GAP and excluded from win/loss statistics.
-- Historical validation endpoint: `/api/validate?symbol=EURUSD&interval=1m`. It evaluates all four UI modes with their actual quality/factor gates, a cached 50-factor calculation per historical decision, and chronological out-of-sample folds.
+- Historical validation endpoint: `/api/validate?symbol=EURUSD&interval=1m`. It evaluates all four UI modes with their actual quality/factor gates, a cached 50-factor calculation per historical decision, and chronological out-of-sample folds. The 3h–5h path can request up to 9,000 M5 candles so its validation window can contain enough closed bars; actual availability still depends on the broker.
 - Historical validation rejects malformed/non-finite OHLC candles and never scores a trade across a missing candle. Entry is the next contiguous candle's real OPEN; exit is its real CLOSE.
 - Tick-derived short candles explicitly carry zero volume. Tick count is not broker traded volume; volume-based factors remain unavailable unless actual positive broker volume exists.
 - They are measurements of this exact candle-entry/exit rule, not guaranteed returns and not a promise of future accuracy.
@@ -65,7 +65,7 @@ This is an unofficial independent analytics tool and is not affiliated with Pock
 ## Runtime memory controls
 - Candle response cache is TTL-based and capped at 32 most-recent entries.
 - Short-history retry bookkeeping expires after one hour and is capped at 256 symbols.
-- The broker WebSocket keeps up to 12 recently used per-symbol tick buffers (5,000 real ticks each) and 8 per-symbol/period candle-history buffers (up to 3,200 candles each). Old inactive buffers are evicted first; the active symbol retains full tick resolution.
+- The broker WebSocket keeps up to 12 recently used per-symbol tick buffers (5,000 real ticks each) and 8 per-symbol/period candle-history buffers (up to 9,000 candles each). Old inactive buffers are evicted first; the active symbol retains full tick resolution.
 - Subscription bookkeeping is capped at 96 recent symbol/period entries.
 - Historical tick rows are merged chronologically with live ticks; the bounded tick cache is explicitly initialized and does not rely on an unbounded per-symbol defaultdict.
 - `/api/runtime` reports process RSS (when procfs is available) and cache occupancy without exposing credentials.
