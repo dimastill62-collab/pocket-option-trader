@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=9">
+  <link rel="stylesheet" href="/static/style.css?v=10">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -24,7 +24,7 @@
       <div class="connection-card">
         <div class="connection-head"><span class="pulse" id="connectionDot"></span><b id="connectionText">Подключение</b></div>
         <p id="connectionDetail">Pocket Option · guest demo</p>
-        <span class="connection-tag">BROKER DATA · DEMO ONLY</span>
+        <span class="connection-tag">READ-ONLY · NO ORDERS</span>
       </div>
       <div class="sidebar-foot">NOVA TERMINAL <span>v2.0</span></div>
     </aside>
@@ -34,7 +34,7 @@
         <div class="mobile-brand">POCKET OPTION AI <span>MARKET INTELLIGENCE TERMINAL</span></div>
         <div class="crumb">Markets <span>/</span> <b>Pocket Option Workspace</b></div>
         <div class="top-actions">
-          <span class="live-status"><i></i> LIVE DATA</span>
+          <span class="live-status" id="liveStatus"><i></i> FEED CHECKING</span>
           <span class="clock" id="clock">--:--:--</span>
           <button class="icon-button" id="refreshMarkets" title="Обновить активы">↻</button>
         </div>
@@ -50,7 +50,7 @@
       </section>
 
       <section class="mode-toolbar panel" aria-label="Режимы анализа">
-        <div class="mode-toolbar-head"><div><div class="eyebrow">ANALYSIS WORKSPACE</div><b>Режим работы</b></div><div class="mode-source"><span class="mode-source-dot"></span><span id="accountModeStatus">REAL: НЕ ПОДКЛЮЧЁН · READ ONLY</span></div></div>
+        <div class="mode-toolbar-head"><div><div class="eyebrow">ANALYSIS WORKSPACE</div><b>Режим работы</b></div><div class="mode-source"><span class="mode-source-dot"></span><span id="accountModeStatus">ACCOUNT: НЕ ПРОВЕРЕН · READ ONLY</span></div></div>
         <div class="mode-tabs" role="tablist" aria-label="Режимы">
           <button class="mode-tab active" data-mode="scalping" role="tab" aria-selected="true"><b>01</b> Скальпинг</button>
           <button class="mode-tab" data-mode="trend" role="tab" aria-selected="false"><b>02</b> Тренд</button>
