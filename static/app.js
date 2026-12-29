@@ -1,4 +1,22 @@
 const $ = id => document.getElementById(id);
+
+/* Top market tabs mirror the compact instrument strip in the reference. */
+function renderQuickAssets(){
+ const host=$("quickAssets");if(!host)return;
+ host.innerHTML="";
+ assets.slice(0,8).forEach(item=>{
+  const button=document.createElement("button");
+  button.type="button";button.className="quick-asset"+(item.symbol===selectedSymbol?" active":"");
+  const label=document.createElement("span");
+  const name=document.createElement("strong");name.textContent=item.name;
+  const symbol=document.createElement("small");symbol.textContent=item.symbol;
+  label.append(name,symbol);
+  const marker=document.createElement("i");marker.textContent="●";
+  button.append(label,marker);button.addEventListener("click",()=>selectAsset(item.symbol));
+  host.appendChild(button);
+ });
+}
+
 let assets = [], selectedSymbol = "", busy = false, lastCandles = [], currentSignal = null, liveSource = null, liveKey = "";
 const TF_SECONDS = {"5s":5,"10s":10,"15s":15,"30s":30,"1m":60,"2m":120,"3m":180,"5m":300,"10m":600,"15m":900,"20m":1200,"30m":1800,"1h":3600,"2h":7200,"3h":10800,"4h":14400,"5h":18000};
 const fmt = n => Number(n).toLocaleString("en-US",{maximumFractionDigits:6});
@@ -50,6 +68,7 @@ function setConnection(ok, detail){
  if(live){live.classList.toggle("ok",!!ok);live.classList.toggle("offline",!ok);live.lastChild.textContent=ok?" FEED CONNECTED":" FEED OFFLINE";}
 }
 function renderAssets(){
+ renderQuickAssets();
  const q=$("assetSearch").value.trim().toLowerCase();
  const filtered=assets.filter(x=>(x.name+" "+x.symbol).toLowerCase().includes(q));
  $("visibleCount").textContent=filtered.length+" / "+assets.length;
