@@ -276,6 +276,10 @@ class PocketOptionWebSocketClient:
             self.connected = True
             self.last_error = None
         elif name in ("auth/fail", "auth/error", "auth_error", "NotAuthorized"):
+            # An explicit AUTH rejection overrides any earlier catalog packet.
+            self.authenticated = False
+            self.connected = False
+            self.feed_ready = False
             self.last_error = "Pocket Option отклонил AUTH."
         elif name == "updateAssets":
             # Pocket Option has sent the asset catalog in several envelope shapes.
