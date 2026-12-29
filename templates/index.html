@@ -21,7 +21,7 @@
       <div class="side-label">WORKSPACE</div>
       <a class="side-link active" href="#terminal"><span>◫</span> Терминал</a>
       <a class="side-link" href="#scanner"><span>⌕</span> Сканер рынков</a>
-      <a class="side-link" href="#method"><span>⌁</span> Метод сигналов</a>
+      <a class="side-link" href="#method"><span>⌁</span> Метод сигналов</a><a class="side-link" href="#mtf"><span>⌗</span> MTF Analysis</a>
       <div class="side-spacer"></div>
       <div class="connection-card">
         <div class="connection-head"><span class="pulse" id="connectionDot"></span><b id="connectionText">Подключение</b></div>
@@ -110,7 +110,22 @@
         </div>
       </section>
 
-      <section class="method-strip panel" id="method">
+
+      <section class="panel mtf-panel" id="mtf">
+        <div class="section-head">
+          <div><div class="eyebrow">MULTI-TIMEFRAME CONFIRMATION</div><h2>MTF Analysis</h2></div>
+          <button class="outline-button" id="mtfRefresh">UPDATE MTF ↗</button>
+        </div>
+        <p class="panel-description">Сравнение независимых сигналов по закрытым свечам Pocket Option. При нехватке истории или конфликте направлений итог — WAIT.</p>
+        <div class="mtf-summary">
+          <div><small>ИТОГОВОЕ РЕШЕНИЕ</small><b id="mtfDecision">WAIT</b></div>
+          <div><small>ГОТОВЫЕ ТАЙМФРЕЙМЫ</small><b id="mtfReady">0 / 4</b></div>
+          <div><small>КОНФЛИКТЫ</small><b id="mtfConflict">—</b></div>
+        </div>
+        <div class="mtf-grid" id="mtfResults"><div class="list-placeholder">Ожидаем данные для MTF-анализа.</div></div>
+        <div class="mtf-note" id="mtfNote">Согласование таймфреймов не является вероятностью выигрыша.</div>
+      </section>
+\n      <section class="method-strip panel" id="method">
         <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>50 FACTORS · 25+ VOTES · max 10 opposite · 35+ FACTORS · closed candles</p></div>
         <div class="method-tags"><span>Broker-native data</span><span>Forex + OTC</span><span>Signal only · no orders</span><span>No Binance</span></div>
       </section>
