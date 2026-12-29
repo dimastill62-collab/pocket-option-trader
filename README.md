@@ -25,11 +25,16 @@ The connector requires a private browser session from the user's own Pocket Opti
 
 Do not substitute `ci_session`, `po_uiid`, a TradingView session, or another broker's credentials. A market feed may be available before the account AUTH acknowledgement arrives; the UI therefore keeps account mode marked unverified unless the broker explicitly confirms it.
 
-## Deployment
-- Render Blueprint configuration is in `render.yaml` (Frankfurt, Free plan). The currently connected Render workspace is billing-suspended, so that deployment path is blocked.
-- A portable `Procfile` is included for Koyeb's GitHub buildpack deployment. Koyeb documents one free web service per organization with 512 MB RAM, 0.1 vCPU, 2 GB SSD, and scale-to-zero after one hour without traffic. It is suitable for a free preview, not guaranteed always-on production. Choose Frankfurt and the Free instance explicitly; never select a paid size.
-- To deploy on Koyeb, connect the GitHub repository, choose branch `nova-pocketoption-rebuild`, select the buildpack builder and Free instance in Frankfurt, expose the `PORT` provided by Koyeb, and set `POCKET_OPTION_SSID` / `POCKET_OPTION_UID` as private environment secrets. The app uses the `Procfile` command. Keep Koyeb's default TCP health check; `/api/health` is a broker-feed readiness check and may return 503 until valid Pocket Option credentials and feed access are configured.
-- Do not add a paid database, worker, domain, or other paid resource. If the free instance is unavailable or asks to enable paid usage, stop rather than incur a charge.
+## Deployment (strictly $0, no payment method)
+
+- **Render Free is the only currently verified mainstream option in this setup that explicitly says no credit card is required.** It provides up to 750 free instance-hours per workspace/month (enough for one service), but free services sleep after 15 minutes without traffic and can be restarted by the platform. This is a preview/testing host, not guaranteed always-on hosting.
+- The existing Render workspace for this project is currently marked `billing_suspended`. Do not add a card, enable paid compute, or retry a paid action. The service has not been deployed there. The free-tier policy does not by itself clear the existing workspace suspension.
+- The Koyeb free instance is **not an option** under the no-card rule: Koyeb's own pricing FAQ says a credit card is required for verification. Northflank Sandbox also requires a valid payment method. Do not use either.
+- PythonAnywhere's free account has severe restrictions for this app: limited outbound HTTP access, 100 CPU-seconds/day, and the free web app expires after one month unless extended. It is not a suitable always-on Pocket Option feed host.
+- No reliable provider has yet been verified that offers unlimited, always-on compute permanently for $0 and without a payment method. Do not represent any free quota as unlimited.
+- The portable `Procfile` is retained for providers that support a standard Gunicorn web process. The Render Blueprint (`render.yaml`) uses the Free plan in Frankfurt and `/healthz` for process health; `/api/health` remains a broker-feed readiness check and may return 503 until Pocket Option credentials and feed access are configured.
+- Never add a paid database, worker, domain, or other paid resource. If a provider asks for a payment method or paid usage, stop.
+
 
 ## Data integrity
 - Pocket Option quotes are never relabeled as TradingView or another broker's quotes.
