@@ -407,7 +407,8 @@ def get_candles(symbol, interval, count=240, deep=False):
                 stamp, price = float(tick[0]), float(tick[1])
                 if stamp > 10**12:
                     stamp /= 1000
-                if stamp <= 0 or stamp > now + 2 or price <= 0:
+                if (not math.isfinite(stamp) or not math.isfinite(price)
+                        or stamp <= 0 or stamp > now + 2 or price <= 0):
                     continue
                 bucket = int(stamp) // seconds * seconds
                 item = buckets.get(bucket)
