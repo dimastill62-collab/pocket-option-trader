@@ -505,7 +505,8 @@ class PocketOptionWebSocketClient:
                     stamp, price = float(value[0]), float(value[1])
                     if stamp > 10**12:
                         stamp /= 1000.0
-                    if stamp <= 0 or stamp > time.time() + 2 or price <= 0:
+                    if (not math.isfinite(stamp) or not math.isfinite(price)
+                            or stamp <= 0 or stamp > time.time() + 2 or price <= 0):
                         continue
                     ticks.append((stamp, price))
                 except (TypeError, ValueError, OverflowError):
