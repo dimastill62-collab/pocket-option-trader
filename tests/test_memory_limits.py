@@ -23,6 +23,34 @@ class BoundedMemoryTests(unittest.TestCase):
             [{"close": newest_index}],
         )
 
+    def test_runtime_endpoint_reports_memory_limits_without_credentials(self):
+        previous_client = app_module.CLIENT
+        app_module.CLIENT = None
+        try:
+            response = app_module.app.test_client().get("/api/runtime")
+        finally:
+            app_module.CLIENT = previous_client
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["limits"]["candleCacheItems"], 32)
+        self.assertEqual(payload["limits"]["tickBufferSymbols"], 12)
+        self.assertEqual(payload["limits"]["historyBufferKeys"], 8)
+        self.assertNotIn("POCKET_OPTION_SSID", str(payload))
+        self.assertNotIn("POCKET_OPTION_UID", str(payload))
+
+    def test_closed_candle_signature_changes_only_when_closed_data_changes(self):
+        rows = [
+            {"time": 100, "open": 1.0, "high": 1.1, "low": 0.9, "close": 1.0},
+            {"time": 160, "open": 1.0, "high": 1.2, "low": 0.95, "close": 1.1},
+        ]
+        first = app_module.closed_candle_signature(rows)
+        self.assertEqual(first, app_module.closed_candle_signature(list(rows)))
+        changed = [dict(row) for row in rows]
+        changed[-1]["close"] = 1.11
+        self.assertNotEqual(first, app_module.closed_candle_signature(changed))
+        changed.append({"time": 220, "open": 1.1, "high": 1.2, "low": 1.0, "close": 1.15})
+        self.assertNotEqual(first, app_module.closed_candle_signature(changed))
+
     def test_expired_candle_entries_are_removed(self):
         key = ("EURUSD", "1m", 240, False)
         app_module._store_cached_candles(key, [{"close": 1.0}], 10)
