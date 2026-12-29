@@ -174,6 +174,18 @@ document.querySelectorAll(".indicator-toggle").forEach(button=>button.addEventLi
  button.classList.toggle("active",chartState[key]);button.setAttribute("aria-pressed",String(chartState[key]));
  if(lastCandles.length)drawChart(lastCandles);
 }));
+function renderMarketMetrics(d){
+ const trend=$("metricTrend"),rsi=$("metricRsi"),atr=$("metricAtr"),vol=$("metricVolatility");
+ const candles=$("metricCandles"),stamp=$("metricCandleTime");
+ const state=d.trendState||"—";
+ trend.textContent=state==="UP"?"ВОСХОДЯЩИЙ":state==="DOWN"?"НИСХОДЯЩИЙ":state==="SIDEWAYS"?"БОКОВОЙ":"—";
+ trend.dataset.state=state.toLowerCase();
+ rsi.textContent=Number.isFinite(Number(d.rsi))?Number(d.rsi).toFixed(1):"—";
+ atr.textContent=Number.isFinite(Number(d.atr14))?fmt(d.atr14):"—";
+ vol.textContent=Number.isFinite(Number(d.atrPercent))?Number(d.atrPercent).toFixed(3)+"%":"—";
+ candles.textContent=Number.isFinite(Number(d.candleCount))?String(d.candleCount):"—";
+ stamp.textContent=d.candleTime?new Date(Number(d.candleTime)*1000).toLocaleTimeString():"—";
+}
 function renderSignal(d){
  d={...d};
  if(d._unfilteredSignal)d.signal=d._unfilteredSignal;
@@ -193,6 +205,7 @@ function renderSignal(d){
   d.modeGuardReason="Фильтр режима "+activeMode+": качество "+quality+"/100 (нужно "+rule.quality+") · факторов "+available+"/"+rule.factors+". Недостаточно подтверждений — WAIT.";
  }
  renderProDetails(d);
+ renderMarketMetrics(d);
  currentSignal=d;lastCandles=d.candles||[];
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
@@ -220,6 +233,7 @@ async function loadDashboard(){
  if(liveSource){liveSource.close();liveSource=null}
  liveKey=key;busy=false;currentSignal=null;lastCandles=[];
  $("lastPrice").textContent="—";$("confidence").textContent="—";$("confidenceBar").style.width="0%";
+ ["metricTrend","metricRsi","metricAtr","metricVolatility","metricCandles","metricCandleTime"].forEach(id=>$(id).textContent="—");
  $("signalOrb").className="signal-orb wait";$("signalWord").textContent="ПОИСК СИГНАЛА";
  $("chartEmpty").hidden=false;
  $("chartEmpty").querySelector("b").textContent="Подключаем живые свечи";
