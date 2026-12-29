@@ -30,6 +30,21 @@ class WilderIndicatorTests(unittest.TestCase):
         self.assertEqual(result["rsi"], 0.0)
         self.assertGreaterEqual(result["adx"], 99.0)
 
+    def test_hull_moving_average_vote_tracks_up_and_down_trends(self):
+        up = DemoAutoAgent._quality_signal(candles(direction=1))
+        down = DemoAutoAgent._quality_signal(candles(direction=-1))
+        self.assertEqual(up["factors"][3]["vote"], "BUY")
+        self.assertEqual(down["factors"][3]["vote"], "SELL")
+        self.assertEqual(up["factors"][3]["name"], "Hull Moving Average")
+
+    def test_volume_factors_are_unavailable_without_broker_volume(self):
+        result = DemoAutoAgent._quality_signal(candles(direction=1))
+        self.assertEqual(result["factors"][19]["vote"], "UNAVAILABLE")
+        self.assertTrue(all(
+            result["factors"][index]["vote"] == "UNAVAILABLE"
+            for index in range(32, 40)
+        ))
+
     def test_flat_series_has_neutral_rsi_and_zero_adx(self):
         rows = [{
             "time": 1_700_000_000 + i * 60,
