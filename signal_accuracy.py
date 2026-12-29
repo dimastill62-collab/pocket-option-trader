@@ -38,10 +38,20 @@ def _metrics(stats):
 
 
 def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
-             required_side=None):
-    """Use only the decision prefix, then the next contiguous real candle."""
+             min_history, required_side=None):
+    """Use only the latest uninterrupted decision history and next contiguous candle."""
     try:
-        decision = signal_fn(rows[:index + 1]) or {}
+        segment_start = index
+        while segment_start > 0:
+            current_time = int(float(rows[segment_start]["time"]))
+            previous_time = int(float(rows[segment_start - 1]["time"]))
+            if current_time - previous_time != timeframe_seconds:
+                break
+            segment_start -= 1
+        prefix = rows[segment_start:index + 1]
+        if len(prefix) < min_history:
+            return None
+        decision = signal_fn(prefix) or {}
         side = str(decision.get("signal", "WAIT")).upper()
         score = float(decision.get("quality_score") or 0)
         factors = int(decision.get("available_factors") or 0)
@@ -66,7 +76,7 @@ def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
 
 
 def _evaluate(rows, positions, signal_fn, min_score, min_factors,
-              timeframe_seconds, cooldown_bars, required_side=None):
+              timeframe_seconds, cooldown_bars, min_history, required_side=None):
     stats = {"wins": 0, "losses": 0, "draws": 0}
     next_allowed = -1
     for index in positions:
@@ -74,7 +84,7 @@ def _evaluate(rows, positions, signal_fn, min_score, min_factors,
             continue
         outcome = _outcome(
             rows, index, signal_fn, min_score, min_factors,
-            timeframe_seconds, required_side,
+            timeframe_seconds, min_history, required_side,
         )
         if outcome:
             stats[{"win": "wins", "loss": "losses", "draw": "draws"}[outcome]] += 1
@@ -135,7 +145,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
 
     historical_stats = _evaluate(
         rows, positions, signal_fn, min_score, min_factors,
-        timeframe_seconds, cooldown_bars, required_side,
+        timeframe_seconds, cooldown_bars, min_history, required_side,
     )
 
     fold_count = max(1, min(int(folds), len(oos_positions)))
@@ -153,7 +163,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
                 continue
             outcome = _outcome(
                 rows, index, signal_fn, min_score, min_factors,
-                timeframe_seconds, required_side,
+                timeframe_seconds, min_history, required_side,
             )
             if outcome:
                 key = {"win": "wins", "loss": "losses", "draw": "draws"}[outcome]
