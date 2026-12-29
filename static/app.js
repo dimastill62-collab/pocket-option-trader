@@ -233,9 +233,8 @@ function setMode(mode){
   button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));
  });
  $("modeDescription").textContent=MODE_COPY[mode];
- const presets={scalping:"5s",trend:"30s",safe:"30s",sniper:"5s"};
- if(presets[mode]&&$("interval").value!==presets[mode]){$("interval").value=presets[mode];loadDashboard();}
- else if(currentSignal)renderSignal(currentSignal);
+ // Preserve the selected timeframe: every mode supports all intervals from 5s to 5h.
+ if(currentSignal)renderSignal(currentSignal);
  const targets={scalping:"terminal",trend:"terminal",safe:"terminal",sniper:"terminal"};
  const target=$(targets[mode]||"terminal");
  if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
