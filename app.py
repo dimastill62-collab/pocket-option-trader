@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from flask import Flask, jsonify, render_template, request, Response
 
 from signal_outcomes import SignalOutcomeTracker
+from signal_accuracy import walk_forward_validate
 
 app = Flask(__name__)
 
@@ -844,6 +845,85 @@ def analyze_api():
         return jsonify(result)
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 400
+
+
+@app.get("/api/validate")
+def validate_api():
+    """Run cached, chronological out-of-sample validation for all four UI modes."""
+    try:
+        symbol = request.args.get("symbol", "").strip()
+        interval = request.args.get("interval", "1m").strip()
+        if not symbol:
+            raise ValueError("Не выбран актив.")
+        if interval not in TIMEFRAMES:
+            raise ValueError("Неподдерживаемый таймфрейм.")
+        market_info = next((x for x in markets() if x["symbol"] == symbol), None)
+        if market_info is None:
+            raise ValueError("Актив отсутствует в каталоге Pocket Option.")
+        quote = get_fresh_quote(symbol, max_age=30)
+        if quote is None:
+            return jsonify({
+                "status": "NO_FRESH_QUOTE", "signal": "WAIT",
+                "error": "Нет свежего тика Pocket Option за последние 30 секунд.",
+                "quoteReady": False, "modes": {},
+            }), 503
+
+        seconds = TIMEFRAMES[interval]
+        rows = get_candles(symbol, interval, 1600)
+        now = time.time()
+        closed = [row for row in rows if int(row["time"]) + seconds <= now]
+        if len(closed) < 122:
+            return jsonify({
+                "status": "INSUFFICIENT_HISTORY", "symbol": symbol,
+                "interval": interval, "closedCandles": len(closed),
+                "requiredCandles": 123, "quoteReady": True, "modes": {},
+                "message": "Для walk-forward проверки нужно минимум 123 закрытые свечи.",
+            })
+        last_age = max(0, now - (int(closed[-1]["time"]) + seconds))
+        if last_age > max(15, seconds * 3):
+            return jsonify({
+                "status": "STALE_HISTORY", "symbol": symbol,
+                "interval": interval, "closedCandles": len(closed),
+                "lastCandleAgeSeconds": round(last_age), "quoteReady": True,
+                "modes": {},
+                "message": "История свечей устарела, проверка точности остановлена.",
+            })
+
+        # The same prefix can be requested by all four mode gates. Cache it so
+        # expensive 50-factor analysis is performed once per historical decision.
+        signal_cache = {}
+        def cached_signal(prefix):
+            key = len(prefix)
+            if key not in signal_cache:
+                signal_cache[key] = analyze_rows(prefix)
+            return signal_cache[key]
+
+        mode_rules = {
+            "scalping": {"quality": 50, "factors": 20},
+            "trend": {"quality": 65, "factors": 30},
+            "safe": {"quality": 85, "factors": 40},
+            "sniper": {"quality": 92, "factors": 40},
+        }
+        modes = {}
+        for mode, rule in mode_rules.items():
+            modes[mode] = walk_forward_validate(
+                closed, cached_signal, min_history=120, min_trades=30,
+                min_win_rate=85.0, min_score=rule["quality"],
+                min_factors=rule["factors"], timeframe=interval,
+            )
+        return jsonify({
+            "status": "COMPLETE" if all(x["status"] in ("PASS", "WEAK", "INSUFFICIENT_SAMPLE") for x in modes.values()) else "INVALID_DATA",
+            "symbol": symbol, "assetType": market_info.get("assetType"),
+            "interval": interval, "provider": "Pocket Option WebSocket",
+            "quoteReady": True, "quoteTimestamp": quote["time"],
+            "quoteAgeSeconds": quote["ageSeconds"],
+            "closedCandles": len(closed), "lastCandleAgeSeconds": round(last_age),
+            "analysisPrefixesCalculated": len(signal_cache),
+            "modeRules": mode_rules, "modes": modes,
+            "note": "Историческая проверка, не гарантия будущего результата. Вход — OPEN следующей непрерывной брокерской свечи, выход — её CLOSE. Пропуски свечей не оцениваются. Результаты не включают задержку клика, выплату и проскальзывание.",
+        })
+    except Exception as exc:
+        return jsonify({"status": "ERROR", "error": str(exc)[:350]}), 400
 
 
 @app.get("/api/outcomes")
