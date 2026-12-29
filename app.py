@@ -417,10 +417,14 @@ def get_candles(symbol, interval, count=240, deep=False):
     else:
         # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
         base_period = 300 if seconds >= 300 and seconds % 300 == 0 else 60
-        base_count = min(1500, max(count * (seconds // base_period + 3), 240))
+        # Three-to-five-hour charts need at least 50 closed bars for the signal
+        # engine. Fetch a bounded deep M5 window for these larger periods; the
+        # broker client paginates it and the WS cache caps the retained rows.
+        base_count = min(3200, max(count * (seconds // base_period + 3), 240))
+        fetch_deep = bool(deep or seconds >= 10800)
         # Use the same authenticated, read-only Pocket Option market socket as
         # the live chart. Signal generation uses the read-only broker candle feed.
-        raw = get_client().candles(symbol, base_period, base_count, deep=deep)
+        raw = get_client().candles(symbol, base_period, base_count, deep=fetch_deep)
         rows = [normalize_candle(c) for c in raw or []]
         rows.sort(key=lambda x: x["time"])
         result = rows if seconds == base_period else aggregate(rows, seconds)
