@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=21">
+  <link rel="stylesheet" href="/static/style.css?v=22">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -32,7 +32,7 @@
     <main class="main">
       <header class="topbar">
         <div class="mobile-brand">POCKET OPTION AI <span>MARKET INTELLIGENCE TERMINAL</span></div>
-        <div class="crumb">Markets <span>/</span> <b>Pocket Option Workspace</b></div>
+        <div class="crumb">POCKET OPTION <span>/</span> <b>AI TRADING</b></div><nav class="reference-nav"><button class="active" data-view="terminal">AI Сигналы</button><button data-view="proDetails">AI Анализ</button><button data-view="mtfPanel">Календарь</button><button data-view="scannerPanel">Тренды</button><button data-view="validationPanel">Статистика</button></nav>
         <div class="top-actions">
           <span class="live-status" id="liveStatus"><i></i> FEED CHECKING</span>
           <span class="clock" id="clock">--:--:--</span>
@@ -81,13 +81,13 @@
         
         <div class="chart-panel panel">
           <div class="panel-top">
-            <div class="asset-ident">
+            <div class="asset-ident"><label class="reference-asset-label" for="referenceAsset">АКТИВ</label><select id="referenceAsset" class="reference-asset"><option>Загрузка активов…</option></select>
               <div class="asset-icon">PO</div>
               <div><div class="asset-name" id="assetName">Выберите Forex или OTC-актив</div><div class="asset-symbol" id="assetSymbol">Forex / OTC</div></div>
             </div>
             <div class="chart-tools">
-              <div class="indicator-toggles"><button type="button" class="indicator-toggle active" data-indicator="sma20" aria-pressed="true">SMA 20</button><button type="button" class="indicator-toggle active" data-indicator="sma50" aria-pressed="true">SMA 50</button><button type="button" class="indicator-toggle active" data-indicator="volume" aria-pressed="true">VOL</button></div>
-              <span class="feed-label"><i></i> MARKET FEED</span>
+              <div class="reference-chart-tools"><button type="button" class="reference-tool active">Свечи</button><button type="button" class="reference-tool">Линия</button><button type="button" class="reference-tool">Индикаторы</button></div><div class="indicator-toggles"><button type="button" class="indicator-toggle active" data-indicator="sma20" aria-pressed="true">SMA 20</button><button type="button" class="indicator-toggle active" data-indicator="sma50" aria-pressed="true">SMA 50</button><button type="button" class="indicator-toggle active" data-indicator="volume" aria-pressed="true">VOL</button></div>
+              <span class="feed-label"><i></i> LIVE</span>
               <select id="interval" aria-label="Таймфрейм">
                 <option value="3s">3s</option><option value="5s">5s</option><option value="10s">10s</option><option value="15s">15s</option><option value="30s">30s</option>
                 <option value="1m" selected>1m</option><option value="2m">2m</option><option value="3m">3m</option><option value="5m">5m</option><option value="10m">10m</option><option value="15m">15m</option><option value="20m">20m</option><option value="30m">30m</option>
@@ -183,7 +183,7 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=18"></script>
+  <script src="/static/app.js?v=19"></script>
   
 </body>
 </html>
