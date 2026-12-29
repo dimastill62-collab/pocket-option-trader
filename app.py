@@ -401,7 +401,9 @@ def get_candles(symbol, interval, count=240, deep=False):
                     )
                 tick_rows = client.ticks_for(symbol, limit=5000)
 
-        buckets = {}
+        # Normalize, deduplicate and sort ticks before deriving OHLC. The
+        # WebSocket buffer is append-ordered, not guaranteed exchange-ordered.
+        normalized_ticks = {}
         for tick in tick_rows or []:
             try:
                 stamp, price = float(tick[0]), float(tick[1])
@@ -410,19 +412,23 @@ def get_candles(symbol, interval, count=240, deep=False):
                 if (not math.isfinite(stamp) or not math.isfinite(price)
                         or stamp <= 0 or stamp > now + 2 or price <= 0):
                     continue
-                bucket = int(stamp) // seconds * seconds
-                item = buckets.get(bucket)
-                if item is None:
-                    buckets[bucket] = {
-                        "time": bucket, "open": price, "high": price,
-                        "low": price, "close": price, "volume": 0
-                    }
-                else:
-                    item["high"] = max(item["high"], price)
-                    item["low"] = min(item["low"], price)
-                    item["close"] = price
+                normalized_ticks[stamp] = price
             except (TypeError, ValueError, IndexError, OverflowError):
                 continue
+
+        buckets = {}
+        for stamp, price in sorted(normalized_ticks.items()):
+            bucket = int(stamp) // seconds * seconds
+            item = buckets.get(bucket)
+            if item is None:
+                buckets[bucket] = {
+                    "time": bucket, "open": price, "high": price,
+                    "low": price, "close": price, "volume": 0
+                }
+            else:
+                item["high"] = max(item["high"], price)
+                item["low"] = min(item["low"], price)
+                item["close"] = price
         # Accept broker-native one-second OHLC only when timestamp spacing
         # confirms second-level data. Never resample M1 candles into fake bars.
         if not buckets:
