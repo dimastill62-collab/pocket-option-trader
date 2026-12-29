@@ -319,11 +319,15 @@ def _timestamp(value):
 
 def normalize_candle(c):
     stamp = _timestamp(c.get("time", c.get("timestamp", 0)))
+    o, h, low, close = (float(c[key]) for key in ("open", "high", "low", "close"))
+    volume = float(c.get("volume") or 0)
+    if (stamp <= 0 or not all(math.isfinite(value) and value > 0 for value in (o, h, low, close))
+            or not math.isfinite(volume) or volume < 0
+            or h < max(o, close, low) or low > min(o, close, h)):
+        raise ValueError("Broker returned malformed OHLCV candle.")
     return {
-        "time": stamp,
-        "open": float(c["open"]), "high": float(c["high"]),
-        "low": float(c["low"]), "close": float(c["close"]),
-        "volume": float(c.get("volume") or 0)
+        "time": stamp, "open": o, "high": h, "low": low,
+        "close": close, "volume": volume
     }
 
 
@@ -409,13 +413,12 @@ def get_candles(symbol, interval, count=240, deep=False):
                 if item is None:
                     buckets[bucket] = {
                         "time": bucket, "open": price, "high": price,
-                        "low": price, "close": price, "volume": 1
+                        "low": price, "close": price, "volume": 0
                     }
                 else:
                     item["high"] = max(item["high"], price)
                     item["low"] = min(item["low"], price)
                     item["close"] = price
-                    item["volume"] += 1
             except (TypeError, ValueError, IndexError, OverflowError):
                 continue
         # Accept broker-native one-second OHLC only when timestamp spacing
