@@ -507,8 +507,9 @@ def analyze_rows(rows):
     atr14 = sum(true_ranges[-14:]) / min(14, len(true_ranges)) if true_ranges else None
     last_price = closes[-1]
     atr_percent = (atr14 / last_price * 100) if atr14 is not None and last_price else None
-    trend_state = "UP" if e9[-1] > e21[-1] and last_price > e50[-1] else (
-        "DOWN" if e9[-1] < e21[-1] and last_price < e50[-1] else "SIDEWAYS"
+    trend_tolerance = max(abs(last_price) * 1e-8, 1e-12)
+    trend_state = "UP" if e9[-1] > e21[-1] + trend_tolerance and last_price > e50[-1] + trend_tolerance else (
+        "DOWN" if e9[-1] < e21[-1] - trend_tolerance and last_price < e50[-1] - trend_tolerance else "SIDEWAYS"
     )
     reasons = [result.get("reason", "Нет подтверждения.")]
     reasons.append(
