@@ -490,6 +490,19 @@ def rsi(values, period=14):
     return out
 
 
+def closed_candle_age_seconds(rows, timeframe_seconds, now=None):
+    """Age of the most recent fully closed broker candle, never a live candle."""
+    if not rows:
+        return None
+    current = time.time() if now is None else float(now)
+    return max(0.0, current - (int(rows[-1]["time"]) + int(timeframe_seconds)))
+
+
+def closed_candle_history_is_fresh(rows, timeframe_seconds, now=None):
+    age = closed_candle_age_seconds(rows, timeframe_seconds, now=now)
+    return age is not None and age <= max(15, int(timeframe_seconds) * 3), age
+
+
 def closed_candle_signature(rows):
     """Stable key for analysis based only on completed broker candles."""
     if not rows:
@@ -767,12 +780,17 @@ def stream_api():
                         "quoteAgeSeconds": latest_quote["ageSeconds"],
                         "updatedAt": datetime.now(timezone.utc).isoformat()
                     }
-                    if len(closed_rows) >= 50:
+                    history_fresh, history_age = closed_candle_history_is_fresh(
+                        closed_rows, seconds, now=now
+                    )
+                    if len(closed_rows) >= 50 and history_fresh:
                         analysis_signature = closed_candle_signature(closed_rows)
                         if analysis_signature != last_analysis_signature:
                             last_analysis = analyze_rows(closed_rows)
                             last_analysis_signature = analysis_signature
                         payload.update(last_analysis or {"signal": "WAIT", "strength": 0})
+                        payload["historyReady"] = True
+                        payload["lastCandleAgeSeconds"] = round(history_age)
                         payload["price"] = live_price
                         payload["candles"] = chart_rows
                         payload["payout"] = None
@@ -785,9 +803,13 @@ def stream_api():
                             "signal": "WAIT", "strength": 0, "rsi": None,
                             "ema9": None, "ema21": None, "ema50": None,
                             "macd": None, "macdSignal": None,
+                            "historyReady": False,
+                            "lastCandleAgeSeconds": round(history_age) if history_age is not None else None,
+                            "outcomes": OUTCOME_TRACKER.summary(symbol, interval),
                             "reasons": [
-                                "Получаем закрытые свечи от брокера: " +
-                                str(len(closed_rows)) + "/50."
+                                ("История свечей устарела: " + str(int(history_age)) + " сек.")
+                                if len(closed_rows) >= 50 and not history_fresh else
+                                "Получаем закрытые свечи от брокера: " + str(len(closed_rows)) + "/50."
                             ]
                         })
                     yield "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
@@ -829,16 +851,25 @@ def analyze_api():
         rows = get_candles(symbol, interval, 240)
         seconds = TIMEFRAMES[interval]
         closed_rows = [row for row in rows if int(row["time"]) + seconds <= time.time()]
-        if len(closed_rows) >= 50:
+        history_fresh, history_age = closed_candle_history_is_fresh(closed_rows, seconds)
+        if len(closed_rows) >= 50 and history_fresh:
             result = analyze_rows(closed_rows)
+            result["historyReady"] = True
+            result["lastCandleAgeSeconds"] = round(history_age)
             result["outcomes"] = OUTCOME_TRACKER.observe(
                 symbol, interval, seconds, result.get("signal", "WAIT"), closed_rows
             )
         else:
+            reason = (
+                "История свечей устарела: " + str(int(history_age)) + " сек."
+                if len(closed_rows) >= 50 and not history_fresh else
+                "Недостаточно закрытых свечей: " + str(len(closed_rows)) + "/50."
+            )
             result = {
                 "signal": "WAIT", "strength": 0, "price": rows[-1]["close"] if rows else None,
-                "candleCount": len(closed_rows),
-                "reasons": ["Недостаточно закрытых свечей: " + str(len(closed_rows)) + "/50."],
+                "candleCount": len(closed_rows), "historyReady": False,
+                "lastCandleAgeSeconds": round(history_age) if history_age is not None else None,
+                "reasons": [reason],
                 "outcomes": OUTCOME_TRACKER.summary(symbol, interval),
             }
         result.update({
@@ -983,7 +1014,7 @@ def mtf_api():
                 if len(closed) < 50:
                     raise RuntimeError("Недостаточно закрытых свечей: " + str(len(closed)) + "/50")
                 age = max(0, time.time() - (int(closed[-1]["time"]) + seconds))
-                if age > max(90, seconds * 5):
+                if age > max(15, seconds * 3):
                     raise RuntimeError("Последняя закрытая свеча устарела (" + str(int(age)) + " сек.)")
                 signal = analyze_rows(closed)
                 results.append({
@@ -1067,7 +1098,7 @@ def scan_api():
                     )
                 last_closed = closed_rows[-1]
                 age = max(0, time.time() - (int(last_closed["time"]) + seconds))
-                max_age = max(90, seconds * 5)
+                max_age = max(15, seconds * 3)
                 if age > max_age:
                     raise RuntimeError(
                         "Устаревшие котировки: последняя закрытая свеча старше " +
