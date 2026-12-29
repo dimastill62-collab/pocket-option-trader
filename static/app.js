@@ -86,7 +86,7 @@ function renderAssets(){
   const name=document.createElement("div");const strong=document.createElement("strong");strong.textContent=x.name;
   const sub=document.createElement("small");sub.textContent=x.symbol;name.append(strong,sub);
   const type=document.createElement("span");type.className="asset-type";type.textContent=x.assetType||"FOREX";
-  const status=document.createElement("span");status.className="asset-status";status.textContent="● ACTIVE";
+  const status=document.createElement("span");status.className="asset-status";status.textContent="● LISTED";
   row.append(name,type,status);row.addEventListener("click",()=>selectAsset(x.symbol));$("assetList").appendChild(row);
  });
 }
