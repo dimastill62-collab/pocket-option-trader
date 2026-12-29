@@ -1,11 +1,11 @@
 import unittest
-from signal_accuracy import walk_forward_validate
+from signal_accuracy import TIMEFRAME_SECONDS, walk_forward_validate
 
 
 class WalkForwardTests(unittest.TestCase):
     def make_rows(self, count=240):
-        return [{"time": i, "open": float(i), "high": float(i + 1),
-                 "low": float(i), "close": float(i + 1)}
+        return [{"time": i * 60, "open": float(i + 1), "high": float(i + 2),
+                 "low": float(i + 1), "close": float(i + 2)}
                 for i in range(count)]
 
     def test_out_of_sample_only_and_passes_consistent_signal(self):
@@ -78,6 +78,53 @@ class WalkForwardTests(unittest.TestCase):
         self.assertLessEqual(result["validation_samples"], 60)
         self.assertGreaterEqual(result["sampling_step_bars"], result["cooldown_bars"])
         self.assertEqual(result["validation_bars"], int(len(rows) - max(119, int(len(rows) * 0.55)) - 1))
+
+    def test_validation_supports_all_seventeen_project_timeframes(self):
+        self.assertEqual(len(TIMEFRAME_SECONDS), 17)
+        self.assertEqual(TIMEFRAME_SECONDS["5s"], 5)
+        self.assertEqual(TIMEFRAME_SECONDS["5h"], 18000)
+
+    def test_gap_between_candles_is_not_scored_as_one_expiry(self):
+        rows = self.make_rows(240)
+        rows[180]["time"] += 60
+
+        def consistent_buy(prefix):
+            return {"signal": "BUY", "quality_score": 90}
+
+        result = walk_forward_validate(rows, consistent_buy, timeframe="1m")
+        self.assertLess(result["wins"] + result["losses"] + result["draws"], 30)
+
+    def test_malformed_or_nonfinite_candle_rejects_validation(self):
+        rows = self.make_rows(240)
+        rows[150]["high"] = float("inf")
+
+        result = walk_forward_validate(rows, lambda prefix: {"signal": "BUY", "quality_score": 99})
+        self.assertEqual(result["status"], "INVALID_DATA")
+        self.assertIsNone(result["win_rate"])
+
+    def test_mode_factor_gate_is_applied_during_validation(self):
+        rows = self.make_rows(240)
+
+        def limited_factors(prefix):
+            return {"signal": "BUY", "quality_score": 99, "available_factors": 25}
+
+        result = walk_forward_validate(
+            rows, limited_factors, timeframe="1m", min_trades=1, min_score=50, min_factors=30
+        )
+        self.assertEqual(result["status"], "INSUFFICIENT_SAMPLE")
+        self.assertEqual(result["sample_count"], 0)
+
+    def test_signal_entry_uses_next_candle_open_not_decision_close(self):
+        rows = self.make_rows(240)
+        rows[180]["open"] = rows[180]["close"] * 0.8
+        rows[180]["low"] = rows[180]["open"]
+        rows[180]["high"] = rows[180]["close"]
+
+        def buy(prefix):
+            return {"signal": "BUY", "quality_score": 90}
+
+        result = walk_forward_validate(rows, buy, timeframe="1m", min_trades=1, min_win_rate=0)
+        self.assertGreater(result["wins"], 0)
 
     def test_signal_function_never_receives_future_candles(self):
         rows = self.make_rows()
