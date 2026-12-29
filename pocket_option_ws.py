@@ -8,7 +8,7 @@ import logging
 import os
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from concurrent.futures import TimeoutError as FutureTimeout
 
 import aiohttp
@@ -19,6 +19,25 @@ logger = logging.getLogger("nova.pocket_option_ws")
 
 class PocketOptionWebSocketError(RuntimeError):
     pass
+
+
+def _touch_lru(mapping, key):
+    """Mark a cached mapping entry as recently used (works with dict test doubles)."""
+    if key not in mapping:
+        return
+    if hasattr(mapping, "move_to_end"):
+        mapping.move_to_end(key)
+    else:
+        value = mapping.pop(key)
+        mapping[key] = value
+
+
+def _trim_lru(mapping, max_items):
+    while len(mapping) > max_items:
+        try:
+            mapping.popitem(last=False)
+        except TypeError:
+            mapping.pop(next(iter(mapping)), None)
 
 
 class PocketOptionWebSocketClient:
@@ -54,12 +73,15 @@ class PocketOptionWebSocketClient:
         self.last_error = None
         self.pending_binary = None
         self.assets = []
-        self._ticks = defaultdict(lambda: deque(maxlen=5000))
-        self.history = {}
+        # Retain full-resolution buffers for a bounded set of recently used
+        # symbols. Per-symbol tick depth remains 5,000; only inactive symbols
+        # are evicted when the cache reaches its cap.
+        self._ticks = OrderedDict()
+        self.history = OrderedDict()
         self.history_waiters = {}
         self.request_index = 0
-        self.subscriptions = set()
-        self.subscription_sent_at = {}
+        self.subscriptions = OrderedDict()
+        self.subscription_sent_at = OrderedDict()
         self.lock = threading.RLock()
         self._submit(self._connect(), timeout=35)
 
@@ -306,7 +328,13 @@ class PocketOptionWebSocketClient:
                         if p > 0 and t > 0:
                             key = self.normalize_symbol(symbol)
                             with self.lock:
-                                self._ticks[key].append((t, p))
+                                tick_buffer = self._ticks.get(key)
+                                if tick_buffer is None:
+                                    tick_buffer = deque(maxlen=5000)
+                                    self._ticks[key] = tick_buffer
+                                tick_buffer.append((t, p))
+                                _touch_lru(self._ticks, key)
+                                _trim_lru(self._ticks, 32)
                             parsed += 1
                 except (TypeError, ValueError):
                     pass
@@ -484,8 +512,10 @@ class PocketOptionWebSocketClient:
         with self.lock:
             merged = {row["time"]: row for row in self.history.get(key, [])}
             merged.update({row["time"]: row for row in candles})
+            self.history.pop(key, None)
             self.history[key] = sorted(merged.values(), key=lambda row: row["time"])[-5000:]
-            resolved_history = list(self.history[key])
+            _trim_lru(self.history, 48)
+            resolved_history = list(self.history.get(key, []))
         if idx is not None:
             waiter = self.history_waiters.get(int(idx))
             if waiter and not waiter[1].done():
@@ -539,8 +569,11 @@ class PocketOptionWebSocketClient:
         raise PocketOptionWebSocketError("Подключение есть, но Pocket Option не прислал updateAssets.")
 
     def ticks_for(self, symbol, limit=1000):
+        key = self.normalize_symbol(symbol)
         with self.lock:
-            return list(self._ticks[self.normalize_symbol(symbol)])[-int(limit):]
+            rows = self._ticks.get(key, ())
+            _touch_lru(self._ticks, key)
+            return list(rows)[-int(limit):]
 
     def candles_for(self, symbol, period=60, limit=1000):
         key = (self.normalize_symbol(symbol), int(period))
@@ -557,9 +590,13 @@ class PocketOptionWebSocketClient:
             separators=(",", ":")
         ))
         await self.ws.send_str("42" + json.dumps(["subfor", asset], separators=(",", ":")))
-        self.subscriptions.add(key)
+        self.subscriptions.pop(key, None)
+        self.subscriptions[key] = None
+        _trim_lru(self.subscriptions, 96)
         with self.lock:
+            self.subscription_sent_at.pop(key, None)
             self.subscription_sent_at[key] = time.time()
+            _trim_lru(self.subscription_sent_at, 96)
 
     def ticks(self, symbol, limit=1000):
         if self.is_connected():
