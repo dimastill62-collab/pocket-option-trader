@@ -368,9 +368,12 @@ class PocketOptionWebSocketClient:
                                 tick_buffer.append((t, p))
                                 _touch_lru(self._ticks, key)
                                 _trim_lru(self._ticks, self.TICK_BUFFER_MAX_SYMBOLS)
-                                self.last_quote_at = t
+                                # Stream packets can arrive out of timestamp order.
+                                # Keep freshness watermarks monotonic per symbol and globally.
+                                self.last_quote_at = max(float(self.last_quote_at or 0), t)
+                                previous_quote = float(self.last_quote_by_symbol.get(key, 0) or 0)
                                 self.last_quote_by_symbol.pop(key, None)
-                                self.last_quote_by_symbol[key] = t
+                                self.last_quote_by_symbol[key] = max(previous_quote, t)
                                 _trim_lru(self.last_quote_by_symbol, self.TICK_BUFFER_MAX_SYMBOLS)
                             parsed += 1
                 except (TypeError, ValueError):
@@ -629,10 +632,24 @@ class PocketOptionWebSocketClient:
 
     def latest_tick(self, symbol, max_age=30):
         """Return the latest broker tick only while its broker timestamp is fresh."""
-        rows = self.ticks_for(symbol, limit=1)
+        # Never assume append order equals exchange timestamp order.
+        # A delayed packet must not hide a newer valid quote already buffered.
+        rows = self.ticks_for(
+            symbol, limit=getattr(self, "TICK_BUFFER_MAX_PER_SYMBOL", 5000)
+        )
         if not rows:
             return None
-        stamp, price = float(rows[-1][0]), float(rows[-1][1])
+        valid = []
+        for row in rows:
+            try:
+                stamp, price = float(row[0]), float(row[1])
+                if math.isfinite(stamp) and math.isfinite(price) and stamp > 0 and price > 0:
+                    valid.append((stamp, price))
+            except (TypeError, ValueError, IndexError, OverflowError):
+                continue
+        if not valid:
+            return None
+        stamp, price = max(enumerate(valid), key=lambda item: (item[1][0], item[0]))[1]
         now = time.time()
         if not math.isfinite(stamp) or not math.isfinite(price) or stamp <= 0 or price <= 0 or stamp > now + 2:
             return None
@@ -687,8 +704,10 @@ class PocketOptionWebSocketClient:
             try:
                 asset = self.normalize_symbol(symbol)
                 key = (asset, 1)
-                recent = self.ticks_for(asset, limit=1)
-                last_tick_at = recent[-1][0] if recent else 0
+                recent = self.ticks_for(
+                    asset, limit=getattr(self, "TICK_BUFFER_MAX_PER_SYMBOL", 5000)
+                )
+                last_tick_at = max((float(row[0]) for row in recent), default=0.0)
                 with self.lock:
                     last_subscribe = self.subscription_sent_at.get(key, 0)
                     _touch_lru(self.subscription_sent_at, key)
