@@ -842,13 +842,16 @@ class DemoAutoAgent:
             prior_scanned = int(self._state.get("scan_cycle_scanned", 0))
             prior_accuracy = dict(self._state.get("scan_cycle_accuracy") or
                                   {"pass": 0, "weak": 0, "insufficient": 0})
+            selected_timeframes = set(self._state.get("scan_timeframes") or AUTO_SCAN_TIMEFRAMES)
 
         batch = markets[offset:offset + batch_size]
         def evaluate_market(market):
             """Forex is M1 only; OTC is restricted to 5s/10s/15s."""
             symbol = market["symbol"]
             asset_type = str(market.get("assetType") or "").upper()
-            market_timeframes = MARKET_TIMEFRAMES.get(asset_type, ())
+            supported_timeframes = MARKET_TIMEFRAMES.get(asset_type, ())
+            market_timeframes = tuple(frame for frame in supported_timeframes
+                                      if frame in selected_timeframes)
             found = []
             checked = 0
             for timeframe in market_timeframes:
