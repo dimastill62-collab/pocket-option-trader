@@ -663,3 +663,15 @@ footer{border-top:1px solid #1a2740;margin-top:18px}
 .market-metrics-note{margin:11px 1px 0;color:#7f91a7;font-size:10px;line-height:1.5}
 @media(max-width:1100px){.market-metrics-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.market-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Compact historical validation results. */
+.validation-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.validation-actions>span,.validation-note{color:#8191a7;font-size:9px;line-height:1.5}
+.validation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}
+.validation-row{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:9px 10px;border:1px solid rgba(133,157,190,.12);border-radius:8px;background:rgba(8,17,30,.55)}
+.validation-row b{color:#dce8f7;font-size:10px}
+.validation-row span{color:#dce8f7;font:10px "DM Mono",monospace;text-align:right}
+.validation-row small{grid-column:1/-1;color:#8191a7;font-size:8px}
+.validation-note{margin:8px 0 0}
+@media(max-width:520px){.validation-grid{grid-template-columns:1fr}}
