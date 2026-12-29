@@ -37,7 +37,7 @@ class SignalOutcomeTrackerTests(unittest.TestCase):
         self.assertEqual(result["recent"][0]["status"], "WIN")
 
     def test_sell_direction_is_evaluated_correctly(self):
-        second = candle(1060, 1.1050, 1.1200, 1.1000, 1.0950)
+        second = candle(1060, 1.1050, 1.1200, 1.0900, 1.0950)
         self.tracker.observe("EURUSD", "1m", 60, "SELL", [self.first], now=1100)
         result = self.tracker.observe(
             "EURUSD", "1m", 60, "WAIT", [self.first, second], now=1200
