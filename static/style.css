@@ -803,3 +803,11 @@ body.nova-frost{background:#0b1018}
  .workspace>.right-column>.ticket-panel,.workspace>.right-column>.market-metrics-panel{grid-row:auto}
 }
 @media(max-width:720px){.workspace>.right-column>.mode-toolbar{width:100%;order:3}.workspace>.right-column>.ticket-panel{order:4}.workspace>.right-column>.market-metrics-panel{order:5}}
+
+
+/* Visible favourites control in the market directory. */
+.asset-row{grid-template-columns:minmax(0,1fr) 58px 58px 24px;gap:4px}
+.asset-favourite{width:22px;height:24px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:#73839a;font-size:17px;line-height:1;cursor:pointer}
+.asset-favourite:hover,.asset-favourite.active{color:#f2c66d;background:#292719;border-color:#514526}
+.asset-favourite:focus-visible{outline:2px solid #78cba7;outline-offset:2px}
+@media(max-width:520px){.asset-row{grid-template-columns:minmax(0,1fr) 48px 48px 22px}}
