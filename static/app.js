@@ -235,7 +235,8 @@ function setMode(mode){
  if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function renderProDetails(d){
- const reasons=Array.isArray(d.reasons)?d.reasons:[];
+ const reasons=Array.isArray(d.reasons)?[...d.reasons]:[];
+ if(d.modeGuardReason)reasons.unshift(d.modeGuardReason);
  const factors=Array.isArray(d.factors)?d.factors:[];
  $("proFactorCount").textContent=(d.available_factors??d.availableFactors??factors.length??0)+" / 50 ФАКТОРОВ";
  $("proSummary").textContent="Решение: "+(d.signal||"WAIT")+" · сила: "+(d.strength??0)+"/100 · BUY: "+(d.buy_votes??d.buyVotes??"—")+" · SELL: "+(d.sell_votes??d.sellVotes??"—")+". Сила индикаторного согласия не является вероятностью выигрыша.";
