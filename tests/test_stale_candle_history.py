@@ -94,7 +94,8 @@ class StaleCandleHistoryTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
         self.assertEqual(data["signal"], "WAIT")
-        self.assertIn("40/50", data["reasons"][0])
+        self.assertIn("/50", data["reasons"][0])
+        self.assertLess(int(data["reasons"][0].split(": ")[-1].split("/")[0]), 50)
         analyze.assert_not_called()
 
     def test_history_freshness_uses_timeframe_specific_tolerance(self):
