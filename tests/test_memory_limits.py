@@ -70,7 +70,7 @@ class BoundedMemoryTests(unittest.TestCase):
              patch.object(app_module, "get_client", return_value=FakeClient()):
             rows = app_module.get_candles("EURUSD", "5h", 240)
 
-        self.assertEqual(calls, [("EURUSD", 300, 3200, True)])
+        self.assertEqual(calls, [("EURUSD", 300, 9000, True)])
         self.assertGreaterEqual(len(rows), 50)
 
     def test_expired_candle_entries_are_removed(self):
