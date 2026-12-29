@@ -45,3 +45,12 @@ Do not substitute `ci_session`, `po_uiid`, a TradingView session, or another bro
 
 ## Disclaimer
 This is an unofficial independent analytics tool and is not affiliated with Pocket Option. Market signals are informational and do not guarantee future results.
+
+
+## Runtime memory controls
+- Candle response cache is TTL-based and capped at 64 most-recent entries.
+- Short-history retry bookkeeping expires after one hour and is capped at 256 symbols.
+- The broker WebSocket keeps up to 32 recently used per-symbol tick buffers (5,000 real ticks each) and 48 per-symbol/period candle-history buffers (up to 5,000 candles each). Old inactive buffers are evicted first; live quote collection and candle depth for active symbols are unchanged.
+- Subscription bookkeeping is capped at 96 recent symbol/period entries.
+- The unused order-capable `BinaryOptionsToolsV2` package is not installed in the read-only web runtime; the app uses its dedicated read-only WebSocket client.
+- These limits prevent unbounded growth, but actual RAM usage still needs measurement on the target host under live-feed load.
