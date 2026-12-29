@@ -19,14 +19,17 @@ The connector requires a private browser session from the user's own Pocket Opti
 
 1. Sign in to Pocket Option.
 2. Open browser Developer Tools → Network → WS and inspect the browser's AUTH frame.
-3. In Render → Environment, set `POCKET_OPTION_SSID` to the current AUTH frame or its `session` value.
+3. In your hosting provider's Environment / Secrets settings, set `POCKET_OPTION_SSID` to the current AUTH frame or its `session` value.
 4. If the raw session value is used, also set `POCKET_OPTION_UID` to the matching UID from that same AUTH payload.
 5. Redeploy and check `/api/health`.
 
 Do not substitute `ci_session`, `po_uiid`, a TradingView session, or another broker's credentials. The app must report disconnected when broker authentication is not confirmed.
 
 ## Deployment
-Render Blueprint configuration is in `render.yaml`. It defines a Python web service in Frankfurt on the Free plan. The current Render workspace is billing-suspended, so deployment there is blocked. Do not enable paid services or incur costs; use a verified free host or wait for an explicitly authorized free deployment path.
+- Render Blueprint configuration is in `render.yaml` (Frankfurt, Free plan). The currently connected Render workspace is billing-suspended, so that deployment path is blocked.
+- A portable `Procfile` is included for Koyeb's GitHub buildpack deployment. Koyeb documents one free web service per organization with 512 MB RAM, 0.1 vCPU, 2 GB SSD, and scale-to-zero after one hour without traffic. It is suitable for a free preview, not guaranteed always-on production. Choose Frankfurt and the Free instance explicitly; never select a paid size.
+- To deploy on Koyeb, connect the GitHub repository, choose branch `nova-pocketoption-rebuild`, select the buildpack builder and Free instance in Frankfurt, expose the `PORT` provided by Koyeb, and set `POCKET_OPTION_SSID` / `POCKET_OPTION_UID` as private environment secrets. The app uses the `Procfile` command and serves `/api/health` for checks.
+- Do not add a paid database, worker, domain, or other paid resource. If the free instance is unavailable or asks to enable paid usage, stop rather than incur a charge.
 
 ## Data integrity
 - Pocket Option quotes are never relabeled as TradingView or another broker's quotes.
