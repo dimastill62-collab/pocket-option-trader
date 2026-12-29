@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=12">
+  <link rel="stylesheet" href="/static/style.css?v=13">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -48,6 +48,8 @@
         </div>
         <div class="market-counter"><strong id="assetCount">—</strong><span>AVAILABLE MARKETS</span></div>
       </section>
+
+      <div class="market-strip" id="quickAssets" aria-label="Быстрый выбор активов"></div>
 
       <section class="mode-toolbar panel" aria-label="Режимы анализа">
         <div class="mode-toolbar-head"><div><div class="eyebrow">ANALYSIS WORKSPACE</div><b>Режим работы</b></div><div class="mode-source"><span class="mode-source-dot"></span><span id="accountModeStatus">ACCOUNT: НЕ ПРОВЕРЕН · READ ONLY</span></div></div>
@@ -107,20 +109,16 @@
             <div class="ticket-field"><label>ТИП СЕССИИ</label><b id="ticketSession">Не подтверждён</b></div>
             <div class="ticket-lock"><span>⌑</span><div><b>Исполнение отключено</b><small>Панель показывает параметры анализа. Никакие реальные или демо-сделки не отправляются.</small></div></div>
           </div>
-        </aside>
-      </section>
-
-      <section class="lower-grid">
-        <div class="panel asset-panel">
+<div class="panel asset-panel">
           <div class="section-head"><div><div class="eyebrow">MARKET DIRECTORY</div><h2>Forex + OTC instruments</h2></div><span class="count-pill" id="visibleCount">—</span></div>
           <div class="asset-search"><span>⌕</span><input id="assetSearch" placeholder="Поиск актива, например EURUSD..." autocomplete="off"><kbd>⌘ K</kbd></div>
           <div class="asset-list-head"><span>INSTRUMENT</span><span>TYPE</span><span>STATUS</span></div>
           <div class="asset-list" id="assetList"><div class="list-placeholder">Загрузка каталога Pocket Option…</div></div>
         </div>
-      </section>
+      
 
-
-      <section class="panel pro-panel" id="proDetails">
+        </aside>
+      </section><section class="panel pro-panel" id="proDetails">
         <div class="section-head"><div><div class="eyebrow">AI PRO · EXPLAINABLE SIGNAL</div><h2>Разбор факторов</h2></div><span class="count-pill" id="proFactorCount">ОЖИДАНИЕ</span></div>
         <div class="pro-summary" id="proSummary">Выберите актив и дождитесь подтверждённых закрытых свечей. Без данных AI PRO не формирует сигнал.</div>
         <div class="pro-reasons" id="proReasons"><div class="list-placeholder">Причины сигнала появятся после анализа.</div></div>
@@ -131,7 +129,7 @@
 \n      <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=12"></script>
+  <script src="/static/app.js?v=13"></script>
   
 </body>
 </html>
