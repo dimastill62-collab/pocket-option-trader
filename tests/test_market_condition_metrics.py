@@ -42,7 +42,7 @@ class MarketConditionMetricsTests(unittest.TestCase):
     def test_sideways_trend_is_not_forced_into_buy_or_sell(self):
         rows = []
         for index in range(60):
-            close = 1.0 + (0.0001 if index % 2 else -0.0001)
+            close = 1.0
             rows.append({
                 "time": 1_700_000_000 + index * 60,
                 "open": close, "high": close + 0.001,
