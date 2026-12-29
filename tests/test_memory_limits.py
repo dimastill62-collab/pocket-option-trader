@@ -1,6 +1,6 @@
 import threading
 import unittest
-from collections import OrderedDict, defaultdict, deque
+from collections import OrderedDict, deque
 
 import app as app_module
 from pocket_option_ws import PocketOptionWebSocketClient, _trim_lru
@@ -44,9 +44,46 @@ class BoundedMemoryTests(unittest.TestCase):
     def test_ticks_for_does_not_allocate_unknown_symbol_buffer(self):
         client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
         client.lock = threading.RLock()
-        client._ticks = defaultdict(lambda: deque(maxlen=5000))
+        client._ticks = OrderedDict()
         self.assertEqual(client.ticks_for("UNKNOWN", 10), [])
         self.assertEqual(len(client._ticks), 0)
+
+    def test_history_tick_parser_creates_bounded_ordered_tick_buffer(self):
+        client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
+        client.lock = threading.RLock()
+        client._ticks = OrderedDict()
+        client.history = OrderedDict()
+        client.history_waiters = {}
+        now = int(__import__("time").time())
+        ticks = [[now - 3 + index, 1.08 + index / 100000] for index in range(10)]
+
+        client._store_history({"asset": "EURUSD", "period": 1, "history": ticks})
+
+        self.assertIn("EURUSD", client._ticks)
+        stored = list(client._ticks["EURUSD"])
+        self.assertEqual(len(stored), 10)
+        self.assertEqual([stamp for stamp, _ in stored], sorted(stamp for stamp, _ in stored))
+        self.assertLessEqual(len(client._ticks), client.TICK_BUFFER_MAX_SYMBOLS)
+
+    def test_history_cache_respects_key_and_candle_caps(self):
+        client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
+        client.lock = threading.RLock()
+        client._ticks = OrderedDict()
+        client.history = OrderedDict()
+        client.history_waiters = {}
+        now = int(__import__("time").time())
+
+        for symbol_index in range(client.HISTORY_MAX_KEYS + 3):
+            candles = [
+                {"time": now - index * 60, "open": 1.0, "high": 1.1,
+                 "low": 0.9, "close": 1.0, "volume": 0}
+                for index in range(client.HISTORY_MAX_CANDLES_PER_KEY + 10)
+            ]
+            client._store_history({"asset": "PAIR" + str(symbol_index), "period": 60, "candles": candles})
+
+        self.assertEqual(len(client.history), client.HISTORY_MAX_KEYS)
+        self.assertNotIn(("PAIR0", 60), client.history)
+        self.assertTrue(all(len(rows) <= client.HISTORY_MAX_CANDLES_PER_KEY for rows in client.history.values()))
 
 
 if __name__ == "__main__":
