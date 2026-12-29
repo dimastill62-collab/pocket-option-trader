@@ -56,6 +56,8 @@ class PocketOptionWebSocketClient:
         self.uid = str(uid).strip()
         self.lang = str(lang or "ru").strip()
         self.current_url = str(current_url or "cabinet").strip()
+        self.auth_format = str(os.environ.get("POCKET_OPTION_AUTH_FORMAT", "session")).strip().lower()
+        self.is_chart_auth = str(os.environ.get("POCKET_OPTION_IS_CHART", "1")).strip()
         self.ws_url = str(ws_url or self.DEFAULT_WS_URL).strip()
         try:
             self.platform = int(os.environ.get("POCKET_OPTION_PLATFORM", "2"))
@@ -135,15 +137,26 @@ class PocketOptionWebSocketClient:
         if not socketio_ok:
             raise PocketOptionWebSocketError("Не подтверждён Socket.IO CONNECT.")
         self.reader_task = asyncio.create_task(self._reader())
-        auth = {
-            "session": self.token,
-            "isDemo": 1 if self.is_demo_auth else 0,
-            "uid": int(self.uid),
-            "platform": self.platform,
-            "isFastHistory": True,
-            "isOptimized": True,
-        }
-        logger.warning("PO WS sending AUTH: session_present=%s uid_present=%s isDemo=%s platform=%s fast_history=%s", bool(self.token), bool(self.uid), auth["isDemo"], auth["platform"], auth["isFastHistory"])
+        if self.auth_format in ("sessiontoken", "browser", "legacy"):
+            # Preserve the exact AUTH dialect observed in the user's browser.
+            # Do not log or persist the credential itself.
+            auth = {
+                "sessionToken": self.token,
+                "uid": int(self.uid),
+                "lang": self.lang,
+                "currentUrl": self.current_url,
+                "isChart": int(self.is_chart_auth),
+            }
+        else:
+            auth = {
+                "session": self.token,
+                "isDemo": 1 if self.is_demo_auth else 0,
+                "uid": int(self.uid),
+                "platform": self.platform,
+                "isFastHistory": True,
+                "isOptimized": True,
+            }
+        logger.warning("PO WS sending AUTH: format=%s session_present=%s uid_present=%s", self.auth_format, bool(self.token), bool(self.uid))
         await self.ws.send_str("42" + json.dumps(["auth", auth], separators=(",", ":"), ensure_ascii=False))
         # This socket is used only for read-only market data. Some Pocket Option
         # sessions stream updateAssets/updateStream without emitting auth/success;
