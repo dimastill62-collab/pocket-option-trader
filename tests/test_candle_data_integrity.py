@@ -43,7 +43,7 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
         self.assertEqual(rows[0]["high"], 1.1004)
         self.assertEqual(rows[0]["low"], 1.1000)
         self.assertEqual(rows[0]["close"], 1.1004)
-        self.assertEqual(rows[0]["volume"], 2)
+        self.assertEqual(rows[0]["volume"], 0)  # Tick count is not broker traded volume.
 
     def test_missing_tick_history_does_not_fabricate_five_second_candles(self):
         class FakeClient:
