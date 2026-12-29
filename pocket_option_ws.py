@@ -101,6 +101,25 @@ class PocketOptionWebSocketClient:
     def _submit(self, coro, timeout=30):
         return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout=timeout)
 
+    def _build_auth_payload(self):
+        """Build the exact Pocket Option AUTH dialect selected for this session."""
+        if self.auth_format in ("sessiontoken", "browser", "legacy"):
+            return {
+                "sessionToken": self.token,
+                "uid": int(self.uid),
+                "lang": self.lang,
+                "currentUrl": self.current_url,
+                "isChart": int(self.is_chart_auth),
+            }
+        return {
+            "session": self.token,
+            "isDemo": 1 if self.is_demo_auth else 0,
+            "uid": int(self.uid),
+            "platform": self.platform,
+            "isFastHistory": True,
+            "isOptimized": True,
+        }
+
     async def _connect(self):
         headers = {
             "Origin": "https://pocketoption.com",
@@ -137,25 +156,7 @@ class PocketOptionWebSocketClient:
         if not socketio_ok:
             raise PocketOptionWebSocketError("Не подтверждён Socket.IO CONNECT.")
         self.reader_task = asyncio.create_task(self._reader())
-        if self.auth_format in ("sessiontoken", "browser", "legacy"):
-            # Preserve the exact AUTH dialect observed in the user's browser.
-            # Do not log or persist the credential itself.
-            auth = {
-                "sessionToken": self.token,
-                "uid": int(self.uid),
-                "lang": self.lang,
-                "currentUrl": self.current_url,
-                "isChart": int(self.is_chart_auth),
-            }
-        else:
-            auth = {
-                "session": self.token,
-                "isDemo": 1 if self.is_demo_auth else 0,
-                "uid": int(self.uid),
-                "platform": self.platform,
-                "isFastHistory": True,
-                "isOptimized": True,
-            }
+        auth = self._build_auth_payload()
         logger.warning("PO WS sending AUTH: format=%s session_present=%s uid_present=%s", self.auth_format, bool(self.token), bool(self.uid))
         await self.ws.send_str("42" + json.dumps(["auth", auth], separators=(",", ":"), ensure_ascii=False))
         # This socket is used only for read-only market data. Some Pocket Option
