@@ -54,13 +54,14 @@ class BoundedMemoryTests(unittest.TestCase):
     def test_five_hour_chart_requests_bounded_deep_broker_history(self):
         from unittest.mock import patch
         now = int(__import__("time").time())
+        aligned_end = now // 300 * 300
         calls = []
 
         class FakeClient:
             def candles(self, symbol, period, count, deep=False):
                 calls.append((symbol, period, count, deep))
                 return [
-                    {"time": now - (count - index) * period,
+                    {"time": aligned_end - (count - index) * period,
                      "open": 1.0, "high": 1.1, "low": 0.9,
                      "close": 1.0, "volume": 0}
                     for index in range(count)
