@@ -12,9 +12,10 @@ app = Flask(__name__)
 
 # Pocket Option integration: read-only market data and directional signals only.
 TIMEFRAMES = {
-    "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60, "2m": 120,
-    "3m": 180, "5m": 300, "10m": 600, "15m": 900,
-    "30m": 1800, "1h": 3600
+    "3s": 3, "5s": 5, "10s": 10, "15s": 15, "30s": 30,
+    "1m": 60, "2m": 120, "3m": 180, "5m": 300, "10m": 600,
+    "15m": 900, "20m": 1200, "30m": 1800,
+    "1h": 3600, "2h": 7200, "3h": 10800, "4h": 14400, "5h": 18000
 }
 CLIENT = None
 CLIENT_LOCK = threading.RLock()
@@ -647,6 +648,77 @@ def analyze_api():
         except Exception:
             result["payout"] = None
         return jsonify(result)
+    except Exception as exc:
+        return jsonify({"error": str(exc)[:350]}), 400
+
+
+@app.get("/api/mtf")
+def mtf_api():
+    """Compare broker-derived closed-candle signals across independently loaded timeframes."""
+    try:
+        symbol = request.args.get("symbol", "").strip()
+        frames_arg = request.args.get("timeframes", "3m,5m,15m,1h")
+        frames = [x.strip() for x in frames_arg.split(",") if x.strip()]
+        if not symbol:
+            raise ValueError("Не выбран актив.")
+        if not frames or len(frames) > 8 or any(x not in TIMEFRAMES for x in frames):
+            raise ValueError("Укажи от 1 до 8 поддерживаемых таймфреймов.")
+        market_info = next((x for x in markets() if x["symbol"] == symbol), None)
+        if market_info is None:
+            raise ValueError("Актив отсутствует в каталоге Pocket Option.")
+        results = []
+        for frame in frames:
+            seconds = TIMEFRAMES[frame]
+            try:
+                rows = get_candles(symbol, frame, 240)
+                closed = [x for x in rows if int(x["time"]) + seconds <= time.time()]
+                if len(closed) < 50:
+                    raise RuntimeError("Недостаточно закрытых свечей: " + str(len(closed)) + "/50")
+                age = max(0, time.time() - (int(closed[-1]["time"]) + seconds))
+                if age > max(90, seconds * 5):
+                    raise RuntimeError("Последняя закрытая свеча устарела (" + str(int(age)) + " сек.)")
+                signal = analyze_rows(closed)
+                results.append({
+                    "timeframe": frame, "status": "ready",
+                    "signal": signal.get("signal", "WAIT"),
+                    "strength": signal.get("strength", 0),
+                    "buyVotes": signal.get("buy_votes", 0),
+                    "sellVotes": signal.get("sell_votes", 0),
+                    "price": signal.get("price"),
+                    "rsi": signal.get("rsi"), "adx": signal.get("adx"),
+                    "ema9": signal.get("ema9"), "ema21": signal.get("ema21"),
+                    "ema50": signal.get("ema50"), "macd": signal.get("macd"),
+                    "reasons": signal.get("reasons", []),
+                    "closedCandles": len(closed), "lastCandleAgeSeconds": round(age)
+                })
+            except Exception as frame_error:
+                results.append({
+                    "timeframe": frame, "status": "insufficient_data",
+                    "signal": "WAIT", "strength": 0,
+                    "error": str(frame_error)[:180]
+                })
+        ready = [x for x in results if x["status"] == "ready"]
+        buys = sum(x["signal"] == "BUY" for x in ready)
+        sells = sum(x["signal"] == "SELL" for x in ready)
+        waits = sum(x["signal"] == "WAIT" for x in ready)
+        complete = len(ready) == len(results)
+        if not complete or not ready or (buys and sells) or waits:
+            overall = "WAIT"
+        elif buys == len(ready):
+            overall = "BUY"
+        elif sells == len(ready):
+            overall = "SELL"
+        else:
+            overall = "WAIT"
+        return jsonify({
+            "symbol": symbol, "assetType": market_info.get("assetType"),
+            "provider": "Pocket Option WebSocket",
+            "requestedTimeframes": frames, "readyCount": len(ready),
+            "complete": complete, "buyCount": buys, "sellCount": sells,
+            "waitCount": waits, "conflict": bool(buys and sells),
+            "signal": overall, "results": results,
+            "note": "Сила согласования, а не вероятность выигрыша. При недостатке данных или конфликте показывается WAIT."
+        })
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 400
 
