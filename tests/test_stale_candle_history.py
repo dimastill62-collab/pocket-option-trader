@@ -64,6 +64,39 @@ class StaleCandleHistoryTests(unittest.TestCase):
         self.assertEqual(data["no_data"], 1)
         self.assertEqual(data["results"][0]["signal"], "NO_DATA")
 
+    def test_contiguous_suffix_drops_old_history_before_latest_gap(self):
+        rows = self.make_stale_rows(100)
+        for row in rows[60:]:
+            row["time"] += 60
+        suffix = app_module.contiguous_candle_suffix(rows, 60)
+        self.assertEqual(len(suffix), 40)
+        self.assertEqual(suffix[0]["time"], rows[60]["time"])
+        self.assertTrue(all(
+            b["time"] - a["time"] == 60 for a, b in zip(suffix, suffix[1:])
+        ))
+
+    def test_analyze_endpoint_waits_for_fifty_contiguous_candles(self):
+        rows = self.make_stale_rows(100)
+        now = time.time()
+        shift = int(now - (rows[-1]["time"] + 60))
+        for row in rows:
+            row["time"] += shift
+        for row in rows[60:]:
+            row["time"] += 60
+        with patch.object(app_module, "markets", return_value=self.market()), patch.object(
+            app_module, "get_fresh_quote", return_value=self.fresh_quote()
+        ), patch.object(app_module, "get_candles", return_value=rows), patch.object(
+            app_module, "analyze_rows"
+        ) as analyze:
+            response = app_module.app.test_client().get(
+                "/api/analyze?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["signal"], "WAIT")
+        self.assertIn("40/50", data["reasons"][0])
+        analyze.assert_not_called()
+
     def test_history_freshness_uses_timeframe_specific_tolerance(self):
         rows = self.make_stale_rows()
         now = rows[-1]["time"] + 60 + 20
