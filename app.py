@@ -85,7 +85,7 @@ def get_client():
         ws_url = os.environ.get("POCKET_OPTION_WS_URL", "").strip() or None
         if not credential:
             raise RuntimeError(
-                "Добавь поле session из браузерного AUTH в переменные окружения хостинга → POCKET_OPTION_SSID. "
+                "Добавь sessionToken (или session) из браузерного AUTH в POCKET_OPTION_SSID. "
                 "Сам токен не отправляй в чат."
             )
         # Accept either the complete current browser AUTH frame or the raw
@@ -113,7 +113,7 @@ def get_client():
                 lang = str(auth.get("lang", lang)).strip() or lang
                 current_url = str(auth.get("currentUrl", current_url)).strip() or current_url
             except Exception:
-                raise RuntimeError("AUTH-пакет не распознан. Нужны поля session и uid (или старый sessionToken).") from None
+                raise RuntimeError("AUTH-пакет не распознан. Нужны поля sessionToken (или session) и uid.") from None
         if not uid:
             raise RuntimeError(
                 "Не задан POCKET_OPTION_UID. Укажи UID из того же браузерного AUTH; "
