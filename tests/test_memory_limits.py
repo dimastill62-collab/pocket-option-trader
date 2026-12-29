@@ -56,7 +56,7 @@ class BoundedMemoryTests(unittest.TestCase):
         client.history = OrderedDict()
         client.history_waiters = {}
         now = int(__import__("time").time())
-        ticks = [[now - 3 + index, 1.08 + index / 100000] for index in range(10)]
+        ticks = [[now - 20 + index, 1.08 + index / 100000] for index in range(10)]
 
         client._store_history({"asset": "EURUSD", "period": 1, "history": ticks})
 
