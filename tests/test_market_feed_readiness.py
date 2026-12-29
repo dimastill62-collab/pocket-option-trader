@@ -88,6 +88,19 @@ class MarketFeedReadinessTests(unittest.TestCase):
         self.assertEqual(client.quote_status()["freshSymbols"], 1)
         self.assertIsNotNone(client.latest_tick("EURUSD", max_age=30))
 
+    def test_stream_rejects_nonfinite_and_future_ticks_at_ingestion(self):
+        client = self.make_client()
+        now = time.time()
+        asyncio.run(client._event("updateStream", [
+            ["FUTURE", 1.25, now + 3600],
+            ["INFINITY", float("inf"), now],
+            ["NAN", 1.25, float("nan")],
+        ]))
+        self.assertEqual(client.ticks_for("FUTURE", limit=10), [])
+        self.assertEqual(client.ticks_for("INFINITY", limit=10), [])
+        self.assertEqual(client.ticks_for("NAN", limit=10), [])
+        self.assertEqual(client.quote_status()["freshSymbols"], 0)
+
     def test_auth_rejection_after_catalog_clears_previous_feed_readiness(self):
         client = self.make_client()
         asyncio.run(client._event("updateAssets", [{"symbol": "EURUSD"}]))
