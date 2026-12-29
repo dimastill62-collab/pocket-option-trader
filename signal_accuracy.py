@@ -169,6 +169,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
     )
     return {
         "status": status, "sample_count": oos["trades"],
+        "resolved_trades": oos["resolved_trades"],
         "wins": oos["wins"], "losses": oos["losses"], "draws": oos["draws"],
         # Do not publish a percentage from an under-sized out-of-sample sample.
         "win_rate": oos["win_rate"] if enough_sample else None,
