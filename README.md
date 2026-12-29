@@ -56,7 +56,7 @@ Never paste session tokens, cookies, or AUTH payloads into chat or commit them t
 - Third-party public Forex catalogues are not used to invent broker availability.
 - OTC is treated as a broker-specific market.
 - No fake prices, synthetic history, fabricated signal outcomes, win rates, or profit statistics.
-- Missing, stale, or insufficient data must result in WAIT / NO DATA.
+- Missing, stale, insufficient, malformed, or interrupted candle history must result in WAIT / NO DATA. Signal analysis and walk-forward validation restart their warm-up after a gap instead of calculating across missing broker candles.
 
 ## Disclaimer
 This is an unofficial independent analytics tool and is not affiliated with Pocket Option. Market signals are informational and do not guarantee future results.
