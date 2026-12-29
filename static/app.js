@@ -76,6 +76,8 @@ function setConnection(ok, detail, state){
 }
 function renderAssets(){
  renderQuickAssets();
+ const refSelect=$("referenceAsset");
+ if(refSelect){const current=selectedSymbol;refSelect.innerHTML="";assets.forEach(x=>{const o=document.createElement("option");o.value=x.symbol;o.textContent=x.name+" · "+x.symbol+(x.assetType==="OTC"?" OTC":"");refSelect.appendChild(o)});refSelect.value=current;}
  const q=$("assetSearch").value.trim().toLowerCase();
  const filtered=assets.filter(x=>(x.name+" "+x.symbol).toLowerCase().includes(q));
  $("visibleCount").textContent=filtered.length+" / "+assets.length;
@@ -355,6 +357,7 @@ async function loadDashboard(){
 
 
 $("assetSearch").addEventListener("input",renderAssets);
+const referenceAsset=$("referenceAsset");if(referenceAsset)referenceAsset.addEventListener("change",()=>selectAsset(referenceAsset.value));
 $("interval").addEventListener("change",loadDashboard);
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",loadDashboard);
