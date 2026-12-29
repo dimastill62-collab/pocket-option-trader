@@ -578,12 +578,15 @@ class PocketOptionWebSocketClient:
     def candles_for(self, symbol, period=60, limit=1000):
         key = (self.normalize_symbol(symbol), int(period))
         with self.lock:
-            return list(self.history.get(key, []))[-int(limit):]
+            rows = list(self.history.get(key, []))[-int(limit):]
+            _touch_lru(self.history, key)
+            return rows
 
     async def _subscribe(self, symbol, period, force=False):
         asset = self.normalize_symbol(symbol)
         key = (asset, int(period))
         if key in self.subscriptions and not force:
+            _touch_lru(self.subscriptions, key)
             return
         await self.ws.send_str("42" + json.dumps(
             ["changeSymbol", {"asset": asset, "period": int(period)}],
@@ -607,6 +610,7 @@ class PocketOptionWebSocketClient:
                 last_tick_at = recent[-1][0] if recent else 0
                 with self.lock:
                     last_subscribe = self.subscription_sent_at.get(key, 0)
+                    _touch_lru(self.subscription_sent_at, key)
                 # Pocket Option can silently drop a symbol subscription. Reissue
                 # changeSymbol/subfor every 5s until this symbol's own ticks arrive.
                 stale = not last_tick_at or time.time() - float(last_tick_at) > 5
@@ -650,6 +654,7 @@ class PocketOptionWebSocketClient:
         except asyncio.TimeoutError:
             with self.lock:
                 cached = list(self.history.get(key, []))
+                _touch_lru(self.history, key)
             if cached:
                 return cached
             raise PocketOptionWebSocketError("Pocket Option не вернул историю свечей для " + asset)
