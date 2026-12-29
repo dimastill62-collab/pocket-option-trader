@@ -3,7 +3,7 @@ import re
 import unittest
 from pathlib import Path
 
-from app import TIMEFRAMES
+from app import TIMEFRAMES\nfrom nova_auto_agent import TIMEFRAME_SECONDS as AGENT_TIMEFRAMES\nfrom signal_accuracy import TIMEFRAME_SECONDS as VALIDATION_TIMEFRAMES
 
 
 EXPECTED_TIMEFRAMES = {
@@ -18,6 +18,10 @@ class TimeframeContractTests(unittest.TestCase):
     def test_backend_exposes_exactly_the_seventeen_supported_intervals(self):
         self.assertEqual(TIMEFRAMES, EXPECTED_TIMEFRAMES)
         self.assertEqual(len(TIMEFRAMES), 17)
+
+    def test_signal_engine_and_validator_share_all_timeframes(self):
+        self.assertEqual(AGENT_TIMEFRAMES, EXPECTED_TIMEFRAMES)
+        self.assertEqual(VALIDATION_TIMEFRAMES, EXPECTED_TIMEFRAMES)
 
     def test_browser_and_backend_timeframes_are_identical(self):
         source = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
