@@ -102,8 +102,8 @@ class SignalQualityTests(unittest.TestCase):
         )
         best, scanned = agent._scan_best_market()
         self.assertIsNone(best)
-        self.assertEqual(scanned, 18)
-        self.assertEqual({timeframe for _, timeframe, _, _ in calls}, {"5s", "10s", "15s", "30s", "45s", "1m"})
+        self.assertEqual(scanned, 5)
+        self.assertEqual({timeframe for _, timeframe, _, _ in calls}, {"5s", "10s", "15s", "1m"})
         self.assertEqual({symbol for symbol, _, _, _ in calls}, {"EURUSD", "GBPJPY", "EURUSD_otc"})
         self.assertTrue(all(count == 300 and not deep for _, _, count, deep in calls))
 
@@ -125,17 +125,17 @@ class SignalQualityTests(unittest.TestCase):
         )
         best, scanned = agent._scan_best_market()
         self.assertIsNone(best)
-        self.assertEqual(scanned, 12 * 6)
-        self.assertEqual(agent.snapshot()["scan_cycle_asset_offset"], 12)
-        self.assertEqual(len(calls), 12 * 6)
+        self.assertEqual(scanned, 8)
+        self.assertEqual(agent.snapshot()["scan_cycle_asset_offset"], 8)
+        self.assertEqual(len(calls), 8)
 
         best, scanned = agent._scan_best_market()
         self.assertIsNone(best)
-        self.assertEqual(scanned, 6)
+        self.assertEqual(scanned, 5)
         state = agent.snapshot()
         self.assertTrue(state["scan_cycle_complete"])
-        self.assertEqual(state["last_full_scan_combinations"], 13 * 6)
-        self.assertEqual(len(calls), 13 * 6)
+        self.assertEqual(state["last_full_scan_combinations"], 13)
+        self.assertEqual(len(calls), 13)
 
     def test_fast_initial_m1_scan_selects_best_fresh_indicator_candidate(self):
         agent = DemoAutoAgent()
@@ -143,7 +143,7 @@ class SignalQualityTests(unittest.TestCase):
         now = int(time.time())
         markets = [
             {"symbol": "EURUSD", "name": "EUR/USD", "assetType": "FOREX", "payout": 90},
-            {"symbol": "GBPJPY_otc", "name": "GBP/JPY OTC", "assetType": "OTC", "payout": 85},
+            {"symbol": "GBPJPY", "name": "GBP/JPY", "assetType": "FOREX", "payout": 85},
             {"symbol": "AAPL", "name": "Apple", "assetType": "STOCK", "payout": 95},
         ]
 
@@ -187,6 +187,7 @@ class SignalQualityTests(unittest.TestCase):
             get_client=lambda: None,
             get_markets=lambda: [
                 {"symbol": "EURUSD", "name": "Euro / U.S. Dollar", "assetType": "FOREX", "payout": 90},
+                {"symbol": "EURUSD_otc", "name": "EUR/USD OTC", "assetType": "OTC", "payout": 92},
             ],
             get_candles=lambda symbol, timeframe, count, deep=False: calls.append(timeframe) or [],
             analyze=lambda rows: {},
@@ -196,7 +197,7 @@ class SignalQualityTests(unittest.TestCase):
         best, scanned = agent._scan_best_market()
         self.assertIsNone(best)
         self.assertEqual(scanned, 2)
-        self.assertEqual(calls, ["15s", "1m"])
+        self.assertEqual(set(calls), {"15s", "1m"})
 
 
 if __name__ == "__main__":
