@@ -291,6 +291,10 @@ function renderSignal(d){
  $("signalArrow").textContent=d.signal==="BUY"?"↑":d.signal==="SELL"?"↓":"—";
  $("signalOrb").className="signal-orb "+d.signal.toLowerCase();
  $("confidence").textContent=(d.strength??0)+" / 100";
+ const refScore=$("referenceAiScore"),refBar=$("referenceAiBar");
+ if(refScore)refScore.textContent=(d.strength??0)+"%";
+ if(refBar)refBar.style.width=(d.strength??0)+"%";
+
  $("confidenceBar").style.width=(d.strength??0)+"%";
 
  $("chartEmpty").hidden=true;drawChart(lastCandles);
@@ -357,6 +361,20 @@ async function loadDashboard(){
 
 
 $("assetSearch").addEventListener("input",renderAssets);
+document.querySelectorAll(".reference-expiries button").forEach(button=>button.addEventListener("click",()=>{
+ document.querySelectorAll(".reference-expiries button").forEach(x=>x.classList.toggle("active",x===button));
+ const select=$("ticketExpiry");if(select){const wanted=button.dataset.expiry;const option=[...select.options].find(x=>x.textContent===wanted);if(option)select.value=option.value;}
+}));
+document.querySelectorAll(".reference-signal-modes button").forEach(button=>button.addEventListener("click",()=>{
+ const mode=button.dataset.mode;const existing=document.querySelector('.mode-tab[data-mode="'+mode+'"]');if(existing)existing.click();
+ document.querySelectorAll(".reference-signal-modes button").forEach(x=>x.classList.toggle("active",x===button));
+}));
+document.querySelectorAll(".reference-indicators button[data-indicator]").forEach(button=>button.addEventListener("click",()=>{
+ const existing=document.querySelector('.indicator-toggle[data-indicator="'+button.dataset.indicator+'"]');if(existing)existing.click();
+ button.classList.toggle("active",existing?.classList.contains("active")||false);
+}));
+$("referenceGenerate")?.addEventListener("click",()=>$("analyzeButton").click());
+
 const referenceAsset=$("referenceAsset");if(referenceAsset)referenceAsset.addEventListener("change",()=>selectAsset(referenceAsset.value));
 $("interval").addEventListener("change",loadDashboard);
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
