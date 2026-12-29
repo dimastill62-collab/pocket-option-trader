@@ -80,11 +80,24 @@ class SignalQualityTests(unittest.TestCase):
         closed = DemoAutoAgent._closed_candles(rows, "1m")
         self.assertEqual(len(closed), 2)
 
-    def test_stake_is_limited_to_supported_demo_range(self):
-        with self.assertRaises(ValueError):
-            DemoAutoAgent().start(stake=0.5)
-        with self.assertRaises(ValueError):
-            DemoAutoAgent().start(stake=101)
+    def test_legacy_trade_start_is_hard_disabled(self):
+        agent = DemoAutoAgent()
+        calls = []
+        agent.configure(
+            get_client=lambda: calls.append("client"),
+            get_markets=lambda: calls.append("markets"),
+            get_candles=lambda *args, **kwargs: calls.append("candles"),
+            analyze=lambda rows: {},
+        )
+        with self.assertRaisesRegex(RuntimeError, "READ-ONLY"):
+            agent.start(asset="EURUSD", timeframe="1m")
+        self.assertEqual(calls, [])
+        self.assertFalse(agent.snapshot()["running"])
+        self.assertEqual(agent.snapshot()["mode"], "READ_ONLY")
+
+    def test_legacy_execution_loop_is_hard_disabled(self):
+        with self.assertRaisesRegex(RuntimeError, "READ-ONLY"):
+            DemoAutoAgent()._run()
 
     def test_auto_scanner_checks_forex_and_otc_on_5s_to_1m(self):
         agent = DemoAutoAgent()
