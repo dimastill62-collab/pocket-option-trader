@@ -113,6 +113,9 @@ function drawChart(rows){
 }
 function renderSignal(d){
  d={...d};
+ if(d._unfilteredSignal)d.signal=d._unfilteredSignal;
+ else d._unfilteredSignal=d.signal;
+ d.modeGuardReason=null;
  const modeRules={
   scalping:{quality:50,factors:20},
   trend:{quality:65,factors:30},
