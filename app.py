@@ -463,6 +463,18 @@ def rsi(values, period=14):
     return out
 
 
+def closed_candle_signature(rows):
+    """Stable key for analysis based only on completed broker candles."""
+    if not rows:
+        return None
+    return (
+        len(rows),
+        _timestamp(rows[0].get("time", 0)),
+        _timestamp(rows[-1].get("time", 0)),
+        float(rows[-1].get("close", 0))
+    )
+
+
 def analyze_rows(rows):
     """Use the same 50-factor confluence engine for terminal and read-only scanner."""
     from nova_auto_agent import DemoAutoAgent
@@ -646,6 +658,8 @@ def stream_api():
         try:
             seconds = TIMEFRAMES[interval]
             last_signature = None
+            last_analysis_signature = None
+            last_analysis = None
             last_heartbeat = time.monotonic()
             # Use the same broker-native candle loader as the read-only signal analysis.
             # Keep the browser EventSource alive even when the current candle has not changed.
@@ -687,7 +701,11 @@ def stream_api():
                         "updatedAt": datetime.now(timezone.utc).isoformat()
                     }
                     if len(closed_rows) >= 50:
-                        payload.update(analyze_rows(closed_rows))
+                        analysis_signature = closed_candle_signature(closed_rows)
+                        if analysis_signature != last_analysis_signature:
+                            last_analysis = analyze_rows(closed_rows)
+                            last_analysis_signature = analysis_signature
+                        payload.update(last_analysis or {"signal": "WAIT", "strength": 0})
                         payload["price"] = live_price
                         payload["candles"] = chart_rows
                         payload["payout"] = None
