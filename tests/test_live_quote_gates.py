@@ -34,8 +34,7 @@ class FreshQuoteGateTests(unittest.TestCase):
             self.assertIsNone(app_module.get_fresh_quote("EURUSD", max_age=30))
 
     def test_analyze_endpoint_returns_wait_when_quote_is_stale(self):
-        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), \\
-             patch.object(app_module, "get_fresh_quote", return_value=None):
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), patch.object(app_module, "get_fresh_quote", return_value=None):
             response = app_module.app.test_client().get(
                 "/api/analyze?symbol=EURUSD&interval=1m"
             )
@@ -44,8 +43,7 @@ class FreshQuoteGateTests(unittest.TestCase):
         self.assertFalse(response.get_json()["quoteReady"])
 
     def test_mtf_endpoint_returns_wait_when_quote_is_stale(self):
-        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), \\
-             patch.object(app_module, "get_fresh_quote", return_value=None):
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), patch.object(app_module, "get_fresh_quote", return_value=None):
             response = app_module.app.test_client().get(
                 "/api/mtf?symbol=EURUSD&timeframes=1m,5m"
             )
