@@ -46,7 +46,7 @@ class PocketOptionWebSocketClient:
     TICK_BUFFER_MAX_SYMBOLS = 12
     TICK_BUFFER_MAX_PER_SYMBOL = 5000
     HISTORY_MAX_KEYS = 8
-    HISTORY_MAX_CANDLES_PER_KEY = 3200
+    HISTORY_MAX_CANDLES_PER_KEY = 9000
 
     def __init__(self, token, uid, lang="ru", current_url="cabinet", ws_url=None):
         # Current Pocket Option browser AUTH dialect for this endpoint:
@@ -725,8 +725,8 @@ class PocketOptionWebSocketClient:
         count = int(count)
         effective_timeout = float(timeout)
         if deep and count > 150:
-            page_budget = min(20, (count + 99) // 100 + 2)
-            effective_timeout = max(effective_timeout, min(100.0, 15.0 + page_budget * 5.0))
+            page_budget = min(45, (count + 199) // 200 + 2)
+            effective_timeout = max(effective_timeout, min(105.0, 15.0 + page_budget * 2.0))
         return self._submit(
             self._candles(symbol, period, count, effective_timeout, deep=deep),
             timeout=effective_timeout + 5
@@ -769,7 +769,7 @@ class PocketOptionWebSocketClient:
         count = int(count)
         deadline = time.monotonic() + float(timeout)
         page_span_seconds = max(period * 200, 900)
-        max_pages = min(20, max(1, (count + 99) // 100 + 2))
+        max_pages = min(45, max(1, (count + 199) // 200 + 2))
         end_time = (int(time.time()) // period) * period
         collected = {}
         previous_oldest = None
