@@ -25,6 +25,8 @@ TV_FOREX_LOCK = threading.Lock()
 MARKETS_LOCK = threading.Lock()
 CANDLE_CACHE = {}
 CACHE_LOCK = threading.Lock()
+SHORT_HISTORY_LOCK = threading.Lock()
+SHORT_HISTORY_REQUESTS = {}
 
 
 def get_client():
