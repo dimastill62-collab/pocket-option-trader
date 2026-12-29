@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=6">
+  <link rel="stylesheet" href="/static/style.css?v=7">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -51,6 +51,19 @@
         <div class="market-counter"><strong id="assetCount">—</strong><span>AVAILABLE MARKETS</span></div>
       </section>
 
+      <section class="mode-toolbar panel" aria-label="Режимы анализа">
+        <div class="mode-toolbar-head"><div><div class="eyebrow">ANALYSIS WORKSPACE</div><b>Режим работы</b></div><div class="mode-source"><span class="mode-source-dot"></span><span id="accountModeStatus">REAL: НЕ ПОДКЛЮЧЁН · READ ONLY</span></div></div>
+        <div class="mode-tabs" role="tablist" aria-label="Режимы">
+          <button class="mode-tab active" data-mode="fast" role="tab" aria-selected="true"><b>01</b> Быстрый анализ</button>
+          <button class="mode-tab" data-mode="pro" role="tab" aria-selected="false"><b>02</b> AI PRO</button>
+          <button class="mode-tab" data-mode="mtf" role="tab" aria-selected="false"><b>03</b> MTF</button>
+          <button class="mode-tab" data-mode="scanner" role="tab" aria-selected="false"><b>04</b> Автосканер</button>
+          <button class="mode-tab" data-mode="scalping" role="tab" aria-selected="false"><b>05</b> Скальпинг</button>
+          <button class="mode-tab" data-mode="analytics" role="tab" aria-selected="false"><b>06</b> Аналитика</button>
+        </div>
+        <p id="modeDescription">Быстрое направление по текущему активу и выбранному таймфрейму.</p>
+      </section>
+
       <section class="workspace">
         <div class="chart-panel panel">
           <div class="panel-top">
@@ -91,6 +104,13 @@
               <button class="primary-button" id="analyzeButton">ОБНОВИТЬ АНАЛИЗ <span>↗</span></button>
             <p class="read-only-note">Только направление рынка: ВВЕРХ или ВНИЗ. Сайт не открывает сделки.</p>
           </div>
+          <div class="ticket-panel panel">
+            <div class="panel-title"><span>TRADE SETUP PREVIEW</span><span class="signal-state">READ ONLY</span></div>
+            <div class="ticket-field"><label for="ticketExpiry">ЭКСПИРАЦИЯ</label><select id="ticketExpiry"><option>По выбранному таймфрейму</option><option>Следующая свеча</option></select></div>
+            <div class="ticket-field"><label>ВЫПЛАТА БРОКЕРА</label><b id="ticketPayout">Не получена</b></div>
+            <div class="ticket-field"><label>ТИП СЕССИИ</label><b id="ticketSession">Не подтверждён</b></div>
+            <div class="ticket-lock"><span>⌑</span><div><b>Исполнение отключено</b><small>Панель показывает параметры анализа. Никакие реальные или демо-сделки не отправляются.</small></div></div>
+          </div>
         </aside>
       </section>
 
@@ -110,6 +130,22 @@
         </div>
       </section>
 
+
+      <section class="panel pro-panel" id="proDetails">
+        <div class="section-head"><div><div class="eyebrow">AI PRO · EXPLAINABLE SIGNAL</div><h2>Разбор факторов</h2></div><span class="count-pill" id="proFactorCount">ОЖИДАНИЕ</span></div>
+        <div class="pro-summary" id="proSummary">Выберите актив и дождитесь подтверждённых закрытых свечей. Без данных AI PRO не формирует сигнал.</div>
+        <div class="pro-reasons" id="proReasons"><div class="list-placeholder">Причины сигнала появятся после анализа.</div></div>
+        <div class="pro-factors" id="proFactors"></div>
+      </section>
+
+      <section class="panel analytics-panel" id="analytics">
+        <div class="section-head"><div><div class="eyebrow">SESSION ANALYTICS</div><h2>История сигналов</h2></div><span class="count-pill">LOCAL SESSION</span></div>
+        <p class="panel-description">История наблюдений только в текущей вкладке. Это не backtest и не подтверждённая доходность.</p>
+        <div class="analytics-metrics">
+          <div><small>НАБЛЮДЕНИЙ</small><b id="historyTotal">0</b></div><div><small>BUY</small><b id="historyBuy">0</b></div><div><small>SELL</small><b id="historySell">0</b></div><div><small>WAIT</small><b id="historyWait">0</b></div>
+        </div>
+        <div class="history-list" id="historyList"><div class="list-placeholder">История появится после получения сигналов.</div></div>
+      </section>
 
       <section class="panel mtf-panel" id="mtf">
         <div class="section-head">
@@ -132,7 +168,7 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
   
 </body>
 </html>
