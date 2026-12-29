@@ -154,5 +154,6 @@ class SignalOutcomeTracker:
             "sampleSufficient": enough,
             "minimumSample": self.MIN_DIRECTIONAL_SAMPLE,
             "recent": recent[:max(0, min(int(limit), 100))],
+            "sampleWindow": "last_up_to_2000_resolved_outcomes",
             "storage": "process_memory_only",
         }
