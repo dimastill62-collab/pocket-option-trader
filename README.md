@@ -8,7 +8,7 @@ Independent, read-only analytics terminal for Pocket Option market data.
 - Forex/OTC distinction; no OTC quote substitution with unrelated market feeds.
 - 17 selectable chart timeframes from 5 seconds to 5 hours: 5s, 10s, 15s, 30s; 1m, 2m, 3m, 5m, 10m, 15m, 20m, 30m; 1h, 2h, 3h, 4h, 5h.
 - Short candles are built only from real Pocket Option ticks or verified broker-native one-second candles. When the broker does not provide sufficient history, the UI/API reports insufficient data rather than fabricating candles.
-- Larger timeframes are aggregated from broker-native lower-timeframe candles.
+- Larger timeframes are aggregated from broker-native lower-timeframe candles. The 3h, 4h, and 5h views request a bounded paginated M5 history window so the 50-closed-candle signal gate can be met when the broker supplies enough history.
 - 50-factor technical confluence engine; its strength score is not a win probability.
 - Four user-facing analysis modes: Scalping, Trend, Safe, and Sniper. Each mode applies its own minimum signal-quality and available-factor thresholds; insufficient evidence returns WAIT.
 - Process health check: `/healthz` (does not require broker credentials). Broker/feed readiness: `/api/health` (returns 503 until the Pocket Option feed is configured and connected). Read-only endpoints: `/api/health`, `/api/bootstrap`, `/api/candles`, `/api/stream`, `/api/analyze`, `/api/scan`, `/api/mtf`.
