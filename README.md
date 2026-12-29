@@ -17,13 +17,14 @@ Independent, read-only analytics terminal for Pocket Option market data.
 ## Pocket Option session configuration
 The connector requires a private browser session from the user's own Pocket Option account. Never commit credentials or paste them into chat.
 
-1. Sign in to Pocket Option.
-2. Open browser Developer Tools → Network → WS and inspect the browser's AUTH frame.
-3. In your hosting provider's Environment / Secrets settings, set `POCKET_OPTION_SSID` to the current AUTH frame or its `session` value.
-4. If the raw session value is used, also set `POCKET_OPTION_UID` to the matching UID from that same AUTH payload.
-5. Redeploy and check `/api/health`.
+1. Sign in to Pocket Option and open Developer Tools → Network → WS.
+2. Find the outgoing `42["auth", {...}]` frame. In the legacy browser format, the credential field is named `sessionToken` (the connector also accepts `session`).
+3. In hosting Environment / Secrets, set `POCKET_OPTION_SSID` to the **value only** of `sessionToken` (not the quotes, frame prefix, or surrounding JSON).
+4. Set `POCKET_OPTION_UID` to the `uid` from that exact same AUTH frame.
+5. Optional: set `POCKET_OPTION_LANG` to the frame's `lang` value and `POCKET_OPTION_CURRENT_URL` to its `currentUrl` value. Keep `POCKET_OPTION_IS_DEMO=1` for the demo endpoint unless the connector configuration is deliberately changed.
+6. Redeploy and check `/api/health`. A successful `auth/success` in the browser confirms that browser session, but the server feed is only verified after fresh `updateStream` ticks arrive.
 
-Do not substitute `ci_session`, `po_uiid`, a TradingView session, or another broker's credentials. A market feed may be available before the account AUTH acknowledgement arrives; the UI therefore keeps account mode marked unverified unless the broker explicitly confirms it.
+Never paste session tokens, cookies, or AUTH payloads into chat or commit them to Git. Do not substitute `ci_session`, `po_uiid`, a TradingView session, or another broker's credentials. Treat the token as a password and rotate the session by signing out/in if it is exposed.
 
 ## Deployment (strictly $0, no payment method)
 
