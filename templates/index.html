@@ -20,8 +20,6 @@
       </a>
       <div class="side-label">WORKSPACE</div>
       <a class="side-link active" href="#terminal"><span>◫</span> Терминал</a>
-      <a class="side-link" href="#scanner"><span>⌕</span> Сканер рынков</a>
-      <a class="side-link" href="#method"><span>⌁</span> Метод сигналов</a><a class="side-link" href="#mtf"><span>⌗</span> MTF Analysis</a>
       <div class="side-spacer"></div>
       <div class="connection-card">
         <div class="connection-head"><span class="pulse" id="connectionDot"></span><b id="connectionText">Подключение</b></div>
@@ -54,15 +52,10 @@
       <section class="mode-toolbar panel" aria-label="Режимы анализа">
         <div class="mode-toolbar-head"><div><div class="eyebrow">ANALYSIS WORKSPACE</div><b>Режим работы</b></div><div class="mode-source"><span class="mode-source-dot"></span><span id="accountModeStatus">REAL: НЕ ПОДКЛЮЧЁН · READ ONLY</span></div></div>
         <div class="mode-tabs" role="tablist" aria-label="Режимы">
-          <button class="mode-tab active" data-mode="fast" role="tab" aria-selected="true"><b>01</b> Быстрый анализ</button>
-          <button class="mode-tab" data-mode="pro" role="tab" aria-selected="false"><b>02</b> AI PRO</button>
-          <button class="mode-tab" data-mode="mtf" role="tab" aria-selected="false"><b>03</b> MTF</button>
-          <button class="mode-tab" data-mode="scanner" role="tab" aria-selected="false"><b>04</b> Автосканер</button>
-          <button class="mode-tab" data-mode="scalping" role="tab" aria-selected="false"><b>05</b> Скальпинг</button>
-          <button class="mode-tab" data-mode="trend" role="tab" aria-selected="false"><b>06</b> Тренд</button>
-          <button class="mode-tab" data-mode="safe" role="tab" aria-selected="false"><b>07</b> Безопасный</button>
-          <button class="mode-tab" data-mode="sniper" role="tab" aria-selected="false"><b>08</b> Снайпер</button>
-          <button class="mode-tab" data-mode="analytics" role="tab" aria-selected="false"><b>09</b> Аналитика</button>
+          <button class="mode-tab active" data-mode="scalping" role="tab" aria-selected="true"><b>01</b> Скальпинг</button>
+          <button class="mode-tab" data-mode="trend" role="tab" aria-selected="false"><b>02</b> Тренд</button>
+          <button class="mode-tab" data-mode="safe" role="tab" aria-selected="false"><b>03</b> Безопасный</button>
+          <button class="mode-tab" data-mode="sniper" role="tab" aria-selected="false"><b>04</b> Снайпер</button>
         </div>
         <p id="modeDescription">Быстрое направление по текущему активу и выбранному таймфрейму.</p>
       </section>
@@ -77,7 +70,7 @@
             <div class="chart-tools">
               <span class="feed-label"><i></i> BROKER FEED</span>
               <select id="interval" aria-label="Таймфрейм">
-                <option value="3s">3s</option><option value="5s">5s</option><option value="10s">10s</option><option value="15s">15s</option><option value="30s">30s</option>
+                <option value="5s">5s</option><option value="10s">10s</option><option value="15s">15s</option><option value="30s">30s</option>
                 <option value="1m" selected>1m</option><option value="2m">2m</option><option value="3m">3m</option><option value="5m">5m</option><option value="10m">10m</option><option value="15m">15m</option><option value="20m">20m</option><option value="30m">30m</option>
                 <option value="1h">1h</option><option value="2h">2h</option><option value="3h">3h</option><option value="4h">4h</option><option value="5h">5h</option>
               </select>
@@ -124,12 +117,6 @@
           <div class="asset-list-head"><span>INSTRUMENT</span><span>TYPE</span><span>STATUS</span></div>
           <div class="asset-list" id="assetList"><div class="list-placeholder">Загрузка каталога Pocket Option…</div></div>
         </div>
-        <div class="panel scanner-panel" id="scanner">
-          <div class="section-head"><div><div class="eyebrow">MARKET SCANNER</div><h2>Сигналы рынка</h2></div><button class="outline-button" id="scanButton">SCAN FOREX + OTC ↗</button></div>
-          <p class="panel-description">Проверка Forex и OTC по закрытым свечам Pocket Option: 50 факторов. Порог сигнала снижен: от 25 голосов за направление, не более 10 против; минимум 35 доступных факторов. Forex-каталог сверяется с TradingView.</p>
-          <div class="scan-metrics"><div><b id="scanBuy">—</b><small>ВВЕРХ</small></div><div><b id="scanSell">—</b><small>ВНИЗ</small></div><div><b id="scanTotal">—</b><small>SCANNED</small></div></div>
-          <div class="scan-meta" id="scanMeta">Сила индикаторного сигнала, не вероятность выигрыша.</div>
-          <div class="scan-list" id="scanResults"><div class="list-placeholder">Запусти сканирование, чтобы увидеть сигналы.</div></div>
         </div>
       </section>
 
@@ -141,37 +128,11 @@
         <div class="pro-factors" id="proFactors"></div>
       </section>
 
-      <section class="panel analytics-panel" id="analytics">
-        <div class="section-head"><div><div class="eyebrow">SESSION ANALYTICS</div><h2>История сигналов</h2></div><span class="count-pill">LOCAL SESSION</span></div>
-        <p class="panel-description">История наблюдений только в текущей вкладке. Это не backtest и не подтверждённая доходность.</p>
-        <div class="analytics-metrics">
-          <div><small>НАБЛЮДЕНИЙ</small><b id="historyTotal">0</b></div><div><small>BUY</small><b id="historyBuy">0</b></div><div><small>SELL</small><b id="historySell">0</b></div><div><small>WAIT</small><b id="historyWait">0</b></div>
-        </div>
-        <div class="history-list" id="historyList"><div class="list-placeholder">История появится после получения сигналов.</div></div>
-      </section>
 
-      <section class="panel mtf-panel" id="mtf">
-        <div class="section-head">
-          <div><div class="eyebrow">MULTI-TIMEFRAME CONFIRMATION</div><h2>MTF Analysis</h2></div>
-          <button class="outline-button" id="mtfRefresh">UPDATE MTF ↗</button>
-        </div>
-        <p class="panel-description">Сравнение независимых сигналов по закрытым свечам Pocket Option. При нехватке истории или конфликте направлений итог — WAIT.</p>
-        <div class="mtf-summary">
-          <div><small>ИТОГОВОЕ РЕШЕНИЕ</small><b id="mtfDecision">WAIT</b></div>
-          <div><small>ГОТОВЫЕ ТАЙМФРЕЙМЫ</small><b id="mtfReady">0 / 4</b></div>
-          <div><small>КОНФЛИКТЫ</small><b id="mtfConflict">—</b></div>
-        </div>
-        <div class="mtf-grid" id="mtfResults"><div class="list-placeholder">Ожидаем данные для MTF-анализа.</div></div>
-        <div class="mtf-note" id="mtfNote">Согласование таймфреймов не является вероятностью выигрыша.</div>
-      </section>
-\n      <section class="method-strip panel" id="method">
-        <div><div class="eyebrow">ENGINE</div><h3>Transparent technical analysis</h3><p>50 FACTORS · 25+ VOTES · max 10 opposite · 35+ FACTORS · closed candles</p></div>
-        <div class="method-tags"><span>Broker-native data</span><span>Forex + OTC</span><span>Signal only · no orders</span><span>No Binance</span></div>
-      </section>
-      <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
+\n      <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=8"></script>
+  <script src="/static/app.js?v=9"></script>
   
 </body>
 </html>
