@@ -32,6 +32,44 @@ class MarketFeedReadinessTests(unittest.TestCase):
         client.ws = _Socket()
         return client
 
+    def test_browser_session_token_auth_payload_matches_observed_frame(self):
+        from unittest.mock import patch
+        client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
+        client.token = "REDACTED"
+        client.uid = "12345"
+        client.lang = "ru"
+        client.current_url = "cabinet/demo-quick-high-low"
+        client.auth_format = "sessiontoken"
+        client.is_chart_auth = "1"
+        with patch.dict("os.environ", {"POCKET_OPTION_AUTH_FORMAT": "sessionToken"}):
+            payload = client._build_auth_payload()
+        self.assertEqual(payload, {
+            "sessionToken": "REDACTED",
+            "uid": 12345,
+            "lang": "ru",
+            "currentUrl": "cabinet/demo-quick-high-low",
+            "isChart": 1,
+        })
+        self.assertNotIn("session", payload)
+        self.assertNotIn("isDemo", payload)
+
+    def test_current_session_auth_payload_remains_supported(self):
+        client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
+        client.token = "REDACTED"
+        client.uid = "12345"
+        client.auth_format = "session"
+        client.is_demo_auth = True
+        client.platform = 2
+        payload = client._build_auth_payload()
+        self.assertEqual(payload, {
+            "session": "REDACTED",
+            "isDemo": 1,
+            "uid": 12345,
+            "platform": 2,
+            "isFastHistory": True,
+            "isOptimized": True,
+        })
+
     def test_asset_catalog_marks_read_only_feed_ready_without_account_auth(self):
         client = self.make_client()
         asyncio.run(client._event("updateAssets", [{"symbol": "EURUSD"}]))
