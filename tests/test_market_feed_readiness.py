@@ -88,6 +88,15 @@ class MarketFeedReadinessTests(unittest.TestCase):
         self.assertEqual(client.quote_status()["freshSymbols"], 1)
         self.assertIsNotNone(client.latest_tick("EURUSD", max_age=30))
 
+    def test_auth_rejection_after_catalog_clears_previous_feed_readiness(self):
+        client = self.make_client()
+        asyncio.run(client._event("updateAssets", [{"symbol": "EURUSD"}]))
+        self.assertTrue(client.feed_ready)
+        asyncio.run(client._event("auth/fail", {"reason": "rejected"}))
+        self.assertFalse(client.feed_ready)
+        self.assertFalse(client.is_connected())
+        self.assertFalse(client.authenticated)
+
     def test_explicit_auth_error_does_not_mark_feed_ready(self):
         client = self.make_client()
         asyncio.run(client._event("auth/fail", {"reason": "rejected"}))
