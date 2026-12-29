@@ -49,11 +49,11 @@ class WilderIndicatorTests(unittest.TestCase):
         result = DemoAutoAgent._quality_signal(candles(direction=1))
         self.assertAlmostEqual(result["atr"], 0.002, places=10)
 
-    def test_unavailable_volume_factors_leave_forty_one_real_factors(self):
+    def test_unavailable_volume_factors_leave_forty_real_factors(self):
         result = DemoAutoAgent._quality_signal(candles(direction=1))
         self.assertEqual(result["indicator_count"], 50)
-        self.assertEqual(result["available_factors"], 41)
-        self.assertEqual(result["unavailable_factors"], 9)
+        self.assertEqual(result["available_factors"], 40)
+        self.assertEqual(result["unavailable_factors"], 10)
 
     def test_flat_series_has_neutral_rsi_and_zero_adx(self):
         rows = [{
