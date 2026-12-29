@@ -1,0 +1,67 @@
+import time
+import unittest
+from unittest.mock import patch
+
+import app as app_module
+
+
+class ValidationEndpointTests(unittest.TestCase):
+    def make_rows(self, count=400):
+        start = int(time.time()) - count * 60 - 120
+        return [{
+            "time": start + index * 60,
+            "open": 1.0 + index * 0.0001,
+            "high": 1.0 + index * 0.0001 + 0.0002,
+            "low": 1.0 + index * 0.0001,
+            "close": 1.0 + index * 0.0001 + 0.0001,
+            "volume": 0,
+        } for index in range(count)]
+
+    def test_validate_returns_all_four_modes_with_out_of_sample_results(self):
+        rows = self.make_rows()
+        fake_analysis = {
+            "signal": "BUY", "quality_score": 99, "available_factors": 50,
+            "buy_votes": 40, "sell_votes": 0, "price": rows[-1]["close"],
+        }
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "assetType": "FOREX"
+        }]), patch.object(app_module, "get_fresh_quote", return_value={
+            "time": time.time() - 1, "price": 1.2, "ageSeconds": 1
+        }), patch.object(app_module, "get_candles", return_value=rows), patch.object(
+            app_module, "analyze_rows", return_value=fake_analysis
+        ):
+            response = app_module.app.test_client().get(
+                "/api/validate?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["status"], "COMPLETE")
+        self.assertEqual(set(data["modes"]), {"scalping", "trend", "safe", "sniper"})
+        self.assertGreater(data["analysisPrefixesCalculated"], 0)
+        self.assertTrue(all(
+            item["method"].startswith("decision after closed candle")
+            for item in data["modes"].values()
+        ))
+
+    def test_validate_stops_when_quote_is_not_fresh(self):
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "assetType": "FOREX"
+        }]), patch.object(app_module, "get_fresh_quote", return_value=None), patch.object(
+            app_module, "get_candles"
+        ) as candle_fetch:
+            response = app_module.app.test_client().get(
+                "/api/validate?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json()["status"], "NO_FRESH_QUOTE")
+        candle_fetch.assert_not_called()
+
+    def test_validate_rejects_unsupported_timeframe(self):
+        response = app_module.app.test_client().get(
+            "/api/validate?symbol=EURUSD&interval=45s"
+        )
+        self.assertEqual(response.status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()
