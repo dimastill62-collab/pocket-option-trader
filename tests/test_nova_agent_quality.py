@@ -143,7 +143,7 @@ class SignalQualityTests(unittest.TestCase):
         now = int(time.time())
         markets = [
             {"symbol": "EURUSD", "name": "EUR/USD", "assetType": "FOREX", "payout": 90},
-            {"symbol": "GBPJPY", "name": "GBP/JPY", "assetType": "FOREX", "payout": 85},
+            {"symbol": "GBPJPY_otc", "name": "GBP/JPY OTC", "assetType": "OTC", "payout": 85},
             {"symbol": "AAPL", "name": "Apple", "assetType": "STOCK", "payout": 95},
         ]
 
