@@ -165,7 +165,7 @@ class SignalQualityTests(unittest.TestCase):
         agent._candles_are_fresh = lambda rows, timeframe: True
         agent._quality_signal = lambda rows: {
             "signal": "BUY", "quality_score": 85 if rows[-1]["close"] == 1.0 else 92,
-            "buy_votes": 35, "sell_votes": 3, "neutral_votes": 12,
+            "buy_votes": 45, "sell_votes": 2, "neutral_votes": 3,
             "indicator_count": 50, "available_factors": 50,
             "price": rows[-1]["close"], "candleTime": rows[-1]["time"],
         }
