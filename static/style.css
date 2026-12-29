@@ -639,3 +639,14 @@ footer{border-top:1px solid #1a2740;margin-top:18px}
  .quick-asset{flex-basis:125px}
  .chart-wrap{min-height:250px;height:42vh}
 }
+
+
+/* Chart overlays and interaction controls */
+.indicator-toggles{display:flex;gap:4px;align-items:center}
+.indicator-toggle{border:1px solid #293852;background:#101a2b;color:#8292aa;border-radius:4px;padding:5px 7px;font:8px var(--mono);cursor:pointer}
+.indicator-toggle.active{color:#cbd8ff;border-color:#586bd0;background:#1a2544}
+.chart-wrap{position:relative;overflow:hidden}
+.chart-crosshair{position:absolute;top:0;bottom:0;width:1px;background:#a9b8d5aa;pointer-events:none;z-index:3}
+.chart-tooltip{position:absolute;z-index:4;top:10px;left:45px;padding:7px 9px;border:1px solid #344765;border-radius:5px;background:#0b1423ee;color:#dce7f8;font:9px/1.6 var(--mono);pointer-events:none;white-space:nowrap}
+#priceChart{cursor:crosshair}
+@media(max-width:680px){.indicator-toggles{display:none}.chart-tooltip{font-size:8px}}
