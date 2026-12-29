@@ -999,7 +999,11 @@ def validate_api():
         # expensive 50-factor analysis is performed once per historical decision.
         signal_cache = {}
         def cached_signal(prefix):
-            key = len(prefix)
+            # Prefixes can restart after broker-history gaps; length alone is
+            # not a unique cache key for two different contiguous windows.
+            key = (
+                len(prefix), int(prefix[0]["time"]), int(prefix[-1]["time"])
+            )
             if key not in signal_cache:
                 signal_cache[key] = analyze_rows(prefix)
             return signal_cache[key]
