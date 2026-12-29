@@ -195,9 +195,9 @@ async function loadMTF(){
  if(!selectedSymbol)return;
  const box=$("mtfResults"),button=$("mtfRefresh");
  if(button)button.disabled=true;
- box.innerHTML='<div class="list-placeholder">Сравниваем закрытые свечи 3m · 5m · 15m · 1h…</div>';
+ box.innerHTML='<div class="list-placeholder">Сравниваем закрытые свечи 3s · 5s · 15s · 30s…</div>';
  try{
-  const d=await api("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:"3m,5m,15m,1h"}));
+  const d=await api("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:"3s,5s,15s,30s"}));
   $("mtfDecision").textContent=d.signal||"WAIT";
   $("mtfDecision").className="mtf-"+String(d.signal||"WAIT").toLowerCase();
   $("mtfReady").textContent=(d.readyCount??0)+" / "+(d.requestedTimeframes||[]).length;
@@ -300,10 +300,10 @@ const MODE_COPY={
  pro:"AI PRO раскрывает доступные факторы, голоса индикаторов и причины BUY / SELL / WAIT.",
  mtf:"Сверка направлений по нескольким независимым таймфреймам. При конфликте или нехватке истории — WAIT.",
  scanner:"Последовательная проверка доступных Forex и OTC активов. Автоматическое открытие сделок отключено.",
- scalping:"Скальпинг: короткий интервал 3 секунды для быстрых наблюдений. Высокая волатильность и шум; сигнал не гарантирован.",
- trend:"Тренд: рабочий интервал 5 минут для поиска устойчивого направления. Подтверждение тренда не означает прогноз результата.",
- safe:"Безопасный: консервативный профиль на 15 минутах. Показывает направление только при строгом качестве данных и сильном подтверждении; иначе WAIT. Риска без потерь не существует.",
- sniper:"Снайпер: редкие точечные сигналы на 1 минуте. Требует качества не ниже 92/100 и минимум 40 доступных факторов; иначе WAIT.",
+ scalping:"Скальпинг: сверхкороткие интервалы от 3 секунд для быстрых наблюдений. Высокая волатильность и шум; сигнал не гарантирован.",
+ trend:"Тренд: короткие интервалы от 30 секунд для поиска локального направления; сверяй с более старшими периодами.",
+ safe:"Безопасный: консервативный профиль на коротких интервалах от 30 секунд. Строгий фильтр качества данных; иначе WAIT. Безрисковой торговли не существует.",
+ sniper:"Снайпер: точечный анализ от 5 секунд. Требует качества не ниже 92/100 и минимум 40 доступных факторов; иначе WAIT.",
  analytics:"Локальная история наблюдений текущей сессии. Статистика точности не заявляется без отдельного проверенного теста."
 };
 let activeMode="fast",signalHistory=[];
@@ -315,7 +315,7 @@ function setMode(mode){
   button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));
  });
  $("modeDescription").textContent=MODE_COPY[mode];
- const presets={scalping:"3s",trend:"5m",safe:"15m",sniper:"1m"};
+ const presets={scalping:"3s",trend:"30s",safe:"30s",sniper:"5s"};
  if(presets[mode]&&$("interval").value!==presets[mode]){$("interval").value=presets[mode];loadDashboard();loadMTF();}
  const targets={mtf:"mtf",scanner:"scanner",analytics:"analytics",pro:"proDetails",fast:"terminal",scalping:"terminal",trend:"terminal",safe:"terminal",sniper:"terminal"};
  const target=$(targets[mode]||"terminal");
