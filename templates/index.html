@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=16">
+  <link rel="stylesheet" href="/static/style.css?v=17">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -40,6 +40,7 @@
         </div>
       </header>
 
+      <section class="vision-marketbar"><div><span class="eyebrow">OPTION TERMINAL / LIVE MARKET</span><strong>Рынок <i>/</i> Сигналы</strong></div><div class="vision-market-meta"><span id="visionSession">OTC · EXCHANGE</span><span class="live-status" id="visionFeed"><i></i> LIVE DATA</span></div></section>
       <section class="page-heading" id="terminal">
         <div>
           <div class="eyebrow"><span></span> POCKET OPTION MARKET FEED · AI ANALYTICS</div>
@@ -102,7 +103,7 @@
 
         <aside class="right-column">
           <div class="signal-panel panel">
-            <div class="panel-title"><span>AI DIRECTION SIGNAL</span><span class="signal-state" id="signalState">WAITING</span></div>
+            <div class="panel-title"><span>НОВЫЙ СИГНАЛ</span><span class="signal-state" id="signalState">WAITING</span></div>
             <div class="signal-orb wait" id="signalOrb"><span id="signalArrow">—</span></div>
             <div class="signal-word" id="signalWord">ОЖИДАНИЕ</div>
             <div class="signal-caption" id="signalCaption">Собираем данные брокера</div>
@@ -112,14 +113,14 @@
             <p class="read-only-note">Только направление рынка: ВВЕРХ или ВНИЗ. Сайт не открывает сделки.</p>
           </div>
           <div class="ticket-panel panel">
-            <div class="panel-title"><span>TRADE SETUP PREVIEW</span><span class="signal-state">READ ONLY</span></div>
+            <div class="panel-title"><span>ПАРАМЕТРЫ СДЕЛКИ</span><span class="signal-state">READ ONLY</span></div>
             <div class="ticket-field"><label for="ticketExpiry">ЭКСПИРАЦИЯ</label><select id="ticketExpiry"><option>По выбранному таймфрейму</option><option>Следующая свеча</option></select></div>
             <div class="ticket-field"><label>ВЫПЛАТА БРОКЕРА</label><b id="ticketPayout">Не получена</b></div>
             <div class="ticket-field"><label>ТИП СЕССИИ</label><b id="ticketSession">Не подтверждён</b></div>
             <div class="ticket-lock"><span>⌑</span><div><b>Исполнение отключено</b><small>Панель показывает параметры анализа. Никакие реальные или демо-сделки не отправляются.</small></div></div>
           </div>
 <div class="panel market-metrics-panel">
-            <div class="panel-title"><span>LIVE MARKET CONDITIONS</span><span class="signal-state">DATA ONLY</span></div>
+            <div class="panel-title"><span>АНАЛИЗ РЫНКА</span><span class="signal-state">DATA ONLY</span></div>
             <div class="market-metrics-grid">
               <div class="market-metric"><small>ТРЕНД EMA</small><b id="metricTrend">—</b></div>
               <div class="market-metric"><small>RSI 14</small><b id="metricRsi">—</b></div>
@@ -131,7 +132,7 @@
             <p class="market-metrics-note">Метрики рассчитываются по закрытым свечам Pocket Option. Это описание рынка, не статистика прибыльности сигналов.</p>
           </div>
           <div class="panel market-metrics-panel outcome-panel" id="validationPanel">
-            <div class="panel-title"><span>VERIFIED SIGNAL OUTCOMES</span><span class="signal-state">BROKER CANDLES</span></div>
+            <div class="panel-title"><span>СТАТИСТИКА СИГНАЛОВ</span><span class="signal-state">BROKER CANDLES</span></div>
             <div class="market-metrics-grid">
               <div class="market-metric"><small>ФАКТИЧЕСКАЯ ДОЛЯ WIN</small><b id="outcomeRate">НЕДОСТАТОЧНО ДАННЫХ</b></div>
               <div class="market-metric"><small>ВЫБОРКА WIN / LOSS</small><b id="outcomeSample">0</b></div>
@@ -147,7 +148,7 @@
           </div>
           <div class="panel asset-panel">
           <div class="section-head"><div><div class="eyebrow">MARKET DIRECTORY</div><h2>Forex + OTC instruments</h2></div><span class="count-pill" id="visibleCount">—</span></div>
-          <div class="asset-search"><span>⌕</span><input id="assetSearch" placeholder="Поиск актива, например EURUSD..." autocomplete="off"><kbd>⌘ K</kbd></div>
+          <div class="vision-asset-filters"><button class="asset-filter active" data-market="all">Все</button><button class="asset-filter" data-market="OTC">OTC</button><button class="asset-filter" data-market="EXCHANGE">Exchange</button><button class="asset-filter" data-market="FAV">★</button></div><div class="asset-category-filters"><button class="asset-category active" data-category="ALL">All</button><button class="asset-category" data-category="FOREX">Forex</button><button class="asset-category" data-category="CRYPTO">Crypto</button><button class="asset-category" data-category="STOCKS">Stocks</button><button class="asset-category" data-category="INDICES">Indices</button><button class="asset-category" data-category="COMMODITIES">Commodities</button></div><div class="asset-search"><span>⌕</span><input id="assetSearch" placeholder="Поиск актива, например EURUSD..." autocomplete="off"><kbd>⌘ K</kbd></div>
           <div class="asset-list-head"><span>INSTRUMENT</span><span>TYPE</span><span>STATUS</span></div>
           <div class="asset-list" id="assetList"><div class="list-placeholder">Загрузка каталога Pocket Option…</div></div>
         </div>
@@ -180,7 +181,7 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=16"></script>
+  <script src="/static/app.js?v=17"></script>
   
 </body>
 </html>
