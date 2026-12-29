@@ -136,6 +136,16 @@ def get_client():
             CLIENT = None
             raise RuntimeError("Подключение Pocket Option не подтверждено: " + str(exc)[:220]) from None
 
+def get_fresh_quote(symbol, max_age=30):
+    """Refresh the selected symbol subscription and return only a fresh broker tick."""
+    client = get_client()
+    if hasattr(client, "ticks"):
+        client.ticks(symbol, limit=1)
+    if not hasattr(client, "latest_tick"):
+        return None
+    return client.latest_tick(symbol, max_age=max_age)
+
+
 def normalize_assets(raw):
     """Keep active OTC instruments from Pocket Option and regular currency pairs."""
     result = []
@@ -284,7 +294,10 @@ def markets(force=False):
             "assetType": "FOREX",
             "tradingviewSymbol": tv_item["tradingviewSymbol"],
             "marketSource": "TradingView",
-            "quoteSource": "Pocket Option"
+            "quoteSource": "Pocket Option",
+            "quoteReady": True,
+            "quoteTimestamp": quote["time"],
+            "quoteAgeSeconds": quote["ageSeconds"]
         })
     if not items:
         raise RuntimeError("TradingView Forex-пары и OTC-каталог Pocket Option не дали доступных рынков.")
@@ -795,6 +808,13 @@ def analyze_api():
             raise ValueError("Актив отсутствует в каталоге Forex/OTC Pocket Option.")
         if interval not in TIMEFRAMES:
             raise ValueError("Неподдерживаемый таймфрейм.")
+        quote = get_fresh_quote(symbol, max_age=30)
+        if quote is None:
+            return jsonify({
+                "signal": "WAIT",
+                "error": "Нет свежей котировки Pocket Option за последние 30 секунд.",
+                "quoteReady": False,
+            }), 503
         rows = get_candles(symbol, interval, 240)
         seconds = TIMEFRAMES[interval]
         closed_rows = [row for row in rows if int(row["time"]) + seconds <= time.time()]
@@ -854,6 +874,13 @@ def mtf_api():
         market_info = next((x for x in markets() if x["symbol"] == symbol), None)
         if market_info is None:
             raise ValueError("Актив отсутствует в каталоге Pocket Option.")
+        quote = get_fresh_quote(symbol, max_age=30)
+        if quote is None:
+            return jsonify({
+                "symbol": symbol, "signal": "WAIT", "complete": False,
+                "error": "Нет свежей котировки Pocket Option за последние 30 секунд.",
+                "quoteReady": False, "results": [],
+            }), 503
         results = []
         for frame in frames:
             seconds = TIMEFRAMES[frame]
@@ -901,6 +928,8 @@ def mtf_api():
         return jsonify({
             "symbol": symbol, "assetType": market_info.get("assetType"),
             "provider": "Pocket Option WebSocket",
+            "quoteReady": True, "quoteTimestamp": quote["time"],
+            "quoteAgeSeconds": quote["ageSeconds"],
             "requestedTimeframes": frames, "readyCount": len(ready),
             "complete": complete, "buyCount": buys, "sellCount": sells,
             "waitCount": waits, "conflict": bool(buys and sells),
@@ -931,6 +960,9 @@ def scan_api():
         def scan_one(item):
             last_error = "Свечи брокера недоступны"
             try:
+                quote = get_fresh_quote(item["symbol"], max_age=30)
+                if quote is None:
+                    raise RuntimeError("Нет свежей котировки Pocket Option за последние 30 секунд.")
                 rows = get_candles(item["symbol"], interval, 300)
                 closed_rows = [
                     row for row in rows
@@ -975,6 +1007,8 @@ def scan_api():
                     "payout": item.get("payout"),
                     "candle_time": signal["candleTime"],
                     "candle_age_seconds": round(age),
+                    "quote_timestamp": quote["time"],
+                    "quote_age_seconds": quote["ageSeconds"],
                     "candles": len(closed_rows),
                     "reasons": signal["reasons"]
                 }
