@@ -152,7 +152,9 @@ async function loadDashboard(){
  const key=selectedSymbol+"|"+$("interval").value;
  if(liveKey===key&&liveSource)return;
  if(liveSource){liveSource.close();liveSource=null}
- liveKey=key;busy=false;
+ liveKey=key;busy=false;currentSignal=null;lastCandles=[];
+ $("lastPrice").textContent="—";$("confidence").textContent="—";$("confidenceBar").style.width="0%";
+ $("signalOrb").className="signal-orb wait";$("signalWord").textContent="ПОИСК СИГНАЛА";
  $("chartEmpty").hidden=false;
  $("chartEmpty").querySelector("b").textContent="Подключаем живые свечи";
  $("chartEmpty").querySelector("small").textContent="Открываем поток Pocket Option";
@@ -230,6 +232,7 @@ function setMode(mode){
  $("modeDescription").textContent=MODE_COPY[mode];
  const presets={scalping:"5s",trend:"30s",safe:"30s",sniper:"5s"};
  if(presets[mode]&&$("interval").value!==presets[mode]){$("interval").value=presets[mode];loadDashboard();}
+ else if(currentSignal)renderSignal(currentSignal);
  const targets={scalping:"terminal",trend:"terminal",safe:"terminal",sniper:"terminal"};
  const target=$(targets[mode]||"terminal");
  if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
