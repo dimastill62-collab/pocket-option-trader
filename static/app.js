@@ -209,7 +209,8 @@ async function loadMTF(){
   box.innerHTML="";const msg=document.createElement("div");msg.className="list-placeholder";msg.textContent=e.message;box.appendChild(msg);
  }finally{if(button)button.disabled=false}
 }
-\nasync function scan(){
+
+async function scan(){
  const b=$("scanButton"),interval=$("interval").value;
  b.disabled=true;
  const all=[];
