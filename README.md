@@ -38,6 +38,15 @@ Never paste session tokens, cookies, or AUTH payloads into chat or commit them t
 - Never add a paid database, worker, domain, or other paid resource. If a provider asks for a payment method or paid usage, stop.
 
 
+## Signal outcome measurement
+- The tracker records only BUY/SELL signals calculated from completed Pocket Option broker candles.
+- Evaluation is deliberately conservative: the entry is the next fully closed broker candle's actual open, and the exit is that same candle's actual close (one selected timeframe later).
+- Flat candles are reported separately and excluded from win/loss calculations. Missing or malformed candles are never replaced with synthetic values.
+- A win rate is returned only after at least 20 resolved non-flat outcomes for the requested symbol/timeframe. Smaller samples show no percentage.
+- Results are in bounded process memory only and reset when the service restarts or redeploys. They are measurements of this exact candle-entry/exit rule, not guaranteed returns and not a promise of future accuracy.
+- Read-only endpoint: `/api/outcomes?symbol=EURUSD&interval=1m`. The same summary is attached to stream/analyze payloads when enough closed candles exist.
+- This is the base technical-engine direction, not a claim that every UI mode's additional quality gate or a real broker order would have the same outcome.
+
 ## Data integrity
 - Pocket Option quotes are never relabeled as TradingView or another broker's quotes.
 - Third-party public Forex catalogues are not used to invent broker availability.
