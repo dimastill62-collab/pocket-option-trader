@@ -42,6 +42,10 @@ def _trim_lru(mapping, max_items):
 
 class PocketOptionWebSocketClient:
     DEFAULT_WS_URL = "wss://demo-api-eu.po.market/socket.io/?EIO=4&transport=websocket"
+    TICK_BUFFER_MAX_SYMBOLS = 12
+    TICK_BUFFER_MAX_PER_SYMBOL = 5000
+    HISTORY_MAX_KEYS = 8
+    HISTORY_MAX_CANDLES_PER_KEY = 3200
 
     def __init__(self, token, uid, lang="ru", current_url="cabinet", ws_url=None):
         # Current Pocket Option browser AUTH dialect for this endpoint:
@@ -330,11 +334,11 @@ class PocketOptionWebSocketClient:
                             with self.lock:
                                 tick_buffer = self._ticks.get(key)
                                 if tick_buffer is None:
-                                    tick_buffer = deque(maxlen=5000)
+                                    tick_buffer = deque(maxlen=self.TICK_BUFFER_MAX_PER_SYMBOL)
                                     self._ticks[key] = tick_buffer
                                 tick_buffer.append((t, p))
                                 _touch_lru(self._ticks, key)
-                                _trim_lru(self._ticks, 32)
+                                _trim_lru(self._ticks, self.TICK_BUFFER_MAX_SYMBOLS)
                             parsed += 1
                 except (TypeError, ValueError):
                     pass
@@ -468,16 +472,22 @@ class PocketOptionWebSocketClient:
                     continue
             ticks.sort(key=lambda item: item[0])
             if ticks:
-                # Keep the real historical tick stream available to the short
-                # timeframe builder (5s–45s), which otherwise sees only ticks
-                # received after the web service starts.
+                # Merge historical broker ticks with any live ticks already
+                # buffered. OrderedDict does not auto-create missing keys, so
+                # create the deque explicitly and keep the result chronological.
                 tick_symbol = self.normalize_symbol(symbol)
                 with self.lock:
-                    known_ticks = set(self._ticks[tick_symbol])
-                    for tick in ticks:
-                        if tick not in known_ticks:
-                            self._ticks[tick_symbol].append(tick)
-                            known_ticks.add(tick)
+                    tick_buffer = self._ticks.get(tick_symbol)
+                    if tick_buffer is None:
+                        tick_buffer = deque(maxlen=self.TICK_BUFFER_MAX_PER_SYMBOL)
+                        self._ticks[tick_symbol] = tick_buffer
+                    merged_ticks = {stamp: price for stamp, price in tick_buffer}
+                    for stamp, price in ticks:
+                        merged_ticks[stamp] = price
+                    tick_buffer.clear()
+                    tick_buffer.extend(sorted(merged_ticks.items())[-self.TICK_BUFFER_MAX_PER_SYMBOL:])
+                    _touch_lru(self._ticks, tick_symbol)
+                    _trim_lru(self._ticks, self.TICK_BUFFER_MAX_SYMBOLS)
             tick_bars = {}
             for stamp, price in ticks:
                 bucket = int(stamp) // period_seconds * period_seconds
@@ -513,8 +523,8 @@ class PocketOptionWebSocketClient:
             merged = {row["time"]: row for row in self.history.get(key, [])}
             merged.update({row["time"]: row for row in candles})
             self.history.pop(key, None)
-            self.history[key] = sorted(merged.values(), key=lambda row: row["time"])[-5000:]
-            _trim_lru(self.history, 48)
+            self.history[key] = sorted(merged.values(), key=lambda row: row["time"])[-self.HISTORY_MAX_CANDLES_PER_KEY:]
+            _trim_lru(self.history, self.HISTORY_MAX_KEYS)
             resolved_history = list(self.history.get(key, []))
         if idx is not None:
             waiter = self.history_waiters.get(int(idx))
@@ -573,14 +583,16 @@ class PocketOptionWebSocketClient:
         with self.lock:
             rows = self._ticks.get(key, ())
             _touch_lru(self._ticks, key)
-            return list(rows)[-int(limit):]
+            safe_limit = max(0, min(int(limit), self.TICK_BUFFER_MAX_PER_SYMBOL))
+            return list(rows)[-safe_limit:] if safe_limit else []
 
     def candles_for(self, symbol, period=60, limit=1000):
         key = (self.normalize_symbol(symbol), int(period))
         with self.lock:
-            rows = list(self.history.get(key, []))[-int(limit):]
+            rows = list(self.history.get(key, []))
             _touch_lru(self.history, key)
-            return rows
+            safe_limit = max(0, min(int(limit), self.HISTORY_MAX_CANDLES_PER_KEY))
+            return rows[-safe_limit:] if safe_limit else []
 
     async def _subscribe(self, symbol, period, force=False):
         asset = self.normalize_symbol(symbol)
