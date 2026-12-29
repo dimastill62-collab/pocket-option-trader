@@ -735,7 +735,7 @@ class DemoAutoAgent:
         It does not manufacture short candles or bypass the 50-factor / freshness gates.
         """
         markets = [m for m in (self._get_markets() or [])
-                   if str(m.get("assetType") or "").upper() == "FOREX" and m.get("symbol")]
+                   if str(m.get("assetType") or "").upper() in ("FOREX", "OTC") and m.get("symbol")]
         if not markets:
             return None, 0
 
