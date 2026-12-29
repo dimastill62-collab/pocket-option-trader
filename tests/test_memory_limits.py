@@ -105,6 +105,17 @@ class BoundedMemoryTests(unittest.TestCase):
         client._ticks["EURUSD"].append((time.time() - 60, 1.07))
         self.assertIsNone(client.latest_tick("EURUSD", max_age=30))
 
+    def test_latest_tick_rejects_future_or_invalid_quote(self):
+        import time
+        client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
+        client.lock = threading.RLock()
+        client._ticks = OrderedDict()
+        client._ticks["EURUSD"] = deque([(time.time() + 60, 1.08)], maxlen=5000)
+        self.assertIsNone(client.latest_tick("EURUSD", max_age=30))
+        client._ticks["EURUSD"].clear()
+        client._ticks["EURUSD"].append((time.time(), float("inf")))
+        self.assertIsNone(client.latest_tick("EURUSD", max_age=30))
+
     def test_quote_status_reports_only_fresh_symbol_quotes(self):
         import time
         client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
