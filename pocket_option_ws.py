@@ -350,7 +350,11 @@ class PocketOptionWebSocketClient:
                         t = float(stamp or time.time())
                         if t > 10**12:
                             t /= 1000
-                        if p > 0 and t > 0:
+                        # Reject malformed broker ticks at ingestion, not only
+                        # when a consumer later asks for the latest quote. Otherwise
+                        # a future/Infinity timestamp can poison the symbol buffer.
+                        if (math.isfinite(p) and math.isfinite(t)
+                                and p > 0 and t > 0 and t <= time.time() + 2):
                             key = self.normalize_symbol(symbol)
                             if not hasattr(self, "last_quote_by_symbol"):
                                 self.last_quote_by_symbol = OrderedDict()
