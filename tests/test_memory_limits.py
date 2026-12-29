@@ -17,9 +17,10 @@ class BoundedMemoryTests(unittest.TestCase):
 
         self.assertEqual(len(app_module.CANDLE_CACHE), app_module.CANDLE_CACHE_MAX_ITEMS)
         self.assertNotIn(("0", "1m", 240, False), app_module.CANDLE_CACHE)
+        newest_index = app_module.CANDLE_CACHE_MAX_ITEMS + 19
         self.assertEqual(
-            app_module._get_cached_candles(("83", "1m", 240, False), 1),
-            [{"close": 83}],
+            app_module._get_cached_candles((str(newest_index), "1m", 240, False), 1),
+            [{"close": newest_index}],
         )
 
     def test_expired_candle_entries_are_removed(self):
