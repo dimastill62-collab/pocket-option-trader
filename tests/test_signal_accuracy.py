@@ -4,7 +4,7 @@ from signal_accuracy import TIMEFRAME_SECONDS, walk_forward_validate
 
 class WalkForwardTests(unittest.TestCase):
     def make_rows(self, count=240):
-        return [{"time": i * 60, "open": float(i + 1), "high": float(i + 2),
+        return [{"time": 1_700_000_000 + i * 60, "open": float(i + 1), "high": float(i + 2),
                  "low": float(i + 1), "close": float(i + 2)}
                 for i in range(count)]
 
@@ -86,7 +86,7 @@ class WalkForwardTests(unittest.TestCase):
 
     def test_gap_between_candles_is_not_scored_as_one_expiry(self):
         rows = self.make_rows(240)
-        rows[180]["time"] += 60
+        for row in rows[180:]:\n            row["time"] += 60
 
         def consistent_buy(prefix):
             return {"signal": "BUY", "quality_score": 90}
