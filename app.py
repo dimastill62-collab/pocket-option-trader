@@ -486,6 +486,12 @@ def home():
     return render_template("index.html")
 
 
+@app.get("/healthz")
+def process_health():
+    """Lightweight process check for hosting platforms; broker readiness is separate."""
+    return jsonify({"status": "ok", "service": "pocket-option-ai"})
+
+
 @app.get("/api/health")
 def health():
     try:
