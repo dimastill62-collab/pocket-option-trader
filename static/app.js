@@ -239,6 +239,7 @@ async function loadDashboard(){
  if(liveKey===key&&liveSource)return;
  if(liveSource){liveSource.close();liveSource=null}
  liveKey=key;busy=false;currentSignal=null;lastCandles=[];
+ setConnection(true,"Проверяем свежую котировку выбранного актива","checking");
  $("lastPrice").textContent="—";$("confidence").textContent="—";$("confidenceBar").style.width="0%";
  ["metricTrend","metricRsi","metricAtr","metricVolatility","metricCandles","metricCandleTime"].forEach(id=>$(id).textContent="—");
  $("signalOrb").className="signal-orb wait";$("signalWord").textContent="ПОИСК СИГНАЛА";
