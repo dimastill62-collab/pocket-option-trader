@@ -193,6 +193,57 @@ function renderMarketMetrics(d){
  candles.textContent=Number.isFinite(Number(d.candleCount))?String(d.candleCount):"—";
  stamp.textContent=d.candleTime?new Date(Number(d.candleTime)*1000).toLocaleTimeString():"—";
 }
+function resetValidation(){
+ const status=$("validationStatus"),host=$("validationResults"),button=$("validateButton");
+ if(status)status.textContent="Историческая проверка не запускалась";
+ if(host)host.textContent="";
+ if(button){button.disabled=false;button.textContent="Проверить историю для всех режимов";}
+}
+function renderValidation(data){
+ const host=$("validationResults");if(!host)return;
+ host.textContent="";
+ if(!data||data.status!=="COMPLETE"){
+  const note=document.createElement("p");note.className="validation-note";
+  note.textContent=data?.message||data?.error||"Недостаточно данных для достоверной проверки.";
+  host.appendChild(note);return;
+ }
+ const intro=document.createElement("p");intro.className="validation-note";
+ intro.textContent="Закрытых свечей: "+data.closedCandles+" · проверок индикатора: "+data.analysisPrefixesCalculated+" · вне обучающего окна.";
+ host.appendChild(intro);
+ const grid=document.createElement("div");grid.className="validation-grid";
+ const labels={scalping:"Скальпинг",trend:"Тренд",safe:"Безопасный",sniper:"Снайпер"};
+ const statuses={PASS:"Порог пройден",WEAK:"Ниже порога",INSUFFICIENT_SAMPLE:"Мало результатов",INVALID_DATA:"Ошибка данных"};
+ Object.keys(labels).forEach(mode=>{
+  const item=data.modes?.[mode]||{};
+  const row=document.createElement("div");row.className="validation-row";
+  const name=document.createElement("b");name.textContent=labels[mode];
+  const result=document.createElement("span");
+  result.textContent=(item.win_rate==null?"—":Number(item.win_rate).toFixed(1)+"%")+" · "+(item.resolved_trades??0)+" исходов";
+  const status=document.createElement("small");status.textContent=statuses[item.status]||item.status||"Нет данных";
+  row.append(name,result,status);grid.appendChild(row);
+ });
+ host.appendChild(grid);
+ const note=document.createElement("p");note.className="validation-note";
+ note.textContent="WIN / LOSS / FLAT: результаты по OPEN→CLOSE следующей непрерывной брокерской свечи. Минимум 30 исходов для оценки. Прошлый результат не гарантирует будущий; задержка клика и выплаты не моделируются.";
+ host.appendChild(note);
+}
+async function runHistoricalValidation(){
+ const button=$("validateButton"),status=$("validationStatus");
+ if(!selectedSymbol)return;
+ button.disabled=true;button.textContent="Проверяем историю…";
+ status.textContent="Получаем реальные закрытые свечи и считаем walk-forward выборку.";
+ $("validationResults").textContent="";
+ try{
+  const data=await api("/api/validate?"+new URLSearchParams({symbol:selectedSymbol,interval:$("interval").value}));
+  renderValidation(data);
+  status.textContent=data.status==="COMPLETE"?"Проверка завершена · "+selectedSymbol+" · "+$("interval").value:(data.message||data.error||data.status);
+ }catch(error){
+  renderValidation({status:"ERROR",error:error.message});
+  status.textContent="Проверка не завершена: "+error.message;
+ }finally{
+  button.disabled=false;button.textContent="Повторить историческую проверку";
+ }
+}
 function renderSignalOutcomes(o){
  const rate=$("outcomeRate"),sample=$("outcomeSample"),counts=$("outcomeCounts"),pending=$("outcomePending");
  if(!rate)return;
@@ -248,6 +299,7 @@ async function loadDashboard(){
  if(liveKey===key&&liveSource)return;
  if(liveSource){liveSource.close();liveSource=null}
  liveKey=key;busy=false;currentSignal=null;lastCandles=[];
+ resetValidation();
  setConnection(true,"Проверяем свежую котировку выбранного актива","checking");
  $("lastPrice").textContent="—";$("confidence").textContent="—";$("confidenceBar").style.width="0%";
  ["metricTrend","metricRsi","metricAtr","metricVolatility","metricCandles","metricCandleTime"].forEach(id=>$(id).textContent="—");
@@ -306,6 +358,7 @@ $("assetSearch").addEventListener("input",renderAssets);
 $("interval").addEventListener("change",loadDashboard);
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",loadDashboard);
+$("validateButton").addEventListener("click",runHistoricalValidation);
 
 
 $("clock").textContent=new Date().toLocaleTimeString();
