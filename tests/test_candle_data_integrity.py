@@ -23,7 +23,7 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
 
         class FakeClient:
             def ticks(self, symbol, limit=1000):
-                return ticks[-limit:]
+                return list(reversed(ticks[-limit:]))
 
             def ticks_for(self, symbol, limit=1000):
                 return ticks[-limit:]
