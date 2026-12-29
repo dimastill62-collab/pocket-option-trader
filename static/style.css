@@ -506,3 +506,10 @@ body[data-mode="pro"] .workspace{outline:1px solid #354c78;outline-offset:3px}
 .scan-detail{grid-column:1/-1;color:#74859b}
 @media(max-width:1180px){.mode-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.mode-toolbar-head{align-items:flex-start;gap:10px;flex-direction:column}.mode-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.pro-factors{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-metrics{grid-template-columns:repeat(2,1fr)}.history-row{grid-template-columns:1fr 65px 50px}.history-row small:last-child{display:none}}
+
+/* Additional strategy presets */
+.mode-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:1500px){.mode-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mode-tab[data-mode="safe"].active{border-color:#b08b55;background:linear-gradient(120deg,#302719,#1b1b25)}
+.mode-tab[data-mode="sniper"].active{border-color:#8768c5;background:linear-gradient(120deg,#251d3a,#172038)}
+.mode-tab[data-mode="trend"].active{border-color:#438f91;background:linear-gradient(120deg,#142d32,#172338)}
