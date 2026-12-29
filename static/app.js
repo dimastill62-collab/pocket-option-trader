@@ -193,6 +193,14 @@ function renderMarketMetrics(d){
  candles.textContent=Number.isFinite(Number(d.candleCount))?String(d.candleCount):"—";
  stamp.textContent=d.candleTime?new Date(Number(d.candleTime)*1000).toLocaleTimeString():"—";
 }
+function renderSignalOutcomes(o){
+ const rate=$("outcomeRate"),sample=$("outcomeSample"),counts=$("outcomeCounts"),pending=$("outcomePending");
+ if(!rate)return;
+ rate.textContent=!o||o.winRate==null?"НЕДОСТАТОЧНО ДАННЫХ":Number(o.winRate).toFixed(1)+"%";
+ sample.textContent=String(o?.directionalSample??0);
+ counts.textContent=String(o?.wins??0)+" / "+String(o?.losses??0)+" / "+String(o?.flats??0);
+ pending.textContent=String(o?.pending??0);
+}
 function renderSignal(d){
  d={...d};
  if(d._unfilteredSignal)d.signal=d._unfilteredSignal;
@@ -213,6 +221,7 @@ function renderSignal(d){
  }
  renderProDetails(d);
  renderMarketMetrics(d);
+ renderSignalOutcomes(d.outcomes);
  currentSignal=d;lastCandles=d.candles||[];
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
@@ -242,6 +251,7 @@ async function loadDashboard(){
  setConnection(true,"Проверяем свежую котировку выбранного актива","checking");
  $("lastPrice").textContent="—";$("confidence").textContent="—";$("confidenceBar").style.width="0%";
  ["metricTrend","metricRsi","metricAtr","metricVolatility","metricCandles","metricCandleTime"].forEach(id=>$(id).textContent="—");
+ renderSignalOutcomes(null);
  $("signalOrb").className="signal-orb wait";$("signalWord").textContent="ПОИСК СИГНАЛА";
  $("chartEmpty").hidden=false;
  $("chartEmpty").querySelector("b").textContent="Подключаем живые свечи";
