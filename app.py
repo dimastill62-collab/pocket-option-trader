@@ -3,6 +3,7 @@ import json
 import time
 import threading
 import urllib.request
+from collections import OrderedDict
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -23,10 +24,45 @@ MARKETS_CACHE = {"until": 0, "items": []}
 TV_FOREX_CACHE = {"until": 0, "items": {}}
 TV_FOREX_LOCK = threading.Lock()
 MARKETS_LOCK = threading.Lock()
-CANDLE_CACHE = {}
+# Keep recent chart responses only. This bounds memory even when users switch
+# through many assets/timeframes during a long-running process.
+CANDLE_CACHE_MAX_ITEMS = 64
+CANDLE_CACHE = OrderedDict()
 CACHE_LOCK = threading.Lock()
 SHORT_HISTORY_LOCK = threading.Lock()
 SHORT_HISTORY_REQUESTS = {}
+SHORT_HISTORY_MAX_ITEMS = 256
+SHORT_HISTORY_TTL_SECONDS = 3600
+
+
+def _get_cached_candles(key, now):
+    with CACHE_LOCK:
+        expired = [cache_key for cache_key, (expires, _) in CANDLE_CACHE.items()
+                   if expires <= now]
+        for cache_key in expired:
+            CANDLE_CACHE.pop(cache_key, None)
+        cached = CANDLE_CACHE.get(key)
+        if cached is None:
+            return None
+        CANDLE_CACHE.move_to_end(key)
+        return cached[1]
+
+
+def _store_cached_candles(key, rows, expires_at):
+    with CACHE_LOCK:
+        CANDLE_CACHE.pop(key, None)
+        CANDLE_CACHE[key] = (expires_at, rows)
+        while len(CANDLE_CACHE) > CANDLE_CACHE_MAX_ITEMS:
+            CANDLE_CACHE.popitem(last=False)
+
+
+def _prune_short_history_requests(now):
+    expired = [symbol for symbol, requested_at in SHORT_HISTORY_REQUESTS.items()
+               if now - requested_at >= SHORT_HISTORY_TTL_SECONDS]
+    for symbol in expired:
+        SHORT_HISTORY_REQUESTS.pop(symbol, None)
+    while len(SHORT_HISTORY_REQUESTS) > SHORT_HISTORY_MAX_ITEMS:
+        SHORT_HISTORY_REQUESTS.pop(next(iter(SHORT_HISTORY_REQUESTS)), None)
 
 
 def get_client():
@@ -308,10 +344,9 @@ def get_candles(symbol, interval, count=240, deep=False):
     seconds = TIMEFRAMES[interval]
     key = (symbol, interval, count, bool(deep))
     now = time.time()
-    with CACHE_LOCK:
-        cached = CANDLE_CACHE.get(key)
-        if cached and cached[0] > now:
-            return cached[1]
+    cached_rows = _get_cached_candles(key, now)
+    if cached_rows is not None:
+        return cached_rows
     client = get_client()
     if seconds < 60:
         # Build short-timeframe candles only from actual Pocket Option live ticks.
@@ -326,9 +361,12 @@ def get_candles(symbol, interval, count=240, deep=False):
         if len(tick_rows or []) < 2:
             request_history = False
             with SHORT_HISTORY_LOCK:
+                _prune_short_history_requests(now)
                 last_attempt = SHORT_HISTORY_REQUESTS.get(symbol, 0)
                 if now - last_attempt >= 30:
+                    SHORT_HISTORY_REQUESTS.pop(symbol, None)
                     SHORT_HISTORY_REQUESTS[symbol] = now
+                    _prune_short_history_requests(now)
                     request_history = True
             if request_history:
                 try:
@@ -396,8 +434,7 @@ def get_candles(symbol, interval, count=240, deep=False):
             "Pocket Option пока не передал достаточно данных (" +
             str(len(result)) + " свечей). Ожидаем реальные котировки брокера."
         )
-    with CACHE_LOCK:
-        CANDLE_CACHE[key] = (now + (2 if seconds < 60 else 8), result)
+    _store_cached_candles(key, result, now + (2 if seconds < 60 else 8))
     return result
 
 
