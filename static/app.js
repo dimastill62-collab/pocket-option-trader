@@ -110,6 +110,13 @@ function drawChart(rows){
  $("candleCount").textContent=rows.length+" CANDLES";
 }
 function renderSignal(d){
+ d={...d};
+ if(activeMode==="safe"||activeMode==="sniper"){
+  const required=activeMode==="sniper"?92:85;
+  const score=Number(d.quality_score??d.qualityScore??d.strength??0);
+  const factors=Number(d.available_factors??d.availableFactors??0);
+  if(score<required||factors<40){d.signal="WAIT";d.modeGuardReason="Консервативный фильтр: требуется качество "+required+"/100 и не менее 40 доступных факторов."}
+ }
  renderProDetails(d);recordSignal(d);
  currentSignal=d;lastCandles=d.candles||[];
  const asset=assets.find(x=>x.symbol===selectedSymbol);
@@ -122,7 +129,7 @@ function renderSignal(d){
  $("sourceLabel").textContent="POCKET OPTION WEBSOCKET";
  $("updatedAt").textContent=new Date().toLocaleTimeString();
  $("signalWord").textContent=d.signal==="BUY"?"ВВЕРХ":d.signal==="SELL"?"ВНИЗ":"НЕТ СИГНАЛА";
- $("signalCaption").textContent=d.signal==="BUY"?"Направление цены вверх":d.signal==="SELL"?"Направление цены вниз":"Нет подтверждённого направления";
+ $("signalCaption").textContent=d.modeGuardReason|| (d.signal==="BUY"?"Направление цены вверх":d.signal==="SELL"?"Направление цены вниз":"Нет подтверждённого направления");
  $("signalState").textContent=d.signal==="BUY"?"UP":d.signal==="SELL"?"DOWN":"NO SIGNAL";
  $("signalArrow").textContent=d.signal==="BUY"?"↑":d.signal==="SELL"?"↓":"—";
  $("signalOrb").className="signal-orb "+d.signal.toLowerCase();
@@ -293,7 +300,10 @@ const MODE_COPY={
  pro:"AI PRO раскрывает доступные факторы, голоса индикаторов и причины BUY / SELL / WAIT.",
  mtf:"Сверка направлений по нескольким независимым таймфреймам. При конфликте или нехватке истории — WAIT.",
  scanner:"Последовательная проверка доступных Forex и OTC активов. Автоматическое открытие сделок отключено.",
- scalping:"Короткие интервалы 3–30 секунд и 1 минута. Используются только реальные брокерские данные; при их нехватке — WAIT.",
+ scalping:"Скальпинг: короткий интервал 3 секунды для быстрых наблюдений. Высокая волатильность и шум; сигнал не гарантирован.",
+ trend:"Тренд: рабочий интервал 5 минут для поиска устойчивого направления. Подтверждение тренда не означает прогноз результата.",
+ safe:"Безопасный: консервативный профиль на 15 минутах. Показывает направление только при строгом качестве данных и сильном подтверждении; иначе WAIT. Риска без потерь не существует.",
+ sniper:"Снайпер: редкие точечные сигналы на 1 минуте. Требует качества не ниже 92/100 и минимум 40 доступных факторов; иначе WAIT.",
  analytics:"Локальная история наблюдений текущей сессии. Статистика точности не заявляется без отдельного проверенного теста."
 };
 let activeMode="fast",signalHistory=[];
@@ -305,8 +315,9 @@ function setMode(mode){
   button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));
  });
  $("modeDescription").textContent=MODE_COPY[mode];
- if(mode==="scalping"&&TF_SECONDS[$("interval").value]>=60){$("interval").value="3s";loadDashboard();loadMTF();}
- const targets={mtf:"mtf",scanner:"scanner",analytics:"analytics",pro:"proDetails",fast:"terminal",scalping:"terminal"};
+ const presets={scalping:"3s",trend:"5m",safe:"15m",sniper:"1m"};
+ if(presets[mode]&&$("interval").value!==presets[mode]){$("interval").value=presets[mode];loadDashboard();loadMTF();}
+ const targets={mtf:"mtf",scanner:"scanner",analytics:"analytics",pro:"proDetails",fast:"terminal",scalping:"terminal",trend:"terminal",safe:"terminal",sniper:"terminal"};
  const target=$(targets[mode]||"terminal");
  if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
 }
