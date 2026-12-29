@@ -499,6 +499,17 @@ def analyze_rows(rows):
     macd_series = [x-y for x, y in zip(e12, e26)]
     macd_signal = ema_series(macd_series, 9)[-1]
     votes = int(result.get("buy_votes", 0)) - int(result.get("sell_votes", 0))
+    true_ranges = []
+    for index, candle in enumerate(rows):
+        high, low = float(candle["high"]), float(candle["low"])
+        previous_close = float(rows[index - 1]["close"]) if index else float(candle["close"])
+        true_ranges.append(max(high - low, abs(high - previous_close), abs(low - previous_close)))
+    atr14 = sum(true_ranges[-14:]) / min(14, len(true_ranges)) if true_ranges else None
+    last_price = closes[-1]
+    atr_percent = (atr14 / last_price * 100) if atr14 is not None and last_price else None
+    trend_state = "UP" if e9[-1] > e21[-1] and last_price > e50[-1] else (
+        "DOWN" if e9[-1] < e21[-1] and last_price < e50[-1] else "SIDEWAYS"
+    )
     reasons = [result.get("reason", "Нет подтверждения.")]
     reasons.append(
         "Факторы: " + str(result.get("available_factors", 0)) + "/50 доступны; " +
@@ -529,6 +540,8 @@ def analyze_rows(rows):
         "adx": result.get("adx"),
         "ema9": e9[-1], "ema21": e21[-1], "ema50": e50[-1],
         "macd": macd_series[-1], "macdSignal": macd_signal,
+        "atr14": atr14, "atrPercent": atr_percent,
+        "trendState": trend_state, "candleCount": len(rows),
         "reasons": reasons,
         "candleTime": result.get("candleTime")
     }
