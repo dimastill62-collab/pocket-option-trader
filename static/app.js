@@ -110,10 +110,13 @@ function drawChart(rows){
  $("candleCount").textContent=rows.length+" CANDLES";
 }
 function renderSignal(d){
+ renderProDetails(d);recordSignal(d);
  currentSignal=d;lastCandles=d.candles||[];
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
  $("assetSymbol").textContent=selectedSymbol+" · "+(asset?.assetType||"FOREX");
+ $("ticketPayout").textContent=d.payout!=null?String(d.payout)+"%":"Не получена";
+ $("ticketSession").textContent="Feed only · режим аккаунта не подтверждён";
  $("lastPrice").textContent=fmt(d.price);
  $("priceChange").textContent="POCKET OPTION QUOTE";
  $("sourceLabel").textContent="POCKET OPTION WEBSOCKET";
@@ -284,3 +287,69 @@ setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString(),1000);
 window.addEventListener("resize",()=>{if(lastCandles.length)drawChart(lastCandles)});
 window.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();$("assetSearch").focus()}});
 loadMarkets();
+
+const MODE_COPY={
+ fast:"Быстрое направление по текущему активу и выбранному таймфрейму.",
+ pro:"AI PRO раскрывает доступные факторы, голоса индикаторов и причины BUY / SELL / WAIT.",
+ mtf:"Сверка направлений по нескольким независимым таймфреймам. При конфликте или нехватке истории — WAIT.",
+ scanner:"Последовательная проверка доступных Forex и OTC активов. Автоматическое открытие сделок отключено.",
+ scalping:"Короткие интервалы 3–30 секунд и 1 минута. Используются только реальные брокерские данные; при их нехватке — WAIT.",
+ analytics:"Локальная история наблюдений текущей сессии. Статистика точности не заявляется без отдельного проверенного теста."
+};
+let activeMode="fast",signalHistory=[];
+function setMode(mode){
+ if(!MODE_COPY[mode])return;
+ activeMode=mode;document.body.dataset.mode=mode;
+ document.querySelectorAll(".mode-tab").forEach(button=>{
+  const active=button.dataset.mode===mode;
+  button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));
+ });
+ $("modeDescription").textContent=MODE_COPY[mode];
+ if(mode==="scalping"&&TF_SECONDS[$("interval").value]>=60){$("interval").value="3s";loadDashboard();loadMTF();}
+ const targets={mtf:"mtf",scanner:"scanner",analytics:"analytics",pro:"proDetails",fast:"terminal",scalping:"terminal"};
+ const target=$(targets[mode]||"terminal");
+ if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function renderProDetails(d){
+ const reasons=Array.isArray(d.reasons)?d.reasons:[];
+ const factors=Array.isArray(d.factors)?d.factors:[];
+ $("proFactorCount").textContent=(d.available_factors??d.availableFactors??factors.length??0)+" / 50 ФАКТОРОВ";
+ $("proSummary").textContent="Решение: "+(d.signal||"WAIT")+" · сила: "+(d.strength??0)+"/100 · BUY: "+(d.buy_votes??d.buyVotes??"—")+" · SELL: "+(d.sell_votes??d.sellVotes??"—")+". Сила индикаторного согласия не является вероятностью выигрыша.";
+ $("proReasons").innerHTML="";
+ (reasons.length?reasons:["Нет подтверждённых причин — ожидание данных или сигнала."]).slice(0,12).forEach(reason=>{
+  const item=document.createElement("span");item.className="pro-reason";item.textContent=String(reason);$("proReasons").appendChild(item);
+ });
+ $("proFactors").innerHTML="";
+ factors.slice(0,50).forEach(factor=>{
+  const item=document.createElement("div");item.className="pro-factor";
+  const name=document.createElement("span");name.textContent=factor.name||factor.label||factor.id||"Фактор";
+  const value=document.createElement("b");value.textContent=factor.signal||factor.vote||factor.value||"—";
+  item.append(name,value);$("proFactors").appendChild(item);
+ });
+}
+function recordSignal(d){
+ const stamp=d.candleTime||d.candle_time||d.updatedAt||d.updated_at||"";
+ const key=[selectedSymbol,$("interval").value,d.signal,stamp].join("|");
+ if(signalHistory.length&&signalHistory[0].key===key)return;
+ signalHistory.unshift({key,symbol:selectedSymbol,interval:$("interval").value,signal:d.signal||"WAIT",strength:d.strength??0,time:new Date().toLocaleTimeString()});
+ signalHistory=signalHistory.slice(0,100);
+ renderHistory();
+}
+function renderHistory(){
+ const counts={BUY:0,SELL:0,WAIT:0};
+ signalHistory.forEach(row=>counts[row.signal]=(counts[row.signal]||0)+1);
+ $("historyTotal").textContent=signalHistory.length;$("historyBuy").textContent=counts.BUY;$("historySell").textContent=counts.SELL;$("historyWait").textContent=counts.WAIT;
+ const list=$("historyList");list.innerHTML="";
+ if(!signalHistory.length){list.innerHTML='<div class="list-placeholder">История появится после получения сигналов.</div>';return;}
+ signalHistory.forEach(row=>{
+  const item=document.createElement("div");item.className="history-row";
+  const symbol=document.createElement("b");symbol.textContent=row.symbol;
+  const side=document.createElement("span");side.className="history-side "+row.signal.toLowerCase();side.textContent=row.signal;
+  const strength=document.createElement("span");strength.textContent=row.strength+"/100";
+  const time=document.createElement("small");time.textContent=row.time+" · "+row.interval;
+  item.append(symbol,side,strength,time);list.appendChild(item);
+ });
+}
+document.querySelectorAll(".mode-tab").forEach(button=>button.addEventListener("click",()=>setMode(button.dataset.mode)));
+
+setMode("fast");
