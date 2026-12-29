@@ -162,6 +162,16 @@ class DemoAutoAgent:
             weights = range(1, len(part) + 1)
             return sum(v * w for v, w in zip(part, weights)) / sum(weights)
 
+        def wma_series(values, period):
+            """Linear-time rolling WMA series with a partial warm-up window."""
+            out = []
+            for index in range(len(values)):
+                part = values[max(0, index - period + 1):index + 1]
+                weight_total = len(part) * (len(part) + 1) / 2.0
+                out.append(sum(value * weight for value, weight in
+                               zip(part, range(1, len(part) + 1))) / weight_total)
+            return out
+
         def ema_series(values, period):
             alpha = 2.0 / (period + 1.0)
             out, current = [], None
@@ -198,6 +208,11 @@ class DemoAutoAgent:
         e20_3 = ema_series(e20_2, 20)
         dema20 = 2.0 * e20[-1] - e20_2[-1]
         tema20 = 3.0 * e20[-1] - 3.0 * e20_2[-1] + e20_3[-1]
+        # Standard Hull MA(20): WMA(2*WMA(10)-WMA(20), sqrt(20)).
+        wma10_series, wma20_series = wma_series(closes, 10), wma_series(closes, 20)
+        hma_raw = [2.0 * fast - slow for fast, slow in zip(wma10_series, wma20_series)]
+        hma_values = wma_series(hma_raw, 4)
+        hma_vote = direction(hma_values[-1], hma_values[-2])
 
         macd_line = [a - b for a, b in zip(e12, e26)]
         macd_signal = ema_series(macd_line, 9)
@@ -483,10 +498,7 @@ class DemoAutoAgent:
             direction(mean(closes, 20), mean(closes, 50)),                 # 1 SMA
             direction(e9[-1], e21[-1]),                                    # 2 EMA
             direction(wma(closes, 20), wma(closes, 50)),                    # 3 WMA
-            direction(wma([2*wma(closes[:j+1], 8)-wma(closes[:j+1], 16)
-                           for j in range(n)], 4),
-                      wma([2*wma(closes[:j+1], 16)-wma(closes[:j+1], 32)
-                           for j in range(n)], 6)),                       # 4 HMA proxy
+            hma_vote,                                                   # 4 Hull Moving Average
             direction(
                 safe_div(sum(closes[j] * volumes[j] for j in range(n-20, n)), sum(volumes[-20:])),
                 safe_div(sum(closes[j] * volumes[j] for j in range(n-50, n)), sum(volumes[-50:]))
@@ -532,7 +544,7 @@ class DemoAutoAgent:
             1 if bullish_fvg else -1 if bearish_fvg else 0,                # 50 Fair Value Gap
         ]
 
-        factor_names = ["SMA (20/50)","EMA (9/21)","WMA (20/50)","HMA proxy","VWMA","DEMA","TEMA","MACD histogram","ADX / DI","Aroon","Ichimoku Cloud","Parabolic SAR","RSI (14)","Stochastic","Stochastic RSI","CCI","Williams %R","ROC (10)","Momentum (10)","MFI","Ultimate Oscillator","TRIX","PPO","Awesome Oscillator","Bollinger %B","ATR impulse","Keltner Channel","Donchian Channel","StdDev expansion","Chaikin Volatility","Historical Volatility","Bollinger Bandwidth","OBV","VWAP","Accumulation / Distribution","Chaikin Money Flow","Force Index","Ease of Movement","Volume Oscillator","Volume ROC","Fibonacci 61.8%","Pivot Points","Support / Resistance","Fractals","ZigZag","Supertrend","Heikin-Ashi","Engulfing","Pin Bar","Fair Value Gap"]
+        factor_names = ["SMA (20/50)","EMA (9/21)","WMA (20/50)","Hull Moving Average","VWMA","DEMA","TEMA","MACD histogram","ADX / DI","Aroon","Ichimoku Cloud","Parabolic SAR","RSI (14)","Stochastic","Stochastic RSI","CCI","Williams %R","ROC (10)","Momentum (10)","MFI","Ultimate Oscillator","TRIX","PPO","Awesome Oscillator","Bollinger %B","ATR impulse","Keltner Channel","Donchian Channel","StdDev expansion","Chaikin Volatility","Historical Volatility","Bollinger Bandwidth","OBV","VWAP","Accumulation / Distribution","Chaikin Money Flow","Force Index","Ease of Movement","Volume Oscillator","Volume ROC","Fibonacci 61.8%","Pivot Points","Support / Resistance","Fractals","ZigZag","Supertrend","Heikin-Ashi","Engulfing","Pin Bar","Fair Value Gap"]
         factor_details = [
             {"id": index + 1, "name": name,
              "vote": "BUY" if vote == 1 else "SELL" if vote == -1 else "NEUTRAL" if vote == 0 else "UNAVAILABLE"}
