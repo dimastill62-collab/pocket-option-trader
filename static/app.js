@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 let assets = [], selectedSymbol = "", busy = false, lastCandles = [], currentSignal = null, liveSource = null, liveKey = "";
-const TF_SECONDS = {"3s":3,"5s":5,"10s":10,"15s":15,"30s":30,"1m":60,"2m":120,"3m":180,"5m":300,"10m":600,"15m":900,"20m":1200,"30m":1800,"1h":3600,"2h":7200,"3h":10800,"4h":14400,"5h":18000};
+const TF_SECONDS = {"5s":5,"10s":10,"15s":15,"30s":30,"1m":60,"2m":120,"3m":180,"5m":300,"10m":600,"15m":900,"20m":1200,"30m":1800,"1h":3600,"2h":7200,"3h":10800,"4h":14400,"5h":18000};
 const fmt = n => Number(n).toLocaleString("en-US",{maximumFractionDigits:6});
 const timeFmt = t => new Date(Number(t)*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:TF_SECONDS[$("interval").value]<60?"2-digit":undefined});
 async function api(url){
@@ -63,7 +63,7 @@ function renderAssets(){
  });
 }
 function selectAsset(symbol){
- selectedSymbol=symbol;renderAssets();loadDashboard();loadMTF();
+ selectedSymbol=symbol;renderAssets();loadDashboard();
 }
 async function loadMarkets(refresh=false){
  $("assetCount").textContent="…";$("assetList").innerHTML='<div class="list-placeholder">Подключение к брокеру…</div>';
@@ -74,7 +74,7 @@ async function loadMarkets(refresh=false){
   setConnection(true,"TradingView Forex + Pocket Option OTC");
   if(!assets.length)throw new Error("Каталог Forex TradingView / Pocket Option пуст.");
   if(!selectedSymbol||!assets.some(x=>x.symbol===selectedSymbol))selectedSymbol=assets[0].symbol;
-  renderAssets();await loadDashboard();loadMTF();
+  renderAssets();await loadDashboard();
  }catch(e){
   setConnection(false,"Ошибка WebSocket / guest demo");
   $("assetCount").textContent="—";$("assetList").innerHTML="";
@@ -191,103 +191,12 @@ async function loadDashboard(){
 }
 
 
-async function loadMTF(){
- if(!selectedSymbol)return;
- const box=$("mtfResults"),button=$("mtfRefresh");
- if(button)button.disabled=true;
- box.innerHTML='<div class="list-placeholder">Сравниваем закрытые свечи 3s · 5s · 15s · 30s…</div>';
- try{
-  const d=await api("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:"3s,5s,15s,30s"}));
-  $("mtfDecision").textContent=d.signal||"WAIT";
-  $("mtfDecision").className="mtf-"+String(d.signal||"WAIT").toLowerCase();
-  $("mtfReady").textContent=(d.readyCount??0)+" / "+(d.requestedTimeframes||[]).length;
-  $("mtfConflict").textContent=d.conflict?"YES":"NO";
-  $("mtfNote").textContent=d.note||"";
-  box.innerHTML="";
-  (d.results||[]).forEach(x=>{
-   const card=document.createElement("div");card.className="mtf-card";
-   const head=document.createElement("div");head.className="mtf-card-head";
-   const tf=document.createElement("b");tf.textContent=x.timeframe;
-   const sig=document.createElement("span");sig.className="mtf-"+String(x.signal||"WAIT").toLowerCase();sig.textContent=x.status==="ready"?x.signal:"NO DATA";
-   head.append(tf,sig);
-   const detail=document.createElement("div");detail.className="mtf-card-detail";
-   detail.textContent=x.status==="ready"?"Strength "+x.strength+"/100 · BUY "+x.buyVotes+" · SELL "+x.sellVotes:x.error||"Недостаточно данных";
-   card.append(head,detail);box.appendChild(card);
-  });
- }catch(e){
-  $("mtfDecision").textContent="WAIT";$("mtfReady").textContent="0 / 4";$("mtfConflict").textContent="—";
-  box.innerHTML="";const msg=document.createElement("div");msg.className="list-placeholder";msg.textContent=e.message;box.appendChild(msg);
- }finally{if(button)button.disabled=false}
-}
-
-async function scan(){
- const b=$("scanButton"),interval=$("interval").value;
- b.disabled=true;
- const all=[];
- let offset=0,total=assets.length,buy=0,sell=0,wait=0,noData=0;
- $("scanResults").innerHTML='<div class="list-placeholder">Сканируем Forex и OTC-рынки…</div>';
- const meta=$("scanMeta");
- try{
-  do{
-   b.textContent="SCANNING "+Math.min(offset+1,total||119)+"/"+(total||"…");
-   let d;
-   try{
-    d=await scanPage("/api/scan?interval="+encodeURIComponent(interval)+"&offset="+offset+"&limit=2");
-   }catch(pageError){
-    const failed=assets[offset];
-    if(!failed)throw pageError;
-    all.push({symbol:failed.symbol,name:failed.name,signal:"NO_DATA",strength:0,error:pageError.message});
-    noData++;offset++;
-    $("scanBuy").textContent=buy;$("scanSell").textContent=sell;$("scanTotal").textContent=all.length;
-    if(meta)meta.textContent="Проверено "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · пропущен медленный рынок "+failed.symbol+" · "+interval;
-    $("scanResults").innerHTML='<div class="list-placeholder">Проверено '+all.length+' из '+total+' рынков… Медленный актив пропущен, сканирование продолжается.</div>';
-    continue;
-   }
-   total=d.total??total;
-   all.push(...(d.results||[]));
-   buy+=d.buy||0;sell+=d.sell||0;wait+=d.wait||0;noData+=d.no_data||0;
-   offset=d.next_offset??(offset+(d.results||[]).length);
-   $("scanBuy").textContent=buy;$("scanSell").textContent=sell;$("scanTotal").textContent=all.length;
-   if(meta)meta.textContent="Проверено "+all.length+" / "+total+" · WAIT "+wait+" · NO DATA "+noData+" · "+interval;
-   $("scanResults").innerHTML='<div class="list-placeholder">Проверено '+all.length+' из '+total+' рынков…</div>';
-   if(!(d.results||[]).length)break;
-  }while(offset<total);
-  const directional=all.filter(x=>x.signal==="BUY"||x.signal==="SELL");
-  directional.sort((a,b)=>(b.strength||0)-(a.strength||0));
-  $("scanResults").innerHTML="";
-  directional.forEach(x=>{
-   const row=document.createElement("div");row.className="scan-row";
-   const n=document.createElement("div"),s=document.createElement("strong"),sub=document.createElement("small");
-   s.textContent=x.name||x.symbol;sub.textContent=x.symbol;n.append(s,sub);
-   const side=document.createElement("span");side.className="scan-side "+String(x.signal).toLowerCase();side.textContent=x.signal==="BUY"?"↑ ВВЕРХ":"↓ ВНИЗ";
-   const conf=document.createElement("span");conf.className="scan-conf";
-   conf.textContent=(x.strength!=null?x.strength+"/100":"—");
-   const detail=document.createElement("small");detail.className="scan-detail";
-   detail.textContent="BUY "+(x.buy_votes??"—")+" · SELL "+(x.sell_votes??"—")+" / 50 факторов · сила сигнала";
-   row.append(n,side,conf,detail);row.addEventListener("click",()=>selectAsset(x.symbol));$("scanResults").appendChild(row);
-  });
-  if(!directional.length)$("scanResults").textContent="Пока нет подтверждённых сигналов вверх или вниз.";
-  const waitRows=all.filter(x=>x.signal==="WAIT");
-  const noDataRows=all.filter(x=>x.signal==="NO_DATA");
-  const scoreCounts={};
-  waitRows.forEach(x=>{const k=String(x.score??0);scoreCounts[k]=(scoreCounts[k]||0)+1});
-  const scoreText=Object.entries(scoreCounts).sort((a,b)=>Number(a[0])-Number(b[0])).map(([k,v])=>k+":"+v).join(" ");
-  const examples=waitRows.slice().sort((a,b)=>Math.max(b.buy_votes||0,b.sell_votes||0)-Math.max(a.buy_votes||0,a.sell_votes||0)).slice(0,4)
-    .map(x=>(x.symbol||x.name)+" BUY "+(x.buy_votes??0)+"/50 · SELL "+(x.sell_votes??0)+"/50"+(x.indicator_buy_votes!=null?" · IND "+x.indicator_buy_votes+"/"+x.indicator_sell_votes+" · TA "+x.ta_buy_votes+"/"+x.ta_sell_votes:"")).join(" · ");
-  const errors=noDataRows.slice(0,3).map(x=>(x.symbol||"")+": "+(x.error||"нет данных")).join(" · ");
-  if(meta)meta.textContent="Готово: "+all.length+" проверено · сигналов вверх: "+buy+" · вниз: "+sell+" · "+interval+". Публикуются только подтверждённые направления.";
-
- }catch(e){
-  $("scanResults").textContent="Ошибка сканирования после "+all.length+" активов: "+e.message;
-  if(meta)meta.textContent="Сканирование прервано на "+all.length+" / "+(total||"неизвестно");
- }finally{b.disabled=false;b.textContent="SCAN ALL ↗"}
-}
 $("assetSearch").addEventListener("input",renderAssets);
-$("interval").addEventListener("change",()=>{loadDashboard();loadMTF()});
+$("interval").addEventListener("change",loadDashboard);
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",loadDashboard);
-$("scanButton").addEventListener("click",scan);
-$("mtfRefresh").addEventListener("click",loadMTF);
+
+
 $("clock").textContent=new Date().toLocaleTimeString();
 setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString(),1000);
 
@@ -315,9 +224,9 @@ function setMode(mode){
   button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));
  });
  $("modeDescription").textContent=MODE_COPY[mode];
- const presets={scalping:"3s",trend:"30s",safe:"30s",sniper:"5s"};
- if(presets[mode]&&$("interval").value!==presets[mode]){$("interval").value=presets[mode];loadDashboard();loadMTF();}
- const targets={mtf:"mtf",scanner:"scanner",analytics:"analytics",pro:"proDetails",fast:"terminal",scalping:"terminal",trend:"terminal",safe:"terminal",sniper:"terminal"};
+ const presets={scalping:"5s",trend:"30s",safe:"30s",sniper:"5s"};
+ if(presets[mode]&&$("interval").value!==presets[mode]){$("interval").value=presets[mode];loadDashboard();}
+ const targets={scalping:"terminal",trend:"terminal",safe:"terminal",sniper:"terminal"};
  const target=$(targets[mode]||"terminal");
  if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
 }
@@ -363,4 +272,4 @@ function renderHistory(){
 }
 document.querySelectorAll(".mode-tab").forEach(button=>button.addEventListener("click",()=>setMode(button.dataset.mode)));
 
-setMode("fast");
+setMode("scalping");
