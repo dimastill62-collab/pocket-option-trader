@@ -48,9 +48,11 @@ This is an unofficial independent analytics tool and is not affiliated with Pock
 
 
 ## Runtime memory controls
-- Candle response cache is TTL-based and capped at 64 most-recent entries.
+- Candle response cache is TTL-based and capped at 32 most-recent entries.
 - Short-history retry bookkeeping expires after one hour and is capped at 256 symbols.
-- The broker WebSocket keeps up to 32 recently used per-symbol tick buffers (5,000 real ticks each) and 48 per-symbol/period candle-history buffers (up to 5,000 candles each). Old inactive buffers are evicted first; live quote collection and candle depth for active symbols are unchanged.
+- The broker WebSocket keeps up to 12 recently used per-symbol tick buffers (5,000 real ticks each) and 8 per-symbol/period candle-history buffers (up to 3,200 candles each). Old inactive buffers are evicted first; the active symbol retains full tick resolution.
 - Subscription bookkeeping is capped at 96 recent symbol/period entries.
+- Historical tick rows are merged chronologically with live ticks; the bounded tick cache is explicitly initialized and does not rely on an unbounded per-symbol defaultdict.
+- `/api/runtime` reports process RSS (when procfs is available) and cache occupancy without exposing credentials.
 - The unused order-capable `BinaryOptionsToolsV2` package is not installed in the read-only web runtime; the app uses its dedicated read-only WebSocket client.
 - These limits prevent unbounded growth, but actual RAM usage still needs measurement on the target host under live-feed load.
