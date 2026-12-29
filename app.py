@@ -471,9 +471,9 @@ def get_candles(symbol, interval, count=240, deep=False):
         # 3h–5h validation needs at least ~135 aggregated candles so the
         # out-of-sample window can contain 30 resolved entries. 9,000 M5
         # candles provide 150 complete 5h bars while keeping memory bounded.
-        history_cap = 9000 if seconds >= 10800 else 3200
+        history_cap = 12000 if deep and seconds >= 7200 else 3200
         base_count = min(history_cap, max(count * (seconds // base_period + 3), 240))
-        fetch_deep = bool(deep or seconds >= 10800)
+        fetch_deep = bool(deep or seconds >= 7200)
         # Use the same authenticated, read-only Pocket Option market socket as
         # the live chart. Signal generation uses the read-only broker candle feed.
         raw = get_client().candles(symbol, base_period, base_count, deep=fetch_deep)
@@ -973,7 +973,7 @@ def validate_api():
             }), 503
 
         seconds = TIMEFRAMES[interval]
-        rows = get_candles(symbol, interval, 1600)
+        rows = get_candles(symbol, interval, 1600, deep=(seconds >= 7200))
         now = time.time()
         closed = contiguous_candle_suffix(
             [row for row in rows if int(row["time"]) + seconds <= now], seconds
