@@ -12,7 +12,7 @@ Independent, read-only analytics terminal for Pocket Option market data.
 - 50-factor technical confluence engine; its strength score is not a win probability.
 - Four user-facing analysis modes: Scalping, Trend, Safe, and Sniper. Each mode applies its own minimum signal-quality and available-factor thresholds; insufficient evidence returns WAIT.
 - Read-only endpoints: `/api/health`, `/api/bootstrap`, `/api/candles`, `/api/stream`, `/api/analyze`, `/api/scan`, `/api/mtf`.
-- No automated order execution. BUY/SELL/WAIT are analytical directions only.
+- The web terminal exposes read-only market-data and analysis routes only. The legacy demo-agent module is not instantiated or exposed by the web app; BUY/SELL/WAIT are analytical directions only.
 
 ## Pocket Option session configuration
 The connector requires a private browser session from the user's own Pocket Option account. Never commit credentials or paste them into chat.
@@ -23,7 +23,7 @@ The connector requires a private browser session from the user's own Pocket Opti
 4. If the raw session value is used, also set `POCKET_OPTION_UID` to the matching UID from that same AUTH payload.
 5. Redeploy and check `/api/health`.
 
-Do not substitute `ci_session`, `po_uiid`, a TradingView session, or another broker's credentials. The app must report disconnected when broker authentication is not confirmed.
+Do not substitute `ci_session`, `po_uiid`, a TradingView session, or another broker's credentials. A market feed may be available before the account AUTH acknowledgement arrives; the UI therefore keeps account mode marked unverified unless the broker explicitly confirms it.
 
 ## Deployment
 - Render Blueprint configuration is in `render.yaml` (Frankfurt, Free plan). The currently connected Render workspace is billing-suspended, so that deployment path is blocked.
