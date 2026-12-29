@@ -9,6 +9,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from flask import Flask, jsonify, render_template, request, Response
 
+from signal_outcomes import SignalOutcomeTracker
+
 app = Flask(__name__)
 
 # Pocket Option integration: read-only market data and directional signals only.
@@ -33,6 +35,8 @@ SHORT_HISTORY_LOCK = threading.Lock()
 SHORT_HISTORY_REQUESTS = {}
 SHORT_HISTORY_MAX_ITEMS = 256
 SHORT_HISTORY_TTL_SECONDS = 3600
+# Outcome statistics are explicitly process-local and bounded; restarts reset them.
+OUTCOME_TRACKER = SignalOutcomeTracker()
 
 
 def _get_cached_candles(key, now):
@@ -748,6 +752,10 @@ def stream_api():
                         payload["price"] = live_price
                         payload["candles"] = chart_rows
                         payload["payout"] = None
+                        payload["outcomes"] = OUTCOME_TRACKER.observe(
+                            symbol, interval, seconds,
+                            payload.get("signal", "WAIT"), closed_rows, now=now
+                        )
                     else:
                         payload.update({
                             "signal": "WAIT", "strength": 0, "rsi": None,
@@ -785,8 +793,15 @@ def analyze_api():
         market_info = next((x for x in markets() if x["symbol"] == symbol), None)
         if market_info is None:
             raise ValueError("Актив отсутствует в каталоге Forex/OTC Pocket Option.")
+        if interval not in TIMEFRAMES:
+            raise ValueError("Неподдерживаемый таймфрейм.")
         rows = get_candles(symbol, interval, 240)
-        result = analyze_rows(rows)
+        seconds = TIMEFRAMES[interval]
+        closed_rows = [row for row in rows if int(row["time"]) + seconds <= time.time()]
+        result = analyze_rows(closed_rows)
+        result["outcomes"] = OUTCOME_TRACKER.observe(
+            symbol, interval, seconds, result.get("signal", "WAIT"), closed_rows
+        )
         result.update({
             "symbol": symbol, "interval": interval, "candles": rows[-100:],
             "provider": "Pocket Option WebSocket",
@@ -801,6 +816,20 @@ def analyze_api():
         return jsonify(result)
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 400
+
+
+@app.get("/api/outcomes")
+def outcomes_api():
+    """Return observed signal outcomes from actual completed broker candles."""
+    symbol = request.args.get("symbol", "").strip() or None
+    interval = request.args.get("interval", "").strip() or None
+    if interval and interval not in TIMEFRAMES:
+        return jsonify({"error": "Неподдерживаемый таймфрейм."}), 400
+    try:
+        limit = min(100, max(0, int(request.args.get("limit", 20))))
+        return jsonify(OUTCOME_TRACKER.summary(symbol, interval, limit=limit))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Некорректный limit."}), 400
 
 
 @app.get("/api/mtf")
