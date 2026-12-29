@@ -333,6 +333,10 @@ class PocketOptionWebSocketClient:
                             t /= 1000
                         if p > 0 and t > 0:
                             key = self.normalize_symbol(symbol)
+                            if not hasattr(self, "last_quote_by_symbol"):
+                                self.last_quote_by_symbol = OrderedDict()
+                            if not hasattr(self, "last_quote_at"):
+                                self.last_quote_at = 0.0
                             with self.lock:
                                 tick_buffer = self._ticks.get(key)
                                 if tick_buffer is None:
