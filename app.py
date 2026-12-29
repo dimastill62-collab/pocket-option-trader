@@ -525,7 +525,8 @@ def analyze_rows(rows):
         high, low = float(candle["high"]), float(candle["low"])
         previous_close = float(rows[index - 1]["close"]) if index else float(candle["close"])
         true_ranges.append(max(high - low, abs(high - previous_close), abs(low - previous_close)))
-    atr14 = sum(true_ranges[-14:]) / min(14, len(true_ranges)) if true_ranges else None
+    # Keep terminal volatility metrics consistent with the engine's Wilder ATR(14).
+    atr14 = float(result.get("atr")) if result.get("atr") is not None else None
     last_price = closes[-1]
     atr_percent = (atr14 / last_price * 100) if atr14 is not None and last_price else None
     trend_tolerance = max(abs(last_price) * 1e-8, 1e-12)
