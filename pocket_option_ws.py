@@ -74,6 +74,8 @@ class PocketOptionWebSocketClient:
         self.feed_ready = False
         self.demo_confirmed = False
         self.last_message_at = 0.0
+        self.last_quote_at = 0.0
+        self.last_quote_by_symbol = OrderedDict()
         self.last_error = None
         self.pending_binary = None
         self.assets = []
@@ -339,6 +341,10 @@ class PocketOptionWebSocketClient:
                                 tick_buffer.append((t, p))
                                 _touch_lru(self._ticks, key)
                                 _trim_lru(self._ticks, self.TICK_BUFFER_MAX_SYMBOLS)
+                                self.last_quote_at = t
+                                self.last_quote_by_symbol.pop(key, None)
+                                self.last_quote_by_symbol[key] = t
+                                _trim_lru(self.last_quote_by_symbol, self.TICK_BUFFER_MAX_SYMBOLS)
                             parsed += 1
                 except (TypeError, ValueError):
                     pass
@@ -585,6 +591,31 @@ class PocketOptionWebSocketClient:
             _touch_lru(self._ticks, key)
             safe_limit = max(0, min(int(limit), self.TICK_BUFFER_MAX_PER_SYMBOL))
             return list(rows)[-safe_limit:] if safe_limit else []
+
+    def latest_tick(self, symbol, max_age=30):
+        """Return the latest broker tick only while its broker timestamp is fresh."""
+        rows = self.ticks_for(symbol, limit=1)
+        if not rows:
+            return None
+        stamp, price = rows[-1]
+        age = max(0.0, time.time() - float(stamp))
+        if age > float(max_age):
+            return None
+        return {"time": float(stamp), "price": float(price), "ageSeconds": round(age, 2)}
+
+    def quote_status(self, max_age=30):
+        now = time.time()
+        with self.lock:
+            recent = {
+                symbol: stamp for symbol, stamp in self.last_quote_by_symbol.items()
+                if 0 <= now - float(stamp) <= float(max_age)
+            }
+            last_quote_at = self.last_quote_at
+        return {
+            "ready": bool(recent),
+            "lastQuoteAt": last_quote_at or None,
+            "freshSymbols": len(recent),
+        }
 
     def candles_for(self, symbol, period=60, limit=1000):
         key = (self.normalize_symbol(symbol), int(period))
