@@ -1,3 +1,4 @@
+import time
 import unittest
 from unittest.mock import patch
 
@@ -20,7 +21,7 @@ class _FakeQuoteClient:
 class FreshQuoteGateTests(unittest.TestCase):
     def test_fresh_quote_gate_refreshes_selected_symbol_subscription(self):
         client = _FakeQuoteClient({
-            "time": 1_800_000_000.0, "price": 1.08, "ageSeconds": 0.2
+            "time": time.time() - 0.2, "price": 1.08, "ageSeconds": 0.2
         })
         with patch.object(app_module, "get_client", return_value=client):
             result = app_module.get_fresh_quote("EURUSD", max_age=30)
@@ -31,6 +32,26 @@ class FreshQuoteGateTests(unittest.TestCase):
         client = _FakeQuoteClient(None)
         with patch.object(app_module, "get_client", return_value=client):
             self.assertIsNone(app_module.get_fresh_quote("EURUSD", max_age=30))
+
+    def test_analyze_endpoint_returns_wait_when_quote_is_stale(self):
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), \\
+             patch.object(app_module, "get_fresh_quote", return_value=None):
+            response = app_module.app.test_client().get(
+                "/api/analyze?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json()["signal"], "WAIT")
+        self.assertFalse(response.get_json()["quoteReady"])
+
+    def test_mtf_endpoint_returns_wait_when_quote_is_stale(self):
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), \\
+             patch.object(app_module, "get_fresh_quote", return_value=None):
+            response = app_module.app.test_client().get(
+                "/api/mtf?symbol=EURUSD&timeframes=1m,5m"
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json()["signal"], "WAIT")
+        self.assertFalse(response.get_json()["quoteReady"])
 
     def test_client_without_fresh_tick_api_is_not_treated_as_live(self):
         class LegacyClient:
