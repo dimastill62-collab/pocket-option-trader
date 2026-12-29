@@ -42,6 +42,16 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(result["status"], "INSUFFICIENT_SAMPLE")
         self.assertIsNone(result["win_rate"])
 
+    def test_result_exposes_resolved_trade_count_for_ui(self):
+        rows = self.make_rows(240)
+
+        def consistent_buy(prefix):
+            return {"signal": "BUY", "quality_score": 99, "available_factors": 50}
+
+        result = walk_forward_validate(rows, consistent_buy, timeframe="1m")
+        self.assertEqual(result["resolved_trades"], result["wins"] + result["losses"])
+        self.assertEqual(result["sample_count"], result["resolved_trades"] + result["draws"])
+
     def test_out_of_sample_percentage_is_hidden_below_minimum_sample(self):
         rows = self.make_rows(130)
 
