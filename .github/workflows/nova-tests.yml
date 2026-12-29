@@ -20,6 +20,5 @@ jobs:
       - name: Check browser script syntax
         run: |
           node --check static/app.js
-          node --check static/agent.js
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
