@@ -42,6 +42,17 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(result["status"], "INSUFFICIENT_SAMPLE")
         self.assertIsNone(result["win_rate"])
 
+    def test_out_of_sample_percentage_is_hidden_below_minimum_sample(self):
+        rows = self.make_rows(130)
+
+        def consistent_buy(prefix):
+            return {"signal": "BUY", "quality_score": 99}
+
+        result = walk_forward_validate(rows, consistent_buy, timeframe="1m")
+        self.assertEqual(result["status"], "INSUFFICIENT_SAMPLE")
+        self.assertLess(result["wins"] + result["losses"], 30)
+        self.assertIsNone(result["win_rate"])
+
     def test_backtest_respects_timeframe_cooldown(self):
         rows = self.make_rows()
 
