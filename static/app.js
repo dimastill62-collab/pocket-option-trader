@@ -60,12 +60,19 @@ async function scanPage(url){
  }
  throw new Error("Рынок пропущен после ожидания: "+(lastError?.name==="AbortError"?"тайм-аут 65 секунд":(lastError?.message||"ошибка сети")));
 }
-function setConnection(ok, detail){
- $("connectionDot").classList.toggle("ok",!!ok);
- $("connectionText").textContent=ok?"Подключено":"Нет соединения";
+function setConnection(ok, detail, state){
+ const status=state||(ok?"connected":"offline");
+ const connected=status==="connected";
+ $("connectionDot").classList.toggle("ok",connected);
+ $("connectionText").textContent=connected?"Котировки идут":status==="waiting"?"Ожидание котировок":status==="checking"?"Проверка потока":"Нет соединения";
  $("connectionDetail").textContent=detail||"Pocket Option · read-only feed";
  const live=$("liveStatus");
- if(live){live.classList.toggle("ok",!!ok);live.classList.toggle("offline",!ok);live.lastChild.textContent=ok?" FEED CONNECTED":" FEED OFFLINE";}
+ if(live){
+  live.classList.toggle("ok",connected);
+  live.classList.toggle("offline",status==="offline");
+  live.classList.toggle("checking",status==="checking"||status==="waiting");
+  live.lastChild.textContent=connected?" FEED CONNECTED":status==="waiting"?" FEED WAITING":status==="checking"?" FEED CHECKING":" FEED OFFLINE";
+ }
 }
 function renderAssets(){
  renderQuickAssets();
@@ -92,7 +99,7 @@ async function loadMarkets(refresh=false){
   const d=await api("/api/bootstrap"+(refresh?"?refresh=1":""));
   assets=d.symbols||[];
   $("assetCount").textContent=assets.length;
-  setConnection(true,"Pocket Option · каталог и поток");
+  setConnection(true,"Каталог получен · проверяем реальные тики", "checking");
   if(!assets.length)throw new Error("Каталог Forex TradingView / Pocket Option пуст.");
   if(!selectedSymbol||!assets.some(x=>x.symbol===selectedSymbol))selectedSymbol=assets[0].symbol;
   renderAssets();await loadDashboard();
@@ -242,12 +249,14 @@ async function loadDashboard(){
  $("signalState").textContent="CONNECTING";
  const source=new EventSource("/api/stream?"+new URLSearchParams({symbol:selectedSymbol,interval:$("interval").value}));
  liveSource=source;
- source.onopen=()=>setConnection(true,"Pocket Option · live candle stream");
+ source.onopen=()=>setConnection(true,"Поток открыт · проверяем свежесть котировки", "checking");
  source.onmessage=event=>{
   try{
    const d=JSON.parse(event.data);
    if(d.error)throw new Error(d.error);
+   if(!Number.isFinite(Number(d.quoteTimestamp))||Date.now()/1000-Number(d.quoteTimestamp)>30)throw new Error("Нет свежей котировки выбранного актива");
    renderSignal(d);
+   setConnection(true,"Pocket Option · свежий тик получен","connected");
    $("updatedAt").textContent=new Date().toLocaleTimeString();
    $("sourceLabel").textContent="POCKET OPTION LIVE WEBSOCKET";
   }catch(e){$("updatedAt").textContent="Feed parse error"}
@@ -261,7 +270,7 @@ async function loadDashboard(){
    $("signalWord").textContent="ОЖИДАНИЕ ДАННЫХ";
    $("signalCaption").textContent="Поток не закрыт — получение котировок продолжается";
    $("signalState").textContent="WAITING FOR TICKS";
-   setConnection(true,"Pocket Option · ждём тики выбранного актива");
+   setConnection(true,"Каталог доступен · ждём свежий тик выбранного актива","waiting");
   }catch(e){}
  });
  source.addEventListener("feed_error",event=>{
