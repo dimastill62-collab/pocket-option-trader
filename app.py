@@ -695,7 +695,7 @@ def stream_api():
                     if latest_quote is None:
                         quote_status = {"error": "Нет свежего тика выбранного актива за последние 30 секунд.", "symbol": symbol,
                                         "interval": interval, "provider": "Pocket Option live ticks"}
-                        yield "event: feed_wait\\ndata: " + json.dumps(quote_status, ensure_ascii=False) + "\\n\\n"
+                        yield "event: feed_wait\ndata: " + json.dumps(quote_status, ensure_ascii=False) + "\n\n"
                         time.sleep(2)
                         continue
                     rows = get_candles(symbol, interval, 240)
@@ -721,7 +721,8 @@ def stream_api():
                 signature = (
                     len(rows),
                     live_row["time"] if live_row else None,
-                    live_row["close"] if live_row else None
+                    live_row["close"] if live_row else None,
+                    latest_quote["time"]
                 )
                 if signature != last_signature:
                     payload = {
