@@ -410,3 +410,81 @@ function renderProDetails(d){
 document.querySelectorAll(".mode-tab").forEach(button=>button.addEventListener("click",()=>setMode(button.dataset.mode)));
 
 setMode("scalping");
+
+
+/* OptionVision-style MTF and scanner workspaces; all outputs come from broker API. */
+let scannerRunning=false, scannerOffset=0, scannerTotals={buy:0,sell:0,wait:0,no_data:0,scanned:0,total:0}, scannerRows=[];
+function signalLabel(s){return s==="BUY"?"ВВЕРХ":s==="SELL"?"ВНИЗ":s==="NO_DATA"?"НЕТ ДАННЫХ":"ОЖИДАНИЕ";}
+function signalClass(s){return s==="BUY"?"buy":s==="SELL"?"sell":"wait";}
+function navToView(id){
+ const target=$(id);if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
+ document.querySelectorAll(".vision-tab").forEach(b=>b.classList.toggle("active",b.dataset.view===id));
+}
+document.querySelectorAll(".vision-tab").forEach(b=>b.addEventListener("click",()=>navToView(b.dataset.view==="validationPanel"?"validationPanel":b.dataset.view)));
+async function runMtf(){
+ if(!selectedSymbol){$("mtfSummary").textContent="Сначала выберите актив.";return;}
+ const frames=[...$("mtfFrames").selectedOptions].map(x=>x.value);
+ if(!frames.length||frames.length>8){$("mtfSummary").textContent="Выберите от 1 до 8 таймфреймов.";return;}
+ $("mtfButton").disabled=true;$("mtfButton").textContent="АНАЛИЗИРУЕМ…";
+ $("mtfSummary").textContent="Получаем независимые закрытые свечи Pocket Option…";
+ $("mtfRows").innerHTML='<tr><td colspan="6">Загрузка данных брокера…</td></tr>';
+ try{
+  const d=await api("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:frames.join(",")}));
+  $("mtfSummary").textContent="Актив "+d.symbol+" · общее решение: "+signalLabel(d.signal)+" · подтверждено "+(d.readyCount??0)+"/"+frames.length+" TF. "+(d.note||"");
+  $("mtfRows").innerHTML="";
+  (d.results||[]).forEach(x=>{
+   const tr=document.createElement("tr"),vals=[x.timeframe,signalLabel(x.signal),String(x.strength??0)+"/100",String(x.buyVotes??"—")+" / "+String(x.sellVotes??"—"),String(x.closedCandles??"—"),x.status==="ready"?"ДАННЫЕ ЕСТЬ":(x.error||"Недостаточно данных")];
+   vals.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===1)td.className=signalClass(x.signal);tr.appendChild(td);});
+   $("mtfRows").appendChild(tr);
+  });
+  if(!d.results?.length)$("mtfRows").innerHTML='<tr><td colspan="6">Нет результатов. Проверьте подключение котировок.</td></tr>';
+ }catch(e){$("mtfSummary").textContent="MTF не завершён: "+e.message;$("mtfRows").innerHTML='<tr><td colspan="6">Нет подтверждённых данных. WAIT.</td></tr>';}
+ finally{$("mtfButton").disabled=false;$("mtfButton").textContent="СРАВНИТЬ ТАЙМФРЕЙМЫ ↗";}
+}
+function renderScanRows(){
+ const host=$("scanRows");host.innerHTML="";
+ scannerRows.slice(0,40).forEach(x=>{
+  const tr=document.createElement("tr");
+  const values=[x.symbol+" · "+(x.name||""),signalLabel(x.signal),x.strength?String(x.strength)+"/100":"—",(x.buy_votes??"—")+" / "+(x.sell_votes??"—"),(x.reasons||[]).slice(0,2).join(" · ")||x.error||"Нет подтверждённых причин"];
+  values.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===1)td.className=signalClass(x.signal);tr.appendChild(td);});
+  host.appendChild(tr);
+ });
+ if(!scannerRows.length)host.innerHTML='<tr><td colspan="5">Пока нет подтверждённых результатов.</td></tr>';
+}
+function updateScanStats(){
+ const t=scannerTotals,percent=t.total?Math.min(100,t.scanned/t.total*100):0;
+ $("scanChecked").textContent=t.scanned+" / "+(t.total||"—");
+ $("scanBuy").textContent=t.buy;$("scanSell").textContent=t.sell;
+ $("scanWait").textContent=t.wait+" / "+t.no_data;
+ $("scanProgressBar").style.width=percent+"%";
+ $("scanProgress").textContent=t.total?(Math.round(percent)+"%"):"В ПРОЦЕССЕ";
+}
+async function runScanner(){
+ if(scannerRunning||!assets.length)return;
+ scannerRunning=true;scannerOffset=0;scannerRows=[];
+ scannerTotals={buy:0,sell:0,wait:0,no_data:0,scanned:0,total:assets.length};
+ $("scanButton").disabled=true;$("scanStopButton").disabled=false;
+ $("scanRows").innerHTML='<tr><td colspan="5">Подключаемся к рынку…</td></tr>';
+ updateScanStats();
+ try{
+  while(scannerRunning&&scannerOffset<scannerTotals.total){
+   const d=await scanPage("/api/scan?"+new URLSearchParams({interval:$("scanInterval").value,offset:String(scannerOffset),limit:"2"}));
+   if(!scannerTotals.total)scannerTotals.total=d.total||assets.length;
+   scannerTotals.total=d.total||scannerTotals.total;
+   scannerTotals.scanned+=Number(d.scanned||0);
+   scannerTotals.buy+=Number(d.buy||0);scannerTotals.sell+=Number(d.sell||0);
+   scannerTotals.wait+=Number(d.wait||0);scannerTotals.no_data+=Number(d.no_data||0);
+   scannerRows.push(...(d.results||[]));scannerRows.sort((a,b)=>(b.strength||0)-(a.strength||0));
+   scannerOffset=Number(d.next_offset??(scannerOffset+(d.scanned||0)));
+   updateScanStats();renderScanRows();
+   $("scanMessage").textContent="Проверено "+scannerTotals.scanned+" из "+scannerTotals.total+" · источник: Pocket Option WebSocket · "+(d.freshness_checked?"свежесть котировки проверяется":"свежесть не подтверждена")+".";
+   if(!d.has_more||!d.scanned)break;
+  }
+  $("scanProgress").textContent=scannerRunning?"ЗАВЕРШЁН":"ОСТАНОВЛЕН";
+  $("scanMessage").textContent=(scannerRunning?"Сканирование завершено. ":"Сканирование остановлено пользователем. ")+"Обработано "+scannerTotals.scanned+"/"+scannerTotals.total+". NO_DATA означает отсутствие свежей котировки/истории, а не торговый сигнал.";
+ }catch(e){$("scanMessage").textContent="Сканер остановлен из-за ошибки: "+e.message;}
+ finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
+}
+$("mtfButton")?.addEventListener("click",runMtf);
+$("scanButton")?.addEventListener("click",runScanner);
+$("scanStopButton")?.addEventListener("click",()=>{scannerRunning=false;$("scanMessage").textContent="Останавливаем сканирование после текущей страницы…";});
