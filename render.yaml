@@ -1,9 +1,15 @@
 services:
   - type: web
-    name: nova-pocketoption
+    name: pocket-option-ai-terminal
     runtime: python
     plan: free
+    region: frankfurt
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
     healthCheckPath: /api/health
     autoDeploy: true
+    envVars:
+      - key: POCKET_OPTION_SSID
+        sync: false
+      - key: POCKET_OPTION_UID
+        sync: false
