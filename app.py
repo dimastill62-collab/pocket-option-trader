@@ -468,9 +468,9 @@ def get_candles(symbol, interval, count=240, deep=False):
         # Three-to-five-hour charts need at least 50 closed bars for the signal
         # engine. Fetch a bounded deep M5 window for these larger periods; the
         # broker client paginates it and the WS cache caps the retained rows.
-        # 3h–5h validation needs at least ~135 aggregated candles so the
-        # out-of-sample window can contain 30 resolved entries. 9,000 M5
-        # candles provide 150 complete 5h bars while keeping memory bounded.
+        # 2h–5h validation needs at least ~180 aggregated candles so the
+        # out-of-sample window can contain 30 resolved entries. 12,000 M5
+        # candles provide 200 complete 5h bars while keeping memory bounded.
         history_cap = 12000 if deep and seconds >= 7200 else 3200
         base_count = min(history_cap, max(count * (seconds // base_period + 3), 240))
         fetch_deep = bool(deep or seconds >= 7200)
