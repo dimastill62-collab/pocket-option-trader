@@ -521,6 +521,31 @@ def rsi(values, period=14):
     return out
 
 
+def contiguous_candle_suffix(rows, timeframe_seconds):
+    """Return only the latest uninterrupted sequence of unique broker candles."""
+    seconds = int(timeframe_seconds)
+    if seconds <= 0 or not rows:
+        return []
+    by_timestamp = {}
+    for row in rows:
+        try:
+            stamp = int(row["time"])
+            by_timestamp[stamp] = row
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+    ordered = [by_timestamp[stamp] for stamp in sorted(by_timestamp)]
+    if not ordered:
+        return []
+    start = len(ordered) - 1
+    while start > 0:
+        current = int(ordered[start]["time"])
+        previous = int(ordered[start - 1]["time"])
+        if current - previous != seconds:
+            break
+        start -= 1
+    return ordered[start:]
+
+
 def closed_candle_age_seconds(rows, timeframe_seconds, now=None):
     """Age of the most recent fully closed broker candle, never a live candle."""
     if not rows:
@@ -788,7 +813,9 @@ def stream_api():
                     key=lambda row: row["time"]
                 )
                 now = time.time()
-                closed_rows = [row for row in rows if row["time"] + seconds <= now]
+                closed_rows = contiguous_candle_suffix(
+                    [row for row in rows if row["time"] + seconds <= now], seconds
+                )
                 live_row = rows[-1] if rows else None
                 live_price = latest_quote["price"]
                 chart_rows = rows[-100:]
@@ -881,7 +908,9 @@ def analyze_api():
             }), 503
         rows = get_candles(symbol, interval, 240)
         seconds = TIMEFRAMES[interval]
-        closed_rows = [row for row in rows if int(row["time"]) + seconds <= time.time()]
+        closed_rows = contiguous_candle_suffix(
+            [row for row in rows if int(row["time"]) + seconds <= time.time()], seconds
+        )
         history_fresh, history_age = closed_candle_history_is_fresh(closed_rows, seconds)
         if len(closed_rows) >= 50 and history_fresh:
             result = analyze_rows(closed_rows)
@@ -946,7 +975,9 @@ def validate_api():
         seconds = TIMEFRAMES[interval]
         rows = get_candles(symbol, interval, 1600)
         now = time.time()
-        closed = [row for row in rows if int(row["time"]) + seconds <= now]
+        closed = contiguous_candle_suffix(
+            [row for row in rows if int(row["time"]) + seconds <= now], seconds
+        )
         if len(closed) < 122:
             return jsonify({
                 "status": "INSUFFICIENT_HISTORY", "symbol": symbol,
@@ -1041,7 +1072,9 @@ def mtf_api():
             seconds = TIMEFRAMES[frame]
             try:
                 rows = get_candles(symbol, frame, 240)
-                closed = [x for x in rows if int(x["time"]) + seconds <= time.time()]
+                closed = contiguous_candle_suffix(
+                    [x for x in rows if int(x["time"]) + seconds <= time.time()], seconds
+                )
                 if len(closed) < 50:
                     raise RuntimeError("Недостаточно закрытых свечей: " + str(len(closed)) + "/50")
                 age = max(0, time.time() - (int(closed[-1]["time"]) + seconds))
@@ -1119,10 +1152,10 @@ def scan_api():
                 if quote is None:
                     raise RuntimeError("Нет свежей котировки Pocket Option за последние 30 секунд.")
                 rows = get_candles(item["symbol"], interval, 300)
-                closed_rows = [
-                    row for row in rows
-                    if int(row["time"]) + seconds <= time.time()
-                ]
+                closed_rows = contiguous_candle_suffix(
+                    [row for row in rows if int(row["time"]) + seconds <= time.time()],
+                    seconds,
+                )
                 if len(closed_rows) < 50:
                     raise RuntimeError(
                         "Недостаточно закрытых свечей для 50-факторного анализа: " + str(len(closed_rows)) + "/50"
