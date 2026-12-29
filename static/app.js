@@ -249,7 +249,7 @@ function renderSignalOutcomes(o){
  if(!rate)return;
  rate.textContent=!o||o.winRate==null?"НЕДОСТАТОЧНО ДАННЫХ":Number(o.winRate).toFixed(1)+"%";
  sample.textContent=String(o?.directionalSample??0);
- counts.textContent=String(o?.wins??0)+" / "+String(o?.losses??0)+" / "+String(o?.flats??0);
+ counts.textContent=String(o?.wins??0)+" / "+String(o?.losses??0)+" / "+String(o?.flats??0)+" / "+String(o?.gaps??0);
  pending.textContent=String(o?.pending??0);
 }
 function renderSignal(d){
