@@ -1,5 +1,6 @@
 import asyncio
 import threading
+import time
 import unittest
 from collections import defaultdict, deque
 
@@ -42,7 +43,7 @@ class MarketFeedReadinessTests(unittest.TestCase):
 
     def test_stream_packet_marks_feed_ready(self):
         client = self.make_client()
-        asyncio.run(client._event("updateStream", [["EURUSD", 1.08, 1730000000]]))
+        asyncio.run(client._event("updateStream", [["EURUSD", 1.08, time.time()]]))
         self.assertTrue(client.feed_ready)
         self.assertTrue(client.is_connected())
         self.assertTrue(client.quote_status()["ready"])
