@@ -92,6 +92,32 @@ class BoundedMemoryTests(unittest.TestCase):
         self.assertNotIn("ASSET0", buffers)
         self.assertIn("ASSET39", buffers)
 
+    def test_latest_tick_requires_fresh_broker_timestamp(self):
+        import time
+        client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
+        client.lock = threading.RLock()
+        client._ticks = OrderedDict()
+        client.last_quote_at = time.time()
+        client.last_quote_by_symbol = OrderedDict()
+        client._ticks["EURUSD"] = deque([(time.time(), 1.08)], maxlen=5000)
+        self.assertAlmostEqual(client.latest_tick("EURUSD", max_age=30)["price"], 1.08)
+        client._ticks["EURUSD"].clear()
+        client._ticks["EURUSD"].append((time.time() - 60, 1.07))
+        self.assertIsNone(client.latest_tick("EURUSD", max_age=30))
+
+    def test_quote_status_reports_only_fresh_symbol_quotes(self):
+        import time
+        client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
+        client.lock = threading.RLock()
+        client.last_quote_at = time.time()
+        client.last_quote_by_symbol = OrderedDict([
+            ("EURUSD", time.time()),
+            ("GBPUSD", time.time() - 90),
+        ])
+        status = client.quote_status(max_age=30)
+        self.assertTrue(status["ready"])
+        self.assertEqual(status["freshSymbols"], 1)
+
     def test_ticks_for_does_not_allocate_unknown_symbol_buffer(self):
         client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
         client.lock = threading.RLock()
