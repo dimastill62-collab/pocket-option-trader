@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=20">
+  <link rel="stylesheet" href="/static/style.css?v=21">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -72,6 +72,13 @@
       </nav>
 
       <section class="workspace">
+          <div class="panel asset-panel">
+          <div class="section-head"><div><div class="eyebrow">MARKET DIRECTORY</div><h2>Forex + OTC instruments</h2></div><span class="count-pill" id="visibleCount">—</span></div>
+          <div class="vision-asset-filters"><button class="asset-filter active" data-market="all">Все</button><button class="asset-filter" data-market="OTC">OTC</button><button class="asset-filter" data-market="EXCHANGE">Exchange</button><button class="asset-filter" data-market="FAV">★</button></div><div class="asset-category-filters"><button class="asset-category active" data-category="ALL">All</button><button class="asset-category" data-category="FOREX">Forex</button><button class="asset-category" data-category="CRYPTO">Crypto</button><button class="asset-category" data-category="STOCKS">Stocks</button><button class="asset-category" data-category="INDICES">Indices</button><button class="asset-category" data-category="COMMODITIES">Commodities</button></div><div class="asset-search"><span>⌕</span><input id="assetSearch" placeholder="Поиск актива, например EURUSD..." autocomplete="off"><kbd>⌘ K</kbd></div>
+          <div class="asset-list-head"><span>INSTRUMENT</span><span>TYPE</span><span>STATUS</span></div>
+          <div class="asset-list" id="assetList"><div class="list-placeholder">Загрузка каталога Pocket Option…</div></div>
+        </div>
+        
         <div class="chart-panel panel">
           <div class="panel-top">
             <div class="asset-ident">
@@ -82,7 +89,7 @@
               <div class="indicator-toggles"><button type="button" class="indicator-toggle active" data-indicator="sma20" aria-pressed="true">SMA 20</button><button type="button" class="indicator-toggle active" data-indicator="sma50" aria-pressed="true">SMA 50</button><button type="button" class="indicator-toggle active" data-indicator="volume" aria-pressed="true">VOL</button></div>
               <span class="feed-label"><i></i> MARKET FEED</span>
               <select id="interval" aria-label="Таймфрейм">
-                <option value="5s">5s</option><option value="10s">10s</option><option value="15s">15s</option><option value="30s">30s</option>
+                <option value="3s">3s</option><option value="5s">5s</option><option value="10s">10s</option><option value="15s">15s</option><option value="30s">30s</option>
                 <option value="1m" selected>1m</option><option value="2m">2m</option><option value="3m">3m</option><option value="5m">5m</option><option value="10m">10m</option><option value="15m">15m</option><option value="20m">20m</option><option value="30m">30m</option>
                 <option value="1h">1h</option><option value="2h">2h</option><option value="3h">3h</option><option value="4h">4h</option><option value="5h">5h</option>
               </select>
@@ -146,12 +153,7 @@
             </div>
             <div id="validationResults" class="validation-results" aria-live="polite"></div>
           </div>
-          <div class="panel asset-panel">
-          <div class="section-head"><div><div class="eyebrow">MARKET DIRECTORY</div><h2>Forex + OTC instruments</h2></div><span class="count-pill" id="visibleCount">—</span></div>
-          <div class="vision-asset-filters"><button class="asset-filter active" data-market="all">Все</button><button class="asset-filter" data-market="OTC">OTC</button><button class="asset-filter" data-market="EXCHANGE">Exchange</button><button class="asset-filter" data-market="FAV">★</button></div><div class="asset-category-filters"><button class="asset-category active" data-category="ALL">All</button><button class="asset-category" data-category="FOREX">Forex</button><button class="asset-category" data-category="CRYPTO">Crypto</button><button class="asset-category" data-category="STOCKS">Stocks</button><button class="asset-category" data-category="INDICES">Indices</button><button class="asset-category" data-category="COMMODITIES">Commodities</button></div><div class="asset-search"><span>⌕</span><input id="assetSearch" placeholder="Поиск актива, например EURUSD..." autocomplete="off"><kbd>⌘ K</kbd></div>
-          <div class="asset-list-head"><span>INSTRUMENT</span><span>TYPE</span><span>STATUS</span></div>
-          <div class="asset-list" id="assetList"><div class="list-placeholder">Загрузка каталога Pocket Option…</div></div>
-        </div>
+
       
 
         </aside>
