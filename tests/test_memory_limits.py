@@ -74,6 +74,31 @@ class BoundedMemoryTests(unittest.TestCase):
         self.assertEqual(calls, [("EURUSD", 300, 12000, True)])
         self.assertGreaterEqual(len(rows), 180)
 
+    def test_five_hour_live_chart_keeps_history_request_smaller_than_validation(self):
+        import time
+        from unittest.mock import patch
+        now = int(time.time())
+        aligned_end = now // 300 * 300
+        calls = []
+
+        class FakeClient:
+            def candles(self, symbol, period, count, deep=False):
+                calls.append((symbol, period, count, deep))
+                return [
+                    {"time": aligned_end - (count - index) * period,
+                     "open": 1.0, "high": 1.1, "low": 0.9,
+                     "close": 1.0, "volume": 0}
+                    for index in range(count)
+                ]
+
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), \
+             patch.object(app_module, "get_client", return_value=FakeClient()):
+            rows = app_module.get_candles("EURUSD", "5h", 240)
+
+        self.assertEqual(calls, [("EURUSD", 300, 3200, True)])
+        self.assertGreaterEqual(len(rows), 50)
+        self.assertLess(len(rows), 180)
+
     def test_expired_candle_entries_are_removed(self):
         key = ("EURUSD", "1m", 240, False)
         app_module._store_cached_candles(key, [{"close": 1.0}], 10)
