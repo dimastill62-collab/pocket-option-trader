@@ -21,7 +21,7 @@ class TimeframeContractTests(unittest.TestCase):
 
     def test_browser_and_backend_timeframes_are_identical(self):
         source = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
-        match = re.search(r"const TF_SECONDS = (\\{[^;]+\\});", source)
+        match = re.search(r"const TF_SECONDS = (\{[^;]+\});", source)
         self.assertIsNotNone(match, "Browser timeframe map is missing")
         browser_timeframes = json.loads(match.group(1))
         self.assertEqual(browser_timeframes, EXPECTED_TIMEFRAMES)
@@ -34,7 +34,7 @@ class TimeframeContractTests(unittest.TestCase):
             ("safe", 85, 40),
             ("sniper", 92, 40),
         ):
-            pattern = rf"{mode}:\\{{quality:{quality},factors:{factors}\\}}"
+            pattern = rf"{mode}:\{{quality:{quality},factors:{factors}\}}"
             self.assertRegex(source, pattern)
 
 
