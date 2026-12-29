@@ -72,6 +72,13 @@ class SignalOutcomeTracker:
                 )
                 if next_candle is None:
                     continue
+                if next_candle["time"] - pending["signalCandleTime"] != pending["timeframeSeconds"]:
+                    self._completed.append({
+                        **pending, "status": "GAP", "resolvedAt": now,
+                        "reason": "Missing contiguous broker candle; outcome excluded.",
+                    })
+                    self._pending.pop(key, None)
+                    continue
                 entry = next_candle["open"]
                 exit_price = next_candle["close"]
                 direction = pending["direction"]
@@ -139,6 +146,7 @@ class SignalOutcomeTracker:
         wins = sum(item["status"] == "WIN" for item in completed)
         losses = sum(item["status"] == "LOSS" for item in completed)
         flats = sum(item["status"] == "FLAT" for item in completed)
+        gaps = sum(item["status"] == "GAP" for item in completed)
         directional = wins + losses
         enough = directional >= self.MIN_DIRECTIONAL_SAMPLE
         recent = sorted(completed, key=lambda item: item["resolvedAt"], reverse=True)
@@ -147,6 +155,7 @@ class SignalOutcomeTracker:
             "wins": wins,
             "losses": losses,
             "flats": flats,
+            "gaps": gaps,
             "pending": len(pending),
             "resolved": len(completed),
             "directionalSample": directional,
