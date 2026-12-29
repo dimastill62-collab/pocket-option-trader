@@ -659,7 +659,7 @@ def mtf_api():
     """Compare broker-derived closed-candle signals across independently loaded timeframes."""
     try:
         symbol = request.args.get("symbol", "").strip()
-        frames_arg = request.args.get("timeframes", "3s,5s,15s,30s")
+        frames_arg = request.args.get("timeframes", "5s,10s,15s,30s")
         frames = [x.strip() for x in frames_arg.split(",") if x.strip()]
         if not symbol:
             raise ValueError("Не выбран актив.")
