@@ -82,6 +82,28 @@ class HistoricalValidationApiTests(unittest.TestCase):
             self.assertGreaterEqual(mode["resolved_trades"], 30)
             self.assertGreaterEqual(mode["win_rate"], 85.0)
 
+    def test_two_to_five_hour_validation_requests_deep_history(self):
+        for frame, seconds in (("2h", 7200), ("3h", 10800), ("4h", 14400), ("5h", 18000)):
+            rows = self.make_rows(200, interval_seconds=seconds)
+            deterministic = {
+                "signal": "BUY", "quality_score": 99,
+                "available_factors": 50,
+            }
+            with patch.object(app_module, "markets", return_value=self.market()), patch.object(
+                app_module, "get_fresh_quote", return_value=self.quote()
+            ), patch.object(app_module, "get_candles", return_value=rows) as candles, patch.object(
+                app_module, "analyze_rows", return_value=deterministic
+            ):
+                response = app_module.app.test_client().get(
+                    "/api/validate?symbol=EURUSD&interval=" + frame
+                )
+            self.assertEqual(response.status_code, 200, frame)
+            data = response.get_json()
+            self.assertEqual(data["status"], "COMPLETE", frame)
+            self.assertTrue(candles.call_args.kwargs["deep"], frame)
+            for mode in data["modes"].values():
+                self.assertGreaterEqual(mode["resolved_trades"], 30, frame)
+
     def test_validation_rejects_unknown_symbol_and_timeframe(self):
         with patch.object(app_module, "markets", return_value=self.market()):
             bad_symbol = app_module.app.test_client().get(
