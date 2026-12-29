@@ -5,6 +5,7 @@ This connector is deliberately DEMO/read-only: no order methods are implemented.
 import asyncio
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -601,8 +602,11 @@ class PocketOptionWebSocketClient:
         rows = self.ticks_for(symbol, limit=1)
         if not rows:
             return None
-        stamp, price = rows[-1]
-        age = max(0.0, time.time() - float(stamp))
+        stamp, price = float(rows[-1][0]), float(rows[-1][1])
+        now = time.time()
+        if not math.isfinite(stamp) or not math.isfinite(price) or stamp <= 0 or price <= 0 or stamp > now + 2:
+            return None
+        age = max(0.0, now - stamp)
         if age > float(max_age):
             return None
         return {"time": float(stamp), "price": float(price), "ageSeconds": round(age, 2)}
