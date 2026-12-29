@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=22">
+  <link rel="stylesheet" href="/static/style.css?v=23">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -109,6 +109,19 @@
         </div>
 
         <aside class="right-column">
+          <div class="panel reference-desk">
+            <div class="reference-desk-tabs"><button class="active" type="button">Активы</button><button type="button">Мои сигналы <i>NEW</i></button></div>
+            <div class="reference-desk-label">ВРЕМЯ ЭКСПИРАЦИИ</div>
+            <div class="reference-expiries">
+              <button type="button" data-expiry="5 секунд">5</button><button type="button" data-expiry="15 секунд">15</button><button type="button" data-expiry="30 секунд">30</button><button type="button" class="active" data-expiry="1 минута">1м</button><button type="button" data-expiry="3 минуты">3</button><button type="button" data-expiry="5 минут">5</button><button type="button" data-expiry="10 минут">10</button><button type="button" data-expiry="30 минут">30</button>
+            </div>
+            <div class="reference-desk-label">РЕЖИМ АНАЛИЗА</div>
+            <div class="reference-signal-modes"><button class="active" data-mode="scalping" type="button">Скальпинг</button><button data-mode="trend" type="button">Тренд</button><button data-mode="safe" type="button">Безопасный</button><button data-mode="sniper" type="button">Снайпер</button></div>
+            <div class="reference-desk-label">ИНДИКАТОРЫ</div>
+            <div class="reference-indicators"><button type="button" data-indicator="sma20">MA</button><button type="button" data-indicator="sma50">EMA</button><button type="button" data-indicator="volume">VOL</button><button type="button">RSI</button><button type="button">MACD</button><button type="button">BB</button><button type="button">ADX</button><button type="button">CCI</button></div>
+            <div class="reference-ai-score"><div><span>AI CONFIDENCE</span><b id="referenceAiScore">—</b></div><div class="reference-ai-track"><i id="referenceAiBar"></i></div></div>
+            <button class="reference-generate" id="referenceGenerate" type="button">✦ &nbsp; Получить сигнал</button>
+          </div>
           <div class="signal-panel panel">
             <div class="panel-title"><span>НОВЫЙ СИГНАЛ</span><span class="signal-state" id="signalState">WAITING</span></div>
             <div class="signal-orb wait" id="signalOrb"><span id="signalArrow">—</span></div>
