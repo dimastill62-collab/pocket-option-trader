@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=14">
+  <link rel="stylesheet" href="/static/style.css?v=15">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -110,7 +110,19 @@
             <div class="ticket-field"><label>ТИП СЕССИИ</label><b id="ticketSession">Не подтверждён</b></div>
             <div class="ticket-lock"><span>⌑</span><div><b>Исполнение отключено</b><small>Панель показывает параметры анализа. Никакие реальные или демо-сделки не отправляются.</small></div></div>
           </div>
-<div class="panel asset-panel">
+<div class="panel market-metrics-panel">
+            <div class="panel-title"><span>LIVE MARKET CONDITIONS</span><span class="signal-state">DATA ONLY</span></div>
+            <div class="market-metrics-grid">
+              <div class="market-metric"><small>ТРЕНД EMA</small><b id="metricTrend">—</b></div>
+              <div class="market-metric"><small>RSI 14</small><b id="metricRsi">—</b></div>
+              <div class="market-metric"><small>ATR 14</small><b id="metricAtr">—</b></div>
+              <div class="market-metric"><small>ВОЛАТИЛЬНОСТЬ</small><b id="metricVolatility">—</b></div>
+              <div class="market-metric"><small>ЗАКРЫТЫХ СВЕЧЕЙ</small><b id="metricCandles">—</b></div>
+              <div class="market-metric"><small>СВЕЧА АНАЛИЗА</small><b id="metricCandleTime">—</b></div>
+            </div>
+            <p class="market-metrics-note">Метрики рассчитываются по закрытым свечам Pocket Option. Это описание рынка, не статистика прибыльности сигналов.</p>
+          </div>
+          <div class="panel asset-panel">
           <div class="section-head"><div><div class="eyebrow">MARKET DIRECTORY</div><h2>Forex + OTC instruments</h2></div><span class="count-pill" id="visibleCount">—</span></div>
           <div class="asset-search"><span>⌕</span><input id="assetSearch" placeholder="Поиск актива, например EURUSD..." autocomplete="off"><kbd>⌘ K</kbd></div>
           <div class="asset-list-head"><span>INSTRUMENT</span><span>TYPE</span><span>STATUS</span></div>
@@ -130,7 +142,7 @@
 \n      <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=14"></script>
+  <script src="/static/app.js?v=15"></script>
   
 </body>
 </html>
