@@ -435,3 +435,26 @@ footer{color:#98a3b1}
  .chart-wrap{background:#fff}
 }
 @media(prefers-reduced-motion:reduce){.signal-orb,.signal-orb:after{animation:none!important}}
+
+/* POCKET OPTION AI: restrained blue-violet terminal accents */
+:root{--accent:#398bff;--accent2:#8b7bff}
+.brand-mark{border-color:#284a75}.brand-mark i{background:var(--accent)}
+.side-link.active{background:#12233a;color:#83b8ff;border-color:#254d7e}
+.connection-tag{color:#83b8ff;border-color:#254d7e}
+.eyebrow{color:#82b5ff}.eyebrow span{background:var(--accent);box-shadow:0 0 10px #398bff55}
+.outline-button{background:#12233a;color:#83b8ff;border-color:#254d7e}
+select:focus{border-color:var(--accent)}
+.mtf-panel{padding:18px;margin-top:15px}
+.mtf-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.mtf-summary>div{background:#0b1421;border:1px solid #20334c;border-radius:7px;padding:11px}
+.mtf-summary small{display:block;color:#70839c;font:8px var(--mono);letter-spacing:1px;margin-bottom:7px}
+.mtf-summary b{font:15px var(--mono);color:#e4edf9}
+.mtf-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.mtf-card{background:#0b1421;border:1px solid #20334c;border-radius:7px;padding:12px;min-width:0}
+.mtf-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.mtf-card-head>b{font:13px var(--mono);color:#dce8f8}
+.mtf-card-detail{font-size:9px;color:#7e91aa;line-height:1.55}
+.mtf-buy{color:#35d69a!important}.mtf-sell{color:#ff687e!important}.mtf-wait{color:#8ea0b8!important}
+.mtf-note{font-size:9px;color:#6d7f97;margin-top:11px}
+@media(max-width:900px){.mtf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.mtf-grid{grid-template-columns:1fr}.mtf-summary{grid-template-columns:1fr}}
