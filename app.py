@@ -332,29 +332,48 @@ def normalize_candle(c):
     }
 
 
-def aggregate(rows, seconds):
+def aggregate(rows, seconds, expected_base_period=None):
+    """Aggregate broker candles; optionally reject incomplete lower-timeframe buckets."""
+    # De-duplicate and sort before OHLCV construction so late/out-of-order
+    # packets cannot alter open/close or double-count broker volume.
+    by_timestamp = {}
+    for candle in rows:
+        try:
+            stamp = int(candle["time"])
+            by_timestamp[stamp] = candle
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
     buckets = {}
-    for c in rows:
-        stamp = int(c["time"])
+    for stamp, candle in sorted(by_timestamp.items()):
         start = (stamp // seconds) * seconds
         b = buckets.get(start)
         if b is None:
             buckets[start] = {
-                "time": start, "open": c["open"], "high": c["high"],
-                "low": c["low"], "close": c["close"],
-                "volume": c.get("volume", 0), "_last": stamp
+                "time": start, "open": candle["open"], "high": candle["high"],
+                "low": candle["low"], "close": candle["close"],
+                "volume": candle.get("volume", 0), "_last": stamp,
+                "_stamps": [stamp],
             }
         else:
-            b["high"] = max(b["high"], c["high"])
-            b["low"] = min(b["low"], c["low"])
+            b["high"] = max(b["high"], candle["high"])
+            b["low"] = min(b["low"], candle["low"])
             if stamp >= b["_last"]:
-                b["close"] = c["close"]
+                b["close"] = candle["close"]
                 b["_last"] = stamp
-            b["volume"] += c.get("volume", 0)
+            b["volume"] += candle.get("volume", 0)
+            b["_stamps"].append(stamp)
     out = []
-    for b in sorted(buckets.values(), key=lambda x: x["time"]):
-        b.pop("_last", None)
-        out.append(b)
+    for bucket in sorted(buckets.values(), key=lambda x: x["time"]):
+        if expected_base_period is not None:
+            base = int(expected_base_period)
+            if base <= 0 or seconds % base:
+                continue
+            expected = list(range(bucket["time"], bucket["time"] + seconds, base))
+            if bucket["_stamps"] != expected:
+                continue
+        bucket.pop("_last", None)
+        bucket.pop("_stamps", None)
+        out.append(bucket)
     return out
 
 
@@ -460,7 +479,9 @@ def get_candles(symbol, interval, count=240, deep=False):
         raw = get_client().candles(symbol, base_period, base_count, deep=fetch_deep)
         rows = [normalize_candle(c) for c in raw or []]
         rows.sort(key=lambda x: x["time"])
-        result = rows if seconds == base_period else aggregate(rows, seconds)
+        result = rows if seconds == base_period else aggregate(
+            rows, seconds, expected_base_period=base_period
+        )
     result = result[-count:]
     # Short intervals are built from real broker ticks. A chart must render
     # as soon as the first completed tick bucket exists; signal analysis
