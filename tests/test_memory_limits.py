@@ -71,7 +71,7 @@ class BoundedMemoryTests(unittest.TestCase):
             rows = app_module.get_candles("EURUSD", "5h", 240)
 
         self.assertEqual(calls, [("EURUSD", 300, 9000, True)])
-        self.assertGreaterEqual(len(rows), 50)
+        self.assertGreaterEqual(len(rows), 123)
 
     def test_expired_candle_entries_are_removed(self):
         key = ("EURUSD", "1m", 240, False)
