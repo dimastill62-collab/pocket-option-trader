@@ -388,7 +388,7 @@ def get_candles(symbol, interval, count=240, deep=False):
     # Short intervals are built from real broker ticks. A chart must render
     # as soon as the first completed tick bucket exists; signal analysis
     # independently waits for 50 closed candles in stream_api/scan_api.
-    minimum_rows = 1 if seconds < 60 else 30
+    minimum_rows = 1 if seconds < 60 or seconds >= 10800 else 30
     if len(result) < minimum_rows:
         raise RuntimeError(
             "Pocket Option пока не передал достаточно данных (" +
