@@ -11,7 +11,7 @@ Independent, read-only analytics terminal for Pocket Option market data.
 - Larger timeframes are aggregated from broker-native lower-timeframe candles.
 - 50-factor technical confluence engine; its strength score is not a win probability.
 - Four user-facing analysis modes: Scalping, Trend, Safe, and Sniper. Each mode applies its own minimum signal-quality and available-factor thresholds; insufficient evidence returns WAIT.
-- Read-only endpoints: `/api/health`, `/api/bootstrap`, `/api/candles`, `/api/stream`, `/api/analyze`, `/api/scan`, `/api/mtf`.
+- Process health check: `/healthz` (does not require broker credentials). Broker/feed readiness: `/api/health` (returns 503 until the Pocket Option feed is configured and connected). Read-only endpoints: `/api/health`, `/api/bootstrap`, `/api/candles`, `/api/stream`, `/api/analyze`, `/api/scan`, `/api/mtf`.
 - The web terminal exposes read-only market-data and analysis routes only. The legacy demo-agent module is not instantiated or exposed by the web app; BUY/SELL/WAIT are analytical directions only.
 
 ## Pocket Option session configuration
