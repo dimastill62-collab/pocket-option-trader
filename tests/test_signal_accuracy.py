@@ -86,14 +86,16 @@ class WalkForwardTests(unittest.TestCase):
 
     def test_gap_between_candles_is_not_scored_as_one_expiry(self):
         rows = self.make_rows(240)
-        for row in rows[180:]:
-            row["time"] += 60
 
         def consistent_buy(prefix):
             return {"signal": "BUY", "quality_score": 90}
 
+        baseline = walk_forward_validate(rows, consistent_buy, timeframe="1m")
+        # Break the candle immediately after a sampled decision candle.
+        for row in rows[179:]:
+            row["time"] += 60
         result = walk_forward_validate(rows, consistent_buy, timeframe="1m")
-        self.assertLess(result["wins"] + result["losses"] + result["draws"], 30)
+        self.assertEqual(result["sample_count"], baseline["sample_count"] - 1)
 
     def test_malformed_or_nonfinite_candle_rejects_validation(self):
         rows = self.make_rows(240)
