@@ -111,11 +111,18 @@ function drawChart(rows){
 }
 function renderSignal(d){
  d={...d};
- if(activeMode==="safe"||activeMode==="sniper"){
-  const required=activeMode==="sniper"?92:85;
-  const score=Number(d.quality_score??d.qualityScore??d.strength??0);
-  const factors=Number(d.available_factors??d.availableFactors??0);
-  if(score<required||factors<40){d.signal="WAIT";d.modeGuardReason="Консервативный фильтр: требуется качество "+required+"/100 и не менее 40 доступных факторов."}
+ const modeRules={
+  scalping:{quality:50,factors:20},
+  trend:{quality:65,factors:30},
+  safe:{quality:85,factors:40},
+  sniper:{quality:92,factors:40}
+ };
+ const rule=modeRules[activeMode]||modeRules.scalping;
+ const quality=Number(d.quality_score??d.qualityScore??d.strength??0);
+ const available=Number(d.available_factors??d.availableFactors??0);
+ if(d.signal!=="WAIT"&&(quality<rule.quality||available<rule.factors)){
+  d.signal="WAIT";
+  d.modeGuardReason="Фильтр режима "+activeMode+": качество "+quality+"/100 (нужно "+rule.quality+") · факторов "+available+"/"+rule.factors+". Недостаточно подтверждений — WAIT.";
  }
  renderProDetails(d);
  currentSignal=d;lastCandles=d.candles||[];
@@ -205,10 +212,10 @@ window.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCa
 loadMarkets();
 
 const MODE_COPY={
- scalping:"Скальпинг: анализ от 5 секунд для быстрых движений. Высокая волатильность и рыночный шум.",
- trend:"Тренд: старт с 30 секунд для поиска локального направления с подтверждением.",
- safe:"Безопасный: консервативный фильтр на интервалах от 30 секунд. При недостатке подтверждений — WAIT. Безрисковой торговли не существует.",
- sniper:"Снайпер: точечный анализ от 5 секунд. Требует качества не ниже 92/100 и минимум 40 доступных факторов; иначе WAIT."
+ scalping:"Скальпинг: быстрый анализ от 5 секунд. Минимальный фильтр качества 50/100 и 20 доступных факторов.",
+ trend:"Тренд: поиск устойчивого направления от 5 секунд. Требуется качество 65/100 и минимум 30 доступных факторов.",
+ safe:"Безопасный: консервативный фильтр на любом интервале от 5 секунд. Требуется качество 85/100 и минимум 40 факторов; иначе WAIT. Безрисковой торговли не существует.",
+ sniper:"Снайпер: точечный анализ от 5 секунд. Требуется качество 92/100 и минимум 40 доступных факторов; иначе WAIT."
 };
 let activeMode="scalping";
 function setMode(mode){
