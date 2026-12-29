@@ -294,10 +294,7 @@ def markets(force=False):
             "assetType": "FOREX",
             "tradingviewSymbol": tv_item["tradingviewSymbol"],
             "marketSource": "TradingView",
-            "quoteSource": "Pocket Option",
-            "quoteReady": True,
-            "quoteTimestamp": quote["time"],
-            "quoteAgeSeconds": quote["ageSeconds"]
+            "quoteSource": "Pocket Option"
         })
     if not items:
         raise RuntimeError("TradingView Forex-пары и OTC-каталог Pocket Option не дали доступных рынков.")
@@ -835,7 +832,10 @@ def analyze_api():
             "provider": "Pocket Option WebSocket",
             "assetType": market_info.get("assetType", "OTC"),
             "marketSource": market_info.get("marketSource", "Pocket Option"),
-            "quoteSource": "Pocket Option"
+            "quoteSource": "Pocket Option",
+            "quoteReady": True,
+            "quoteTimestamp": quote["time"],
+            "quoteAgeSeconds": quote["ageSeconds"]
         })
         try:
             result["payout"] = get_client().payout(symbol)
