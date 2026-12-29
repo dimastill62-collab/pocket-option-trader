@@ -612,13 +612,19 @@ def runtime_status():
 def health():
     try:
         client = get_client()
+        quote_status = client.quote_status(max_age=30) if hasattr(client, "quote_status") else {"ready": False, "lastQuoteAt": None, "freshSymbols": 0}
+        socket_ready = bool(client.is_connected())
         return jsonify({
-            "status": "connected" if client.is_connected() else "disconnected",
+            "status": "connected" if socket_ready else "disconnected",
             "provider": "Pocket Option WebSocket • read-only market feed",
-            "marketFeedReady": bool(client.is_connected()),
+            "socketConnected": socket_ready,
+            "marketFeedReady": bool(quote_status["ready"]),
+            "quoteStreamReady": bool(quote_status["ready"]),
+            "lastQuoteAt": quote_status["lastQuoteAt"],
+            "freshQuoteSymbols": quote_status["freshSymbols"],
             "socketAuthAck": bool(getattr(client, "authenticated", False)),
             "accountDemoVerified": None,
-            "venue": "TradingView Forex · Pocket Option tradable pairs",
+            "venue": "Pocket Option Forex/OTC quotes",
             "time": datetime.now(timezone.utc).isoformat()
         })
     except Exception as exc:
@@ -683,6 +689,15 @@ def stream_api():
             # Keep the browser EventSource alive even when the current candle has not changed.
             while True:
                 try:
+                    client = get_client()
+                    client.ticks(symbol, limit=1)
+                    latest_quote = client.latest_tick(symbol, max_age=30) if hasattr(client, "latest_tick") else None
+                    if latest_quote is None:
+                        quote_status = {"error": "Нет свежего тика выбранного актива за последние 30 секунд.", "symbol": symbol,
+                                        "interval": interval, "provider": "Pocket Option live ticks"}
+                        yield "event: feed_wait\\ndata: " + json.dumps(quote_status, ensure_ascii=False) + "\\n\\n"
+                        time.sleep(2)
+                        continue
                     rows = get_candles(symbol, interval, 240)
                 except Exception as feed_exc:
                     # Keep the browser stream alive while Pocket Option starts
@@ -700,7 +715,7 @@ def stream_api():
                 now = time.time()
                 closed_rows = [row for row in rows if row["time"] + seconds <= now]
                 live_row = rows[-1] if rows else None
-                live_price = live_row["close"] if live_row else None
+                live_price = latest_quote["price"]
                 chart_rows = rows[-100:]
 
                 signature = (
@@ -716,6 +731,8 @@ def stream_api():
                         "assetType": market_info.get("assetType", "OTC"),
                         "marketSource": market_info.get("marketSource", "Pocket Option"),
                         "quoteSource": "Pocket Option",
+                        "quoteTimestamp": latest_quote["time"],
+                        "quoteAgeSeconds": latest_quote["ageSeconds"],
                         "updatedAt": datetime.now(timezone.utc).isoformat()
                     }
                     if len(closed_rows) >= 50:
