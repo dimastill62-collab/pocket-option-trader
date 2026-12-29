@@ -21,6 +21,7 @@ The connector requires a private browser session from the user's own Pocket Opti
 2. Find the outgoing `42["auth", {...}]` frame. In the legacy browser format, the credential field is named `sessionToken` (the connector also accepts `session`).
 3. In hosting Environment / Secrets, set `POCKET_OPTION_SSID` to the **value only** of `sessionToken` (not the quotes, frame prefix, or surrounding JSON).
 4. Set `POCKET_OPTION_UID` to the `uid` from that exact same AUTH frame.
+   - If entering only the raw `sessionToken` value, also set `POCKET_OPTION_AUTH_FORMAT=sessionToken` and `POCKET_OPTION_IS_CHART=1`. When entering the complete AUTH frame in `POCKET_OPTION_SSID`, the app detects and preserves the `sessionToken` dialect automatically.
 5. Optional: set `POCKET_OPTION_LANG` to the frame's `lang` value and `POCKET_OPTION_CURRENT_URL` to its `currentUrl` value. Keep `POCKET_OPTION_IS_DEMO=1` for the demo endpoint unless the connector configuration is deliberately changed.
 6. Redeploy and check `/api/health`. A successful `auth/success` in the browser confirms that browser session, but the server feed is only verified after fresh `updateStream` ticks arrive.
 
