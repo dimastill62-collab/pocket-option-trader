@@ -49,7 +49,7 @@ def get_client():
         ws_url = os.environ.get("POCKET_OPTION_WS_URL", "").strip() or None
         if not credential:
             raise RuntimeError(
-                "Добавь поле session из браузерного AUTH в Render → Environment → POCKET_OPTION_SSID. "
+                "Добавь поле session из браузерного AUTH в переменные окружения хостинга → POCKET_OPTION_SSID. "
                 "Сам токен не отправляй в чат."
             )
         # Accept either the complete current browser AUTH frame or the raw
