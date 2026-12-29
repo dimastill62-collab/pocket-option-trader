@@ -51,6 +51,28 @@ class BoundedMemoryTests(unittest.TestCase):
         changed.append({"time": 220, "open": 1.1, "high": 1.2, "low": 1.0, "close": 1.15})
         self.assertNotEqual(first, app_module.closed_candle_signature(changed))
 
+    def test_five_hour_chart_requests_bounded_deep_broker_history(self):
+        from unittest.mock import patch
+        now = int(__import__("time").time())
+        calls = []
+
+        class FakeClient:
+            def candles(self, symbol, period, count, deep=False):
+                calls.append((symbol, period, count, deep))
+                return [
+                    {"time": now - (count - index) * period,
+                     "open": 1.0, "high": 1.1, "low": 0.9,
+                     "close": 1.0, "volume": 0}
+                    for index in range(count)
+                ]
+
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), \
+             patch.object(app_module, "get_client", return_value=FakeClient()):
+            rows = app_module.get_candles("EURUSD", "5h", 240)
+
+        self.assertEqual(calls, [("EURUSD", 300, 3200, True)])
+        self.assertGreaterEqual(len(rows), 50)
+
     def test_expired_candle_entries_are_removed(self):
         key = ("EURUSD", "1m", 240, False)
         app_module._store_cached_candles(key, [{"close": 1.0}], 10)
