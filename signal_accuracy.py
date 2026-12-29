@@ -163,13 +163,16 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         fold_rows.append({"fold": fold_index + 1, **_metrics(fold_stats)})
 
     oos = _metrics(oos_stats)
-    status = "INSUFFICIENT_SAMPLE" if oos["resolved_trades"] < min_trades else (
+    enough_sample = oos["resolved_trades"] >= min_trades
+    status = "INSUFFICIENT_SAMPLE" if not enough_sample else (
         "PASS" if oos["win_rate"] is not None and oos["win_rate"] >= min_win_rate else "WEAK"
     )
     return {
         "status": status, "sample_count": oos["trades"],
         "wins": oos["wins"], "losses": oos["losses"], "draws": oos["draws"],
-        "win_rate": oos["win_rate"], "historical": _metrics(historical_stats),
+        # Do not publish a percentage from an under-sized out-of-sample sample.
+        "win_rate": oos["win_rate"] if enough_sample else None,
+        "historical": _metrics(historical_stats),
         "folds": fold_rows, "validation_bars": len(raw_oos_bars),
         "validation_samples": len(oos_positions), "sampling_step_bars": oos_step,
         "cooldown_bars": cooldown_bars,
