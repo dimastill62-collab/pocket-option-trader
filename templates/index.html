@@ -122,6 +122,16 @@
             </div>
             <p class="market-metrics-note">Метрики рассчитываются по закрытым свечам Pocket Option. Это описание рынка, не статистика прибыльности сигналов.</p>
           </div>
+          <div class="panel market-metrics-panel outcome-panel">
+            <div class="panel-title"><span>VERIFIED SIGNAL OUTCOMES</span><span class="signal-state">BROKER CANDLES</span></div>
+            <div class="market-metrics-grid">
+              <div class="market-metric"><small>ФАКТИЧЕСКАЯ ДОЛЯ WIN</small><b id="outcomeRate">НЕДОСТАТОЧНО ДАННЫХ</b></div>
+              <div class="market-metric"><small>ВЫБОРКА WIN / LOSS</small><b id="outcomeSample">0</b></div>
+              <div class="market-metric"><small>WIN / LOSS / FLAT</small><b id="outcomeCounts">0 / 0 / 0</b></div>
+              <div class="market-metric"><small>ОЖИДАЮТ СВЕЧУ</small><b id="outcomePending">0</b></div>
+            </div>
+            <p class="market-metrics-note">Расчёт по следующей закрытой свече: вход по её реальному OPEN, выход по CLOSE. Процент скрыт до 20 исходов. Это базовый сигнал движка, не гарантия результата сделки и не статистика отдельных режимов.</p>
+          </div>
           <div class="panel asset-panel">
           <div class="section-head"><div><div class="eyebrow">MARKET DIRECTORY</div><h2>Forex + OTC instruments</h2></div><span class="count-pill" id="visibleCount">—</span></div>
           <div class="asset-search"><span>⌕</span><input id="assetSearch" placeholder="Поиск актива, например EURUSD..." autocomplete="off"><kbd>⌘ K</kbd></div>
