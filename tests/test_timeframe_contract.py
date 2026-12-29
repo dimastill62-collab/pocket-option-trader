@@ -3,7 +3,9 @@ import re
 import unittest
 from pathlib import Path
 
-from app import TIMEFRAMES\nfrom nova_auto_agent import TIMEFRAME_SECONDS as AGENT_TIMEFRAMES\nfrom signal_accuracy import TIMEFRAME_SECONDS as VALIDATION_TIMEFRAMES
+from app import TIMEFRAMES
+from nova_auto_agent import TIMEFRAME_SECONDS as AGENT_TIMEFRAMES
+from signal_accuracy import TIMEFRAME_SECONDS as VALIDATION_TIMEFRAMES
 
 
 EXPECTED_TIMEFRAMES = {
