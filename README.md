@@ -56,3 +56,5 @@ This is an unofficial independent analytics tool and is not affiliated with Pock
 - `/api/runtime` reports process RSS (when procfs is available) and cache occupancy without exposing credentials.
 - The unused order-capable `BinaryOptionsToolsV2` package is not installed in the read-only web runtime; the app uses its dedicated read-only WebSocket client.
 - These limits prevent unbounded growth, but actual RAM usage still needs measurement on the target host under live-feed load.
+
+- Live stream signal calculations are reused while the completed-candle signature is unchanged; live price/chart updates continue, but the 50-factor engine is not needlessly rerun on every tick.
