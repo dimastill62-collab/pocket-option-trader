@@ -105,18 +105,48 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(TIMEFRAME_SECONDS["5s"], 5)
         self.assertEqual(TIMEFRAME_SECONDS["5h"], 18000)
 
-    def test_gap_between_candles_is_not_scored_as_one_expiry(self):
+    def test_gap_between_candles_is_not_scored_or_used_in_indicator_prefix(self):
         rows = self.make_rows(240)
+        seen_prefixes = []
 
         def consistent_buy(prefix):
-            return {"signal": "BUY", "quality_score": 90}
+            seen_prefixes.append(prefix)
+            return {"signal": "BUY", "quality_score": 90, "available_factors": 50}
 
         baseline = walk_forward_validate(rows, consistent_buy, timeframe="1m")
-        # Break the candle immediately after a sampled decision candle.
+        seen_prefixes.clear()
+        # Break history after an otherwise valid decision candle.
         for row in rows[179:]:
             row["time"] += 60
         result = walk_forward_validate(rows, consistent_buy, timeframe="1m")
-        self.assertEqual(result["sample_count"], baseline["sample_count"] - 1)
+        self.assertLess(result["sample_count"], baseline["sample_count"])
+        self.assertTrue(all(
+            all(int(b["time"]) - int(a["time"]) == 60 for a, b in zip(prefix, prefix[1:]))
+            for prefix in seen_prefixes
+        ))
+
+    def test_validation_rewarms_full_contiguous_history_after_a_gap(self):
+        rows = self.make_rows(300)
+        for row in rows[150:]:
+            row["time"] += 60
+        seen_prefixes = []
+
+        def consistent_buy(prefix):
+            seen_prefixes.append(prefix)
+            return {"signal": "BUY", "quality_score": 90, "available_factors": 50}
+
+        walk_forward_validate(
+            rows, consistent_buy, min_history=120, min_trades=1,
+            min_win_rate=0, timeframe="1m",
+        )
+        self.assertTrue(seen_prefixes)
+        self.assertTrue(any(prefix[0]["time"] == rows[150]["time"] for prefix in seen_prefixes))
+        self.assertTrue(all(len(prefix) >= 120 for prefix in seen_prefixes))
+        self.assertTrue(all(
+            int(b["time"]) - int(a["time"]) == 60
+            for prefix in seen_prefixes
+            for a, b in zip(prefix, prefix[1:])
+        ))
 
     def test_malformed_or_nonfinite_candle_rejects_validation(self):
         rows = self.make_rows(240)
