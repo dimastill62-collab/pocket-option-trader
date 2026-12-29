@@ -82,7 +82,7 @@ async function loadMarkets(refresh=false){
   $("assetCount").textContent="—";$("assetList").innerHTML="";
   const msg=document.createElement("div");msg.className="list-placeholder";msg.textContent=e.message;$("assetList").appendChild(msg);
   $("chartEmpty").hidden=false;$("chartEmpty").querySelector("b").textContent="Нет данных брокера";
-  $("chartEmpty").querySelector("small").textContent="Проверь доступность Pocket Option guest demo";
+  $("chartEmpty").querySelector("small").textContent="Проверь доступность read-only WebSocket Pocket Option";
   $("sourceLabel").textContent="DISCONNECTED";$("updatedAt").textContent="Connection error";
  }
 }
