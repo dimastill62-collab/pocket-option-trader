@@ -798,10 +798,18 @@ def analyze_api():
         rows = get_candles(symbol, interval, 240)
         seconds = TIMEFRAMES[interval]
         closed_rows = [row for row in rows if int(row["time"]) + seconds <= time.time()]
-        result = analyze_rows(closed_rows)
-        result["outcomes"] = OUTCOME_TRACKER.observe(
-            symbol, interval, seconds, result.get("signal", "WAIT"), closed_rows
-        )
+        if len(closed_rows) >= 50:
+            result = analyze_rows(closed_rows)
+            result["outcomes"] = OUTCOME_TRACKER.observe(
+                symbol, interval, seconds, result.get("signal", "WAIT"), closed_rows
+            )
+        else:
+            result = {
+                "signal": "WAIT", "strength": 0, "price": rows[-1]["close"] if rows else None,
+                "candleCount": len(closed_rows),
+                "reasons": ["Недостаточно закрытых свечей: " + str(len(closed_rows)) + "/50."],
+                "outcomes": OUTCOME_TRACKER.summary(symbol, interval),
+            }
         result.update({
             "symbol": symbol, "interval": interval, "candles": rows[-100:],
             "provider": "Pocket Option WebSocket",
