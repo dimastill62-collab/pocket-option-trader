@@ -20,11 +20,12 @@ TARGET_LIVE_WIN_RATE = 85.0
 MIN_LIVE_RESOLVED_TRADES = 30
 
 TIMEFRAME_SECONDS = {
-    "5s": 5, "10s": 10, "15s": 15, "30s": 30, "45s": 45, "1m": 60,
-    "2m": 120, "3m": 180, "5m": 300, "10m": 600, "15m": 900,
-    "30m": 1800, "1h": 3600,
+    "5s": 5, "10s": 10, "15s": 15, "30s": 30,
+    "1m": 60, "2m": 120, "3m": 180, "5m": 300, "10m": 600,
+    "15m": 900, "20m": 1200, "30m": 1800,
+    "1h": 3600, "2h": 7200, "3h": 10800, "4h": 14400, "5h": 18000,
 }
-AUTO_SCAN_TIMEFRAMES = ("5s", "10s", "15s", "30s", "45s", "1m")
+AUTO_SCAN_TIMEFRAMES = ("5s", "10s", "15s", "30s", "1m")
 MARKET_TIMEFRAMES = {"OTC": ("5s", "10s", "15s"), "FOREX": ("1m",)}
 
 class DemoAutoAgent:
