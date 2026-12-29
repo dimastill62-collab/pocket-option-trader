@@ -531,3 +531,9 @@ renderAssets=function(){
   $("assetList").appendChild(row);
  });
 };
+
+/* Keep the entry-mode selector in the signal column, like the reference trading desk. */
+const modePanel=document.querySelector(".mode-toolbar");
+const signalColumn=document.querySelector(".right-column");
+const ticketPanel=document.querySelector(".ticket-panel");
+if(modePanel&&signalColumn&&ticketPanel)signalColumn.insertBefore(modePanel,ticketPanel);
