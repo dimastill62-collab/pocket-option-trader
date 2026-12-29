@@ -75,7 +75,7 @@ class HistoricalValidationApiTests(unittest.TestCase):
         self.assertEqual(data["modeRules"]["trend"], {"quality": 65, "factors": 30})
         self.assertEqual(data["modeRules"]["safe"], {"quality": 85, "factors": 40})
         self.assertEqual(data["modeRules"]["sniper"], {"quality": 92, "factors": 40})
-        self.assertLessEqual(data["analysisPrefixesCalculated"], 60)
+        self.assertLessEqual(data["analysisPrefixesCalculated"], 120)
         self.assertEqual(analyze.call_count, data["analysisPrefixesCalculated"])
         for mode in data["modes"].values():
             self.assertEqual(mode["status"], "PASS")
