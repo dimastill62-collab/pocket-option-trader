@@ -26,7 +26,7 @@ TV_FOREX_LOCK = threading.Lock()
 MARKETS_LOCK = threading.Lock()
 # Keep recent chart responses only. This bounds memory even when users switch
 # through many assets/timeframes during a long-running process.
-CANDLE_CACHE_MAX_ITEMS = 64
+CANDLE_CACHE_MAX_ITEMS = 32
 CANDLE_CACHE = OrderedDict()
 CACHE_LOCK = threading.Lock()
 SHORT_HISTORY_LOCK = threading.Lock()
@@ -527,6 +527,55 @@ def home():
 def process_health():
     """Lightweight process check for hosting platforms; broker readiness is separate."""
     return jsonify({"status": "ok", "service": "pocket-option-ai"})
+
+
+def _process_rss_mb():
+    """Return current resident memory in MiB when the host exposes procfs."""
+    try:
+        with open("/proc/self/status", "r", encoding="utf-8") as status_file:
+            for line in status_file:
+                if line.startswith("VmRSS:"):
+                    return round(int(line.split()[1]) / 1024, 1)
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+@app.get("/api/runtime")
+def runtime_status():
+    """Expose non-sensitive runtime/memory counters for capacity verification."""
+    with CACHE_LOCK:
+        candle_cache_items = len(CANDLE_CACHE)
+    with SHORT_HISTORY_LOCK:
+        short_history_symbols = len(SHORT_HISTORY_REQUESTS)
+    client = CLIENT
+    tick_symbols = tick_points = history_keys = history_candles = 0
+    if client is not None:
+        lock = getattr(client, "lock", None)
+        if lock is not None:
+            with lock:
+                ticks = getattr(client, "_ticks", {})
+                history = getattr(client, "history", {})
+                tick_symbols = len(ticks)
+                tick_points = sum(len(rows) for rows in ticks.values())
+                history_keys = len(history)
+                history_candles = sum(len(rows) for rows in history.values())
+    return jsonify({
+        "processRssMb": _process_rss_mb(),
+        "candleCacheItems": candle_cache_items,
+        "shortHistorySymbols": short_history_symbols,
+        "tickBufferSymbols": tick_symbols,
+        "tickBufferPoints": tick_points,
+        "historyBufferKeys": history_keys,
+        "historyBufferCandles": history_candles,
+        "limits": {
+            "candleCacheItems": CANDLE_CACHE_MAX_ITEMS,
+            "tickBufferSymbols": getattr(client, "TICK_BUFFER_MAX_SYMBOLS", 12),
+            "tickPointsPerSymbol": getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 5000),
+            "historyBufferKeys": getattr(client, "HISTORY_MAX_KEYS", 8),
+            "historyCandlesPerKey": getattr(client, "HISTORY_MAX_CANDLES_PER_KEY", 3200)
+        }
+    })
 
 
 @app.get("/api/health")
