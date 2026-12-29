@@ -131,6 +131,11 @@
               <div class="market-metric"><small>ОЖИДАЮТ СВЕЧУ</small><b id="outcomePending">0</b></div>
             </div>
             <p class="market-metrics-note">Расчёт по следующей закрытой свече: вход по её реальному OPEN, выход по CLOSE. Процент скрыт до 20 исходов. Это базовый сигнал движка, не гарантия результата сделки и не статистика отдельных режимов.</p>
+            <div class="validation-actions">
+              <button class="outline-button" id="validateButton" type="button">Проверить историю для всех режимов</button>
+              <span id="validationStatus" aria-live="polite">Историческая проверка не запускалась</span>
+            </div>
+            <div id="validationResults" class="validation-results" aria-live="polite"></div>
           </div>
           <div class="panel asset-panel">
           <div class="section-head"><div><div class="eyebrow">MARKET DIRECTORY</div><h2>Forex + OTC instruments</h2></div><span class="count-pill" id="visibleCount">—</span></div>
