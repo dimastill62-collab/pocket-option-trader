@@ -28,7 +28,7 @@ Do not substitute `ci_session`, `po_uiid`, a TradingView session, or another bro
 ## Deployment
 - Render Blueprint configuration is in `render.yaml` (Frankfurt, Free plan). The currently connected Render workspace is billing-suspended, so that deployment path is blocked.
 - A portable `Procfile` is included for Koyeb's GitHub buildpack deployment. Koyeb documents one free web service per organization with 512 MB RAM, 0.1 vCPU, 2 GB SSD, and scale-to-zero after one hour without traffic. It is suitable for a free preview, not guaranteed always-on production. Choose Frankfurt and the Free instance explicitly; never select a paid size.
-- To deploy on Koyeb, connect the GitHub repository, choose branch `nova-pocketoption-rebuild`, select the buildpack builder and Free instance in Frankfurt, expose the `PORT` provided by Koyeb, and set `POCKET_OPTION_SSID` / `POCKET_OPTION_UID` as private environment secrets. The app uses the `Procfile` command and serves `/api/health` for checks.
+- To deploy on Koyeb, connect the GitHub repository, choose branch `nova-pocketoption-rebuild`, select the buildpack builder and Free instance in Frankfurt, expose the `PORT` provided by Koyeb, and set `POCKET_OPTION_SSID` / `POCKET_OPTION_UID` as private environment secrets. The app uses the `Procfile` command. Keep Koyeb's default TCP health check; `/api/health` is a broker-feed readiness check and may return 503 until valid Pocket Option credentials and feed access are configured.
 - Do not add a paid database, worker, domain, or other paid resource. If the free instance is unavailable or asks to enable paid usage, stop rather than incur a charge.
 
 ## Data integrity
