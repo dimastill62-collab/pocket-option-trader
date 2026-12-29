@@ -55,6 +55,18 @@ class SignalOutcomeTrackerTests(unittest.TestCase):
         self.assertEqual(result["directionalSample"], 0)
         self.assertIsNone(result["winRate"])
 
+    def test_missing_contiguous_candle_is_excluded_from_accuracy(self):
+        later = candle(1120, 1.1050, 1.1200, 1.0900, 1.1150)
+        self.tracker.observe("EURUSD", "1m", 60, "BUY", [self.first], now=1100)
+        result = self.tracker.observe(
+            "EURUSD", "1m", 60, "WAIT", [self.first, later], now=1200
+        )
+        self.assertEqual(result["gaps"], 1)
+        self.assertEqual(result["wins"], 0)
+        self.assertEqual(result["losses"], 0)
+        self.assertEqual(result["directionalSample"], 0)
+        self.assertEqual(result["resolved"], 1)
+
     def test_same_signal_candle_is_not_registered_twice(self):
         self.tracker.observe("EURUSD", "1m", 60, "BUY", [self.first], now=1100)
         result = self.tracker.observe(
