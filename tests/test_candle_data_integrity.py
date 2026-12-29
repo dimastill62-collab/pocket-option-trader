@@ -45,6 +45,29 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
         self.assertEqual(rows[0]["close"], 1.1004)
         self.assertEqual(rows[0]["volume"], 0)  # Tick count is not broker traded volume.
 
+    def test_higher_timeframe_aggregation_rejects_incomplete_buckets_and_deduplicates(self):
+        rows = []
+        for stamp, close in [
+            (0, 1.01), (60, 1.02), (120, 1.03), (180, 1.04), (240, 1.05),
+            (300, 1.06), (360, 1.07), (480, 1.09),
+        ]:
+            rows.append({
+                "time": stamp, "open": close - 0.005, "high": close + 0.01,
+                "low": close - 0.01, "close": close, "volume": 2,
+            })
+        # A duplicate timestamp must not double-count volume or replace chronology.
+        duplicate = dict(rows[1])
+        duplicate["close"] = 1.025
+        duplicate["volume"] = 99
+        rows.extend([duplicate, dict(rows[3])])
+
+        result = app_module.aggregate(rows, 300, expected_base_period=60)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["time"], 0)
+        self.assertEqual(result[0]["open"], rows[0]["open"])
+        self.assertEqual(result[0]["close"], rows[4]["close"])
+        self.assertEqual(result[0]["volume"], 10)
+
     def test_missing_tick_history_does_not_fabricate_five_second_candles(self):
         class FakeClient:
             def ticks(self, symbol, limit=1000):
