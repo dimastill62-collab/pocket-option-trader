@@ -488,3 +488,46 @@ async function runScanner(){
 $("mtfButton")?.addEventListener("click",runMtf);
 $("scanButton")?.addEventListener("click",runScanner);
 $("scanStopButton")?.addEventListener("click",()=>{scannerRunning=false;$("scanMessage").textContent="Останавливаем сканирование после текущей страницы…";});
+
+
+/* Market filters for the three-column terminal. Favourites remain local to this page session. */
+let selectedMarket="all",selectedCategory="ALL";const favouriteSymbols=new Set();
+function assetMatchesMarket(x){
+ const text=(String(x.assetType||"")+" "+String(x.symbol||"")).toUpperCase();
+ if(selectedMarket==="FAV")return favouriteSymbols.has(x.symbol);
+ if(selectedMarket==="OTC")return text.includes("OTC");
+ if(selectedMarket==="EXCHANGE")return !text.includes("OTC");
+ return true;
+}
+function assetMatchesCategory(x){
+ if(selectedCategory==="ALL")return true;
+ const t=(String(x.assetType||"")+" "+String(x.name||"")).toUpperCase();
+ return t.includes(selectedCategory);
+}
+function setAssetFilter(kind,value){
+ if(kind==="market")selectedMarket=value;else selectedCategory=value;
+ document.querySelectorAll(kind==="market"?".asset-filter":".asset-category").forEach(b=>b.classList.toggle("active",b.dataset[kind==="market"?"market":"category"]===value));
+ renderAssets();
+}
+document.querySelectorAll(".asset-filter").forEach(b=>b.addEventListener("click",()=>setAssetFilter("market",b.dataset.market)));
+document.querySelectorAll(".asset-category").forEach(b=>b.addEventListener("click",()=>setAssetFilter("category",b.dataset.category)));
+const originalRenderAssets=renderAssets;
+renderAssets=function(){
+ renderQuickAssets();
+ const q=$("assetSearch").value.trim().toLowerCase();
+ const filtered=assets.filter(x=>assetMatchesMarket(x)&&assetMatchesCategory(x)&&(x.name+" "+x.symbol).toLowerCase().includes(q));
+ $("visibleCount").textContent=filtered.length+" / "+assets.length;
+ $("assetList").innerHTML="";
+ if(!filtered.length){$("assetList").innerHTML='<div class="list-placeholder">Нет инструментов в этой категории.</div>';return;}
+ filtered.forEach(x=>{
+  const row=document.createElement("div");row.className="asset-row"+(x.symbol===selectedSymbol?" selected":"");
+  const name=document.createElement("div"),strong=document.createElement("strong"),sub=document.createElement("small");
+  strong.textContent=x.name;sub.textContent=x.symbol;name.append(strong,sub);
+  const type=document.createElement("span");type.className="asset-type";type.textContent=x.assetType||"FOREX";
+  const status=document.createElement("span");status.className="asset-status";status.textContent="● ACTIVE";
+  row.append(name,type,status);
+  row.addEventListener("click",()=>selectAsset(x.symbol));
+  row.addEventListener("contextmenu",e=>{e.preventDefault();if(favouriteSymbols.has(x.symbol))favouriteSymbols.delete(x.symbol);else favouriteSymbols.add(x.symbol);renderAssets();});
+  $("assetList").appendChild(row);
+ });
+};
