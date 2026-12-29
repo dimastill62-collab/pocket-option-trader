@@ -406,11 +406,18 @@ class PocketOptionWebSocketClient:
                 v = row[5] if len(row) > 5 else 0
             else:
                 return None
-            t = int(float(t))
+            t = float(t)
             if t > 10**12:
-                t //= 1000
-            return {"time": t, "open": float(o), "high": float(h), "low": float(l),
-                    "close": float(c), "volume": float(v or 0)}
+                t /= 1000
+            o, h, low, close = float(o), float(h), float(l), float(c)
+            volume = float(v or 0)
+            if (not math.isfinite(t) or t <= 0
+                    or not all(math.isfinite(value) and value > 0 for value in (o, h, low, close))
+                    or not math.isfinite(volume) or volume < 0
+                    or h < max(o, close, low) or low > min(o, close, h)):
+                return None
+            return {"time": int(t), "open": o, "high": h, "low": low,
+                    "close": close, "volume": volume}
         except (KeyError, TypeError, ValueError, OverflowError):
             return None
 
