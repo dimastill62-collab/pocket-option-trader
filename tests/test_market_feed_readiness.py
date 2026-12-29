@@ -88,6 +88,20 @@ class MarketFeedReadinessTests(unittest.TestCase):
         self.assertEqual(client.quote_status()["freshSymbols"], 1)
         self.assertIsNotNone(client.latest_tick("EURUSD", max_age=30))
 
+    def test_out_of_order_packets_do_not_regress_latest_quote(self):
+        client = self.make_client()
+        now = time.time()
+        asyncio.run(client._event("updateStream", [
+            ["EURUSD", 1.0800, now - 20],
+            ["EURUSD", 1.0810, now - 1],
+            ["EURUSD", 1.0790, now - 10],
+        ]))
+        quote = client.latest_tick("EURUSD", max_age=30)
+        self.assertAlmostEqual(quote["price"], 1.0810)
+        self.assertAlmostEqual(quote["time"], now - 1, delta=0.1)
+        self.assertAlmostEqual(client.last_quote_by_symbol["EURUSD"], now - 1, delta=0.1)
+        self.assertAlmostEqual(client.last_quote_at, now - 1, delta=0.1)
+
     def test_stream_rejects_nonfinite_and_future_ticks_at_ingestion(self):
         client = self.make_client()
         now = time.time()
