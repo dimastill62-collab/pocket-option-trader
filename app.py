@@ -99,6 +99,9 @@ def get_client():
                 if not isinstance(auth, dict):
                     raise ValueError()
                 session_value = auth.get("session") or auth.get("sessionToken")
+                os.environ["POCKET_OPTION_AUTH_FORMAT"] = "sessionToken" if auth.get("sessionToken") and not auth.get("session") else "session"
+                if auth.get("isChart") is not None:
+                    os.environ["POCKET_OPTION_IS_CHART"] = str(auth["isChart"])
                 if not session_value:
                     raise ValueError()
                 credential = str(session_value)
