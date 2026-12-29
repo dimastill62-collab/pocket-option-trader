@@ -45,7 +45,9 @@ async function scanPage(url){
 function setConnection(ok, detail){
  $("connectionDot").classList.toggle("ok",!!ok);
  $("connectionText").textContent=ok?"Подключено":"Нет соединения";
- $("connectionDetail").textContent=detail||"Pocket Option · guest demo";
+ $("connectionDetail").textContent=detail||"Pocket Option · read-only feed";
+ const live=$("liveStatus");
+ if(live){live.classList.toggle("ok",!!ok);live.classList.toggle("offline",!ok);live.lastChild.textContent=ok?" FEED CONNECTED":" FEED OFFLINE";}
 }
 function renderAssets(){
  const q=$("assetSearch").value.trim().toLowerCase();
@@ -71,12 +73,12 @@ async function loadMarkets(refresh=false){
   const d=await api("/api/bootstrap"+(refresh?"?refresh=1":""));
   assets=d.symbols||[];
   $("assetCount").textContent=assets.length;
-  setConnection(true,"TradingView Forex + Pocket Option OTC");
+  setConnection(true,"Pocket Option · каталог и поток");
   if(!assets.length)throw new Error("Каталог Forex TradingView / Pocket Option пуст.");
   if(!selectedSymbol||!assets.some(x=>x.symbol===selectedSymbol))selectedSymbol=assets[0].symbol;
   renderAssets();await loadDashboard();
  }catch(e){
-  setConnection(false,"Ошибка WebSocket / guest demo");
+  setConnection(false,"Ошибка потока Pocket Option");
   $("assetCount").textContent="—";$("assetList").innerHTML="";
   const msg=document.createElement("div");msg.className="list-placeholder";msg.textContent=e.message;$("assetList").appendChild(msg);
   $("chartEmpty").hidden=false;$("chartEmpty").querySelector("b").textContent="Нет данных брокера";
