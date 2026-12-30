@@ -28,6 +28,32 @@ TIMEFRAME_SECONDS = {
 AUTO_SCAN_TIMEFRAMES = ("5s", "10s", "15s", "30s", "1m")
 MARKET_TIMEFRAMES = {"OTC": ("5s", "10s", "15s"), "FOREX": ("1m",)}
 
+
+def _supertrend_series(highs, lows, closes, true_ranges):
+    """Return causal Supertrend direction per candle; each ATR uses past/current data only."""
+    if not highs:
+        return []
+    directions = [1]
+    st_dir = 1
+    upper_band = lower_band = (highs[0] + lows[0]) / 2.0
+    for j in range(1, len(closes)):
+        # true_ranges[j-1] belongs to candle j. The window ends at j-1,
+        # so no ATR value from a later candle can influence this state.
+        atr_window = true_ranges[max(0, j - 14):j]
+        local_atr = sum(atr_window) / len(atr_window) if atr_window else 0.0
+        mid = (highs[j] + lows[j]) / 2.0
+        basic_upper, basic_lower = mid + 3.0 * local_atr, mid - 3.0 * local_atr
+        final_upper = basic_upper if j == 1 or basic_upper < upper_band or closes[j-1] > upper_band else upper_band
+        final_lower = basic_lower if j == 1 or basic_lower > lower_band or closes[j-1] < lower_band else lower_band
+        if st_dir > 0 and closes[j] < final_lower:
+            st_dir = -1
+        elif st_dir < 0 and closes[j] > final_upper:
+            st_dir = 1
+        upper_band, lower_band = final_upper, final_lower
+        directions.append(st_dir)
+    return directions
+
+
 class DemoAutoAgent:
     def __init__(self):
         self._lock = threading.RLock()
@@ -454,21 +480,8 @@ class DemoAutoAgent:
         aroon_up = 100.0 * (aroon_period - (n - 1 - high_idx)) / aroon_period
         aroon_down = 100.0 * (aroon_period - (n - 1 - low_idx)) / aroon_period
 
-        # Supertrend state using ATR(14) bands.
-        st_dir = 1
-        upper_band = lower_band = (highs[0] + lows[0]) / 2.0
-        final_upper = final_lower = 0.0
-        for j in range(1, n):
-            mid = (highs[j] + lows[j]) / 2.0
-            local_atr = wilder(true_ranges[max(0, j-14):j], 14) if j >= 15 else atr14
-            basic_upper, basic_lower = mid + 3.0 * local_atr, mid - 3.0 * local_atr
-            final_upper = basic_upper if j == 1 or basic_upper < upper_band or closes[j-1] > upper_band else upper_band
-            final_lower = basic_lower if j == 1 or basic_lower > lower_band or closes[j-1] < lower_band else lower_band
-            if st_dir > 0 and closes[j] < final_lower:
-                st_dir = -1
-            elif st_dir < 0 and closes[j] > final_upper:
-                st_dir = 1
-            upper_band, lower_band = final_upper, final_lower
+        # Supertrend ATR is causal; never seed early state with final-history ATR.
+        st_dir = _supertrend_series(highs, lows, closes, true_ranges)[-1]
 
         # Heikin-Ashi candles use the recursive prior HA open/close, not
         # an average of the last two raw candle bodies.
