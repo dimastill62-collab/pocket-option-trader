@@ -352,6 +352,7 @@ class PocketOptionWebSocketClient:
                 self.pending_binary = None
                 self._active_chart_key = None
                 self._watchlist_symbol = None
+                self.last_error = None
                 try:
                     await self._connect()
                     logger.warning("PO WS session re-authenticated after broker disconnect")
