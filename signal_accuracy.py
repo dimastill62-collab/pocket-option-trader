@@ -145,7 +145,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
     positions = list(range(start, end, historical_step))
     oos_start = max(start, int(len(rows) * 0.55))
     raw_oos_bars = list(range(oos_start, end))
-    oos_step = max(cooldown_bars, (len(raw_oos_bars) + 59) // 60)
+    oos_step = max(cooldown_bars, (len(raw_oos_bars) + 239) // 240)
     oos_positions = list(range(oos_start, end, oos_step))
     if not positions or not oos_positions:
         empty["data_valid"] = True
