@@ -263,9 +263,9 @@ function updateSniperEntryTimer(){
  const quoteTs=Number(d.quoteTimestamp||0),now=Date.now()/1000;
  if(!quoteTs||now-quoteTs>30||quoteTs-now>5){value.textContent="—";hint.textContent="Котировка устарела · ждём свежий тик";box.classList.remove("ready");box.classList.add("wait");return;}
  const raw=$("interval")?.value||"1m";
- const match=raw.match(/^(\\d+)(s|m|h)$/);
- if(!match){value.textContent="—";hint.textContent="Не удалось определить таймфрейм";return;}
- const amount=Number(match[1]),unit=match[2],seconds=amount*(unit==="s"?1:unit==="m"?60:3600);
+ const unit=raw.slice(-1),amount=Number(raw.slice(0,-1));
+ if(!Number.isFinite(amount)||amount<=0||!["s","m","h"].includes(unit)){value.textContent="—";hint.textContent="Не удалось определить таймфрейм";return;}
+ const seconds=amount*(unit==="s"?1:unit==="m"?60:3600);
  const remaining=Math.max(0,Math.ceil((Math.floor(now/seconds)+1)*seconds-now));
  value.textContent=remaining+" сек";
  hint.textContent="Ориентир до открытия следующей свечи · "+d.signal+"; дождитесь повторного подтверждения";
