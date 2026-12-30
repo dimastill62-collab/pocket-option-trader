@@ -55,7 +55,12 @@ def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
         side = str(decision.get("signal", "WAIT")).upper()
         score = float(decision.get("quality_score") or 0)
         factors = int(decision.get("available_factors") or 0)
-        if side not in ("BUY", "SELL") or score < min_score or factors < min_factors:
+        # NaN bypasses ordinary less-than comparisons, and infinity can make a
+        # malformed signal appear to satisfy any quality threshold. Reject both.
+        # The engine has exactly 50 factors; out-of-range counts are invalid too.
+        if (side not in ("BUY", "SELL") or not math.isfinite(score) or
+                score < min_score or factors < min_factors or
+                factors < 0 or factors > 50):
             return None
         if required_side and side != str(required_side).upper():
             return None
