@@ -84,6 +84,7 @@ class PocketOptionWebSocketClient:
         self.pending_binary = None
         self.assets = []
         self.asset_id_to_symbol = {}
+        self._logged_tick_symbols = set()
         # Retain full-resolution buffers for a bounded set of recently used
         # symbols. Per-symbol tick depth remains 5,000; only inactive symbols
         # are evicted when the cache reaches its cap.
@@ -319,6 +320,9 @@ class PocketOptionWebSocketClient:
                 self.last_quote_at = max(float(self.last_quote_at or 0), stamp)
             self.connected = True
             self.feed_ready = True
+            if key not in self._logged_tick_symbols:
+                self._logged_tick_symbols.add(key)
+                logger.warning("PO first live binary tick accepted: symbol=%s age_seconds=%.2f", key, max(0.0, now - stamp))
             return True
         except (struct.error, ValueError, TypeError, OverflowError):
             return False
@@ -444,6 +448,9 @@ class PocketOptionWebSocketClient:
                                 self.last_quote_by_symbol[key] = max(previous_quote, t)
                                 _trim_lru(self.last_quote_by_symbol, self.TICK_BUFFER_MAX_SYMBOLS)
                             parsed += 1
+                            if key not in self._logged_tick_symbols:
+                                self._logged_tick_symbols.add(key)
+                                logger.warning("PO first live JSON tick accepted: symbol=%s age_seconds=%.2f", key, max(0.0, time.time() - t))
                 except (TypeError, ValueError):
                     pass
                 if len(samples) < 2:
@@ -763,6 +770,9 @@ class PocketOptionWebSocketClient:
             separators=(",", ":")
         ))
         await self.ws.send_str("42" + json.dumps(["subfor", asset], separators=(",", ":")))
+        previous_request = self.subscription_sent_at.get(key, 0)
+        if not previous_request or time.time() - previous_request >= 60:
+            logger.info("PO market subscription requested: symbol=%s period=%s", asset, int(period))
         self.subscriptions.pop(key, None)
         self.subscriptions[key] = None
         _trim_lru(self.subscriptions, 96)
