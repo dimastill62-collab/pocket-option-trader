@@ -149,7 +149,7 @@ def get_fresh_quote(symbol, max_age=30):
 
 
 def normalize_assets(raw):
-    """Keep active OTC instruments from Pocket Option and regular currency pairs."""
+    """Keep the complete active Pocket Option instrument catalogue."""
     result = []
     currencies = {
         "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD",
@@ -277,14 +277,14 @@ def tradingview_forex_catalog(force=False):
 
 
 def markets(force=False):
-    """Combine TradingView Forex pairs with all active OTC instruments from Pocket Option."""
+    """Combine the broker catalogue with TradingView descriptions for matching Forex pairs."""
     now = time.time()
     with MARKETS_LOCK:
         if not force and MARKETS_CACHE["until"] > now:
             return MARKETS_CACHE["items"]
     broker_items = normalize_assets(get_client().active_assets())
     if not broker_items:
-        raise RuntimeError("Pocket Option не вернул активные рынки Forex/OTC.")
+        raise RuntimeError("Pocket Option не вернул активные инструменты.")
     # OTC is a separate broker catalogue: a TradingView outage must not hide it.
     try:
         tv_catalog = tradingview_forex_catalog(force=force)
@@ -395,7 +395,7 @@ def get_candles(symbol, interval, count=240, deep=False):
         raise ValueError("Неподдерживаемый таймфрейм.")
     available = {x["symbol"] for x in markets()}
     if symbol not in available:
-        raise ValueError("Актив отсутствует в каталоге Forex/OTC Pocket Option.")
+        raise ValueError("Актив отсутствует в каталоге Pocket Option.")
     seconds = TIMEFRAMES[interval]
     key = (symbol, interval, count, bool(deep))
     now = time.time()
@@ -750,9 +750,9 @@ def bootstrap():
         items = markets(force=request.args.get("refresh") == "1")
         client = get_client()
         return jsonify({
-            "status": "connected", "venue": "TradingView Forex + Pocket Option OTC",
-            "provider": "TradingView Forex screener (when available) + Pocket Option Forex/OTC quotes",
-            "marketListSource": "TradingView Forex + Pocket Option OTC", "quoteSource": "Pocket Option",
+            "status": "connected", "venue": "Pocket Option full instrument catalogue",
+            "provider": "Pocket Option broker catalogue and read-only quotes; TradingView adds Forex display names when available",
+            "marketListSource": "Pocket Option broker catalogue (TradingView Forex enrichment optional)", "quoteSource": "Pocket Option",
             "count": len(items), "forexCount": sum(x.get("assetType") == "FOREX" for x in items), "otcCount": sum(x.get("assetType") == "OTC" for x in items), "symbols": items,
             "timeframes": list(TIMEFRAMES.keys()),
             "serverTime": client.get_server_time()
