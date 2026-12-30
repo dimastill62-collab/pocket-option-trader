@@ -103,7 +103,7 @@ async function loadMarkets(refresh=false){
   $("assetCount").textContent=assets.length;
   setConnection(true,"Каталог получен · проверяем реальные тики", "checking");
   if(!assets.length)throw new Error("Каталог Forex TradingView / Pocket Option пуст.");
-  if(!selectedSymbol||!assets.some(x=>x.symbol===selectedSymbol))selectedSymbol=assets[0].symbol;
+  if(!selectedSymbol||!assets.some(x=>x.symbol===selectedSymbol)){const preferred=assets.find(x=>x.assetType==="FOREX")||assets.find(x=>x.assetType==="OTC")||assets[0];selectedSymbol=preferred.symbol;}
   renderAssets();await loadDashboard();
  }catch(e){
   setConnection(false,"Ошибка потока Pocket Option");
@@ -384,9 +384,18 @@ async function loadDashboard(){
  source.addEventListener("feed_wait",event=>{
   try{
    const d=JSON.parse(event.data);
-   $("chartEmpty").hidden=false;
-   $("chartEmpty").querySelector("b").textContent="Ожидаем котировки Pocket Option";
-   $("chartEmpty").querySelector("small").textContent=d.error||"Подписка на выбранный актив активна; ждём первые реальные тики.";
+   if(!lastCandles.length){
+    $("chartEmpty").hidden=false;
+    $("chartEmpty").querySelector("b").textContent="Ожидаем котировки Pocket Option";
+    $("chartEmpty").querySelector("small").textContent=d.error||"Подписка на выбранный актив активна; ждём первые реальные тики.";
+   }else{
+    // Keep the historical chart visible while the live quote subscription warms up.
+    // A waiting event must not cover already-rendered broker candles with the loader.
+    $("chartEmpty").hidden=true;
+    $("priceChange").textContent="LAST BROKER CANDLE · NOT LIVE";
+    $("sourceLabel").textContent="POCKET OPTION HISTORY";
+    $("updatedAt").textContent="История загружена · ждём live tick";
+   }
    $("signalWord").textContent="ОЖИДАНИЕ ДАННЫХ";
    $("signalCaption").textContent="Поток не закрыт — получение котировок продолжается";
    $("signalState").textContent="WAITING FOR TICKS";
