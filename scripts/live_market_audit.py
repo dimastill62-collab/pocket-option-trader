@@ -33,7 +33,7 @@ def market_feed_ready(http_status, health):
     """Require a real accepted broker tick before starting the validation sweep."""
     return (
         http_status == 200 and isinstance(health, dict)
-        and health.get("status") == "connected"
+        and health.get("status") in ("connected", "ready")
         and (health.get("marketFeedReady") is True or health.get("quoteStreamReady") is True
              or int(health.get("freshQuoteSymbols") or 0) > 0)
     )
