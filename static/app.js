@@ -304,7 +304,7 @@ function openIndicatorSettings(){
 }
 function saveSignalHistory(d){
  if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true)return;
- const key=[selectedSymbol,$("interval")?.value,d.signal,d.quoteTimestamp].join("|");
+ const key=[selectedSymbol,$("interval")?.value,activeMode,d.signal,d.candleTime||Math.floor(Number(d.quoteTimestamp||Date.now()/1000)/Math.max(1,Number(d.intervalSeconds)||60))].join("|");
  let items=[];try{items=JSON.parse(localStorage.getItem("poSignalHistory")||"[]");}catch(e){}
  if(items.some(x=>x.key===key))return;
  items.unshift({key,symbol:selectedSymbol,interval:$("interval")?.value,signal:d.signal,price:d.price,time:Date.now(),mode:activeMode,strength:d.strength});
