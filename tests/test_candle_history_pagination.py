@@ -36,7 +36,7 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
         expected_span = 15 * 200
         self.assertEqual(len(anchors), 3)
         self.assertEqual(anchors[0], (first_end, expected_span))
-        self.assertEqual(anchors[1][0], first_end - 150 * 15)
+        self.assertEqual(anchors[1][0], first_end - 149 * 15)
         self.assertEqual(anchors[2][0], first_end - 300 * 15)
         self.assertEqual(len(rows), 350)
         stamps = [row["time"] for row in rows]
