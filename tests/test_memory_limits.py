@@ -201,34 +201,51 @@ class BoundedMemoryTests(unittest.TestCase):
         self.assertEqual([stamp for stamp, _ in stored], sorted(stamp for stamp, _ in stored))
         self.assertAlmostEqual(stored[-1][1], points[-1]["price"])
 
-    def test_history_tick_timezone_offset_persists_across_pages(self):
+    def test_history_tick_timezone_offset_persists_across_indexed_pages(self):
+        from concurrent.futures import Future
+
         client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
         client.lock = threading.RLock()
         client._ticks = OrderedDict()
         client._history_time_offsets = OrderedDict()
         client.history = OrderedDict()
         client.history_waiters = {}
-        now = __import__("time").time()
+        expected_end = int(__import__("time").time())
 
-        # The broker's clock is two hours ahead. The first page reveals the
-        # offset; the next, older page must keep the same offset even when its
-        # raw timestamp is no longer in the future.
+        # Indexed history pages are anchored to their requested UTC end time.
+        # The broker encodes this account's historical ticks two hours behind.
         first_page = [
-            [now + 3600 + index, 1.10 + index / 100000]
+            [expected_end - 7200 + index, 1.10 + index / 100000]
             for index in range(5)
         ]
-        second_page = [
-            {"asset": "EURUSD", "time": now + index, "price": 1.09 + index / 100000}
-            for index in range(5)
-        ]
-        client._store_history({"asset": "EURUSD", "period": 1, "history": first_page})
-        self.assertEqual(client._history_time_offsets["EURUSD"], -7200.0)
-        client._store_history({"asset": "EURUSD", "period": 1, "data": second_page})
+        client.history_waiters[1] = (
+            ("EURUSD", 1), Future(), expected_end
+        )
+        client._store_history({
+            "asset": "EURUSD", "index": 1, "period": 1, "history": first_page
+        })
+        self.assertEqual(client._history_time_offsets["EURUSD"], 7200.0)
 
-        stored = [stamp / 1000.0 for stamp, _ in client._ticks["EURUSD"]]
-        self.assertEqual(len(stored), 10)
-        self.assertLess(max(stored), now - 3500)
-        self.assertLess(min(stored), now - 7100)
+        second_end = expected_end - 300
+        second_page = [
+            {"asset": "EURUSD", "time": second_end - 7200 + index,
+             "price": 1.09 + index / 100000}
+            for index in range(5)
+        ]
+        client.history_waiters[2] = (
+            ("EURUSD", 1), Future(), second_end
+        )
+        client._store_history({
+            "asset": "EURUSD", "index": 2, "period": 1, "data": second_page
+        })
+
+        stored = sorted(stamp for stamp, _ in client._ticks["EURUSD"])
+        expected = sorted(
+            [expected_end + index for index in range(5)]
+            + [second_end + index for index in range(5)]
+        )
+        self.assertEqual(stored, expected)
+        self.assertEqual(client._history_time_offsets["EURUSD"], 7200.0)
 
     def test_history_cache_respects_key_and_candle_caps(self):
         client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
