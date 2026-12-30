@@ -6,7 +6,7 @@ Independent, read-only analytics terminal for Pocket Option market data.
 - Read-only Pocket Option Socket.IO market-data connector.
 - Broker-provided active instrument catalogue and broker-native quotes/candles.
 - Forex/OTC distinction; no OTC quote substitution with unrelated market feeds.
-- 17 selectable chart timeframes from 5 seconds to 5 hours: 5s, 10s, 15s, 30s; 1m, 2m, 3m, 5m, 10m, 15m, 20m, 30m; 1h, 2h, 3h, 4h, 5h.
+- 18 selectable chart timeframes from 3 seconds to 5 hours: 3s, 5s, 10s, 15s, 30s; 1m, 2m, 3m, 5m, 10m, 15m, 20m, 30m; 1h, 2h, 3h, 4h, 5h.
 - Short candles are built only from real Pocket Option ticks or verified broker-native one-second candles. When the broker does not provide sufficient history, the UI/API reports insufficient data rather than fabricating candles.
 - Larger timeframes are aggregated from broker-native lower-timeframe candles. The 2h–5h views request a bounded paginated M5 history window; validation can request up to 12,000 bars so the 50-closed-candle signal gate can be met when the broker supplies enough history.
 - 50-factor technical confluence engine; its strength score is not a win probability.
@@ -29,8 +29,8 @@ Never paste session tokens, cookies, or AUTH payloads into chat or commit them t
 
 ## Deployment (strictly $0, no payment method)
 
-- **Render Free is the only currently verified mainstream option in this setup that explicitly says no credit card is required.** It provides up to 750 free instance-hours per workspace/month (enough for one service), but free services sleep after 15 minutes without traffic and can be restarted by the platform. This is a preview/testing host, not guaranteed always-on hosting.
-- The existing Render workspace for this project is currently marked `billing_suspended`. Do not add a card, enable paid compute, or retry a paid action. The service has not been deployed there. The free-tier policy does not by itself clear the existing workspace suspension.
+- The project is currently deployed as a Render Free web service in Frankfurt at https://pocket-option-ai-l7xh.onrender.com. The latest verified deployment is LIVE and `/healthz` returns HTTP 200. Free services can sleep after inactivity and can be restarted by the platform; availability is not guaranteed always-on.
+- Keep the project at $0. Do not add a card, enable paid compute, or create paid resources. If Render becomes unavailable or requests a payment method, stop and assess a genuinely free alternative.
 - The Koyeb free instance is **not an option** under the no-card rule: Koyeb's own pricing FAQ says a credit card is required for verification. Northflank Sandbox also requires a valid payment method. Do not use either.
 - PythonAnywhere's free account has severe restrictions for this app: limited outbound HTTP access, 100 CPU-seconds/day, and the free web app expires after one month unless extended. It is not a suitable always-on Pocket Option feed host.
 - No reliable provider has yet been verified that offers unlimited, always-on compute permanently for $0 and without a payment method. Do not represent any free quota as unlimited.
@@ -42,9 +42,9 @@ Never paste session tokens, cookies, or AUTH payloads into chat or commit them t
 - The tracker records only BUY/SELL signals calculated from completed Pocket Option broker candles.
 - Evaluation is deliberately conservative: the entry is the next fully closed broker candle's actual open, and the exit is that same candle's actual close (one selected timeframe later).
 - Flat candles are reported separately and excluded from win/loss calculations. Missing or malformed candles are never replaced with synthetic values.
-- A win rate is returned only after at least 20 resolved non-flat outcomes for the requested symbol/timeframe. Smaller samples show no percentage.
+- Historical walk-forward validation requires at least 30 resolved out-of-sample trades per mode/timeframe before reporting a PASS; smaller samples are `INSUFFICIENT_SAMPLE`. Do not treat aggregate results across symbols/timeframes as a single win rate.
 - Results are in bounded process memory only and reset when the service restarts or redeploys. Missing contiguous candles are marked GAP and excluded from win/loss statistics.
-- Historical validation endpoint: `/api/validate?symbol=EURUSD&interval=1m`. It evaluates all four UI modes with their actual quality/factor gates, a cached 50-factor calculation per historical decision, and chronological out-of-sample folds. The 2h–5h path can request up to 12,000 M5 candles so its validation window can contain enough closed bars; actual availability still depends on the broker.
+- Historical validation endpoint: `/api/validate?symbol=EURUSD&interval=1m`. It evaluates all four UI modes with their actual quality/factor gates, a cached 50-factor calculation per historical decision, and chronological out-of-sample folds. The minimum resolved out-of-sample sample is 30 trades per mode/timeframe. The 2h–5h path can request up to 12,000 M5 candles so its validation window can contain enough closed bars; actual availability still depends on the broker.
 - Historical validation rejects malformed/non-finite OHLC candles and never scores a trade across a missing candle. Entry is the next contiguous candle's real OPEN; exit is its real CLOSE.
 - Tick-derived short candles explicitly carry zero volume. Tick count is not broker traded volume; volume-based factors remain unavailable unless actual positive broker volume exists.
 - They are measurements of this exact candle-entry/exit rule, not guaranteed returns and not a promise of future accuracy.
