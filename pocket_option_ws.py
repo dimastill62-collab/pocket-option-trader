@@ -45,7 +45,7 @@ def _trim_lru(mapping, max_items):
 class PocketOptionWebSocketClient:
     DEFAULT_WS_URL = "wss://demo-api-eu.po.market/socket.io/?EIO=4&transport=websocket"
     TICK_BUFFER_MAX_SYMBOLS = 256
-    TICK_BUFFER_MAX_PER_SYMBOL = 8000
+    TICK_BUFFER_MAX_PER_SYMBOL = 12000
     HISTORY_MAX_KEYS = 8
     HISTORY_MAX_CANDLES_PER_KEY = 12000
 
@@ -1009,6 +1009,22 @@ class PocketOptionWebSocketClient:
                 break
 
             oldest = min(collected)
+            page_stamps = []
+            for row in page_rows or []:
+                try:
+                    page_stamps.append(int(float(row.get("time"))))
+                except (AttributeError, TypeError, ValueError, OverflowError):
+                    continue
+            page_stamps = sorted(set(page_stamps))
+            page_gaps = [
+                later - earlier
+                for earlier, later in zip(page_stamps, page_stamps[1:])
+                if later > earlier
+            ]
+            fallback_page_step = max(60, period) if period < 60 else period
+            page_step_seconds = (
+                max(period, min(page_gaps)) if page_gaps else fallback_page_step
+            )
             if previous_oldest is not None and oldest >= previous_oldest:
                 logger.warning(
                     "PO deep history made no backward progress: asset=%s period=%s page=%s rows=%s",
@@ -1016,7 +1032,7 @@ class PocketOptionWebSocketClient:
                 )
                 break
             previous_oldest = oldest
-            next_end_time = oldest - period
+            next_end_time = oldest - page_step_seconds
             if next_end_time >= end_time:
                 break
             end_time = next_end_time
