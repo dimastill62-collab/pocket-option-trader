@@ -44,6 +44,23 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(b - a == 15 for a, b in zip(stamps, stamps[1:])))
         self.assertEqual(stamps[-1], first_end)
 
+
+    async def test_small_deep_history_uses_pagination(self):
+        client = object.__new__(PocketOptionWebSocketClient)
+        client.is_connected = lambda: True
+        client.normalize_symbol = lambda symbol: symbol
+        called = []
+
+        async def fake_paginated(asset, period, count, timeout):
+            called.append((asset, period, count))
+            return [{"time": 1}]
+
+        client._candles_paginated = fake_paginated
+        rows = await client._candles("EURUSD", 1, 24, 35, deep=True)
+
+        self.assertEqual(rows, [{"time": 1}])
+        self.assertEqual(called, [("EURUSD", 1, 24)])
+
     async def test_history_parser_merges_large_history_and_short_candles_arrays(self):
         import threading
 
