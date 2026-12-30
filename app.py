@@ -502,10 +502,10 @@ def get_candles(symbol, interval, count=240, deep=False):
         # candles provide 200 complete 5h bars while keeping memory bounded.
         history_cap = 12000 if deep and seconds >= 7200 else 3200
         base_count = min(history_cap, max(count * (seconds // base_period + 3), 240))
-        # M2/M3 and M10+ need more than the broker's single 150-candle page.
-        # Paginate real broker history so scanning and walk-forward validation
-        # have enough contiguous candles; M1 and M5 already fit one page.
-        fetch_deep = bool(deep or (seconds >= 120 and seconds != 300))
+        # Minute-and-higher frames need more history than the broker's single
+        # 150-candle page can provide for reliable out-of-sample validation.
+        # Paginate broker-native candles; sub-minute frames remain tick-derived.
+        fetch_deep = bool(deep or seconds >= 60)
         # Use the same authenticated, read-only Pocket Option market socket as
         # the live chart. Signal generation uses the read-only broker candle feed.
         raw = get_client().candles(symbol, base_period, base_count, deep=fetch_deep)
@@ -1039,7 +1039,7 @@ def validate_api():
             }), 503
 
         seconds = TIMEFRAMES[interval]
-        rows = get_candles(symbol, interval, 1600, deep=(seconds >= 120 and seconds != 300))
+        rows = get_candles(symbol, interval, 1600, deep=(seconds >= 60))
         now = time.time()
         closed = contiguous_candle_suffix(
             [row for row in rows if float(row["time"]) + seconds <= now], seconds
