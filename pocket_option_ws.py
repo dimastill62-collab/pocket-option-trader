@@ -95,6 +95,9 @@ class PocketOptionWebSocketClient:
         self.subscriptions = OrderedDict()
         self.subscription_sent_at = OrderedDict()
         self.lock = threading.RLock()
+        # Pocket Option streams the chart symbol, not arbitrary concurrent
+        # scanner symbols. Serialize chart switches and wait for a real tick.
+        self._quote_subscription_lock = threading.Lock()
         self._submit(self._connect(), timeout=35)
 
     def _run_loop(self):
@@ -765,11 +768,12 @@ class PocketOptionWebSocketClient:
         if key in self.subscriptions and not force:
             _touch_lru(self.subscriptions, key)
             return
+        # changeSymbol points the broker chart at this asset and starts its
+        # live tick stream. subfor is market-sentiment subscription, not quotes.
         await self.ws.send_str("42" + json.dumps(
             ["changeSymbol", {"asset": asset, "period": int(period)}],
             separators=(",", ":")
         ))
-        await self.ws.send_str("42" + json.dumps(["subfor", asset], separators=(",", ":")))
         previous_request = self.subscription_sent_at.get(key, 0)
         if not previous_request or time.time() - previous_request >= 60:
             logger.info("PO market subscription requested: symbol=%s period=%s", asset, int(period))
@@ -783,24 +787,31 @@ class PocketOptionWebSocketClient:
 
     def ticks(self, symbol, limit=1000):
         if self.is_connected():
+            asset = self.normalize_symbol(symbol)
+            key = (asset, 1)
             try:
-                asset = self.normalize_symbol(symbol)
-                key = (asset, 1)
-                recent = self.ticks_for(
-                    asset, limit=getattr(self, "TICK_BUFFER_MAX_PER_SYMBOL", 5000)
-                )
-                last_tick_at = max((float(row[0]) for row in recent), default=0.0)
-                with self.lock:
-                    last_subscribe = self.subscription_sent_at.get(key, 0)
-                    _touch_lru(self.subscription_sent_at, key)
-                # Pocket Option can silently drop a symbol subscription. Reissue
-                # changeSymbol/subfor every 5s until this symbol's own ticks arrive.
-                stale = not last_tick_at or time.time() - float(last_tick_at) > 5
-                if stale and time.time() - last_subscribe >= 5:
-                    self._submit(self._subscribe(asset, 1, force=True), timeout=8)
-                time.sleep(0.35)
+                # The broker has a chart-stream limit: concurrent scanner
+                # workers overwrite each other's changeSymbol. Keep one chart
+                # symbol active and wait briefly for its own tick.
+                with self._quote_subscription_lock:
+                    recent = self.ticks_for(
+                        asset, limit=getattr(self, "TICK_BUFFER_MAX_PER_SYMBOL", 5000)
+                    )
+                    last_tick_at = max((float(row[0]) for row in recent), default=0.0)
+                    with self.lock:
+                        last_subscribe = self.subscription_sent_at.get(key, 0)
+                        _touch_lru(self.subscription_sent_at, key)
+                    stale = not last_tick_at or time.time() - float(last_tick_at) > 5
+                    if stale and time.time() - last_subscribe >= 3:
+                        self._submit(self._subscribe(asset, 1, force=True), timeout=8)
+                    deadline = time.monotonic() + 2.5
+                    while time.monotonic() < deadline:
+                        if self.latest_tick(asset, max_age=5):
+                            break
+                        time.sleep(0.1)
             except Exception as exc:
-                logger.debug("PO tick subscription refresh skipped: %s", type(exc).__name__)
+                logger.warning("PO quote subscription failed: symbol=%s error=%s",
+                               asset, type(exc).__name__)
         return self.ticks_for(symbol, limit)
 
     def candles(self, symbol, period=60, count=240, timeout=25, deep=False):
