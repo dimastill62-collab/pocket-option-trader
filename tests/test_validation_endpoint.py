@@ -63,6 +63,41 @@ class ValidationEndpointTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
 
 
+    def test_health_distinguishes_socket_connected_from_live_feed_ready(self):
+        class FakeClient:
+            authenticated = True
+            def is_connected(self):
+                return True
+            def quote_status(self, max_age=30):
+                return {"ready": False, "lastQuoteAt": None, "freshSymbols": 0}
+
+        with patch.object(app_module, "get_client", return_value=FakeClient()):
+            response = app_module.app.test_client().get("/api/health")
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["status"], "waiting")
+        self.assertEqual(data["socketStatus"], "connected")
+        self.assertFalse(data["marketFeedReady"])
+        self.assertFalse(data["quoteStreamReady"])
+        self.assertEqual(data["freshQuoteSymbols"], 0)
+
+    def test_health_reports_ready_only_when_fresh_quote_exists(self):
+        class FakeClient:
+            authenticated = True
+            def is_connected(self):
+                return True
+            def quote_status(self, max_age=30):
+                return {"ready": True, "lastQuoteAt": 1234567890, "freshSymbols": 2}
+
+        with patch.object(app_module, "get_client", return_value=FakeClient()):
+            response = app_module.app.test_client().get("/api/health")
+        data = response.get_json()
+        self.assertEqual(data["status"], "ready")
+        self.assertTrue(data["marketFeedReady"])
+        self.assertEqual(data["freshQuoteSymbols"], 2)
+
+
+
 class AnalysisModeGateTests(unittest.TestCase):
     def test_scanner_mode_gate_keeps_or_blocks_signal_by_mode(self):
         candidate = {
