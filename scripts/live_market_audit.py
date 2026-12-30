@@ -103,7 +103,7 @@ def choose_samples(symbols):
 
 def main():
     report = {
-        "audit_version": "2.2",
+        "audit_version": "2.3",
         "started_at": datetime.now(timezone.utc).isoformat(),
         "base_url": BASE_URL,
         "mode": "read-only; no orders placed",
@@ -141,8 +141,14 @@ def main():
         " wait_seconds=" + str(report["health"]["feed_wait_seconds"]),
         flush=True,
     )
+    # Health is a point-in-time snapshot. A free instance may connect its
+    # socket before the first tick arrives; per-validation quoteReady below
+    # is the authoritative feed check during the sweep.
     if not market_feed_ready(status, health):
-        report["issues"].append("Pocket Option market-data feed did not produce a fresh broker tick within 90 seconds.")
+        report["health"]["initial_feed_warning"] = (
+            "No fresh tick was visible in the initial health snapshot; "
+            "per-request quote readiness will determine whether the feed recovers."
+        )
 
     status, bootstrap = get_json("/api/bootstrap", timeout=60)
     symbols = bootstrap.get("symbols") if isinstance(bootstrap, dict) else None
@@ -264,7 +270,14 @@ def main():
         flush=True,
     )
     # A WEAK/INSUFFICIENT_SAMPLE mode is a measured result, not a script failure.
-    # Fail the workflow only for connectivity, API, or malformed-data problems.
+    # A transient empty health snapshot is not fatal if validation requests
+    # subsequently confirm fresh broker quotes. Fail only when the sweep never
+    # observes a ready quote, or when API/malformed-data issues are recorded.
+    if not any(row.get("quote_ready") is True for row in report["validations"]):
+        report["issues"].append(
+            "No validation request confirmed a fresh Pocket Option broker quote."
+        )
+        REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return 1 if report["issues"] else 0
 
 
