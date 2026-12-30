@@ -64,6 +64,28 @@ class FiftyFactorEngineTests(unittest.TestCase):
         self.assert_vote_accounting(result)
         self.assertEqual(result["signal"], "WAIT")
 
+    def test_ichimoku_cloud_uses_displaced_history_and_waits_for_full_span(self):
+        short_rows = self.make_rows(count=50, with_volume=True)
+        short_result = DemoAutoAgent._quality_signal(short_rows)
+        self.assertEqual(short_result["factors"][10]["vote"], "NEUTRAL")
+
+        rising = []
+        for index in range(120):
+            price = 1.0 + index * 0.001
+            rising.append({
+                "time": 1_800_000_000 + index * 60,
+                "open": price, "high": price + 0.0004,
+                "low": price - 0.0002, "close": price + 0.0002,
+                "volume": 1000 + index,
+            })
+        result = DemoAutoAgent._quality_signal(rising)
+        self.assertEqual(result["factors"][10]["vote"], "BUY")
+        self.assertEqual(result["factors"][10]["name"], "Ichimoku Cloud (displaced)")
+
+    def test_factor_names_disclose_proxy_based_methods(self):
+        result = DemoAutoAgent._quality_signal(self.make_rows())
+        self.assertEqual(result["factors"][44]["name"], "ZigZag swing proxy")
+
 
 if __name__ == "__main__":
     unittest.main()
