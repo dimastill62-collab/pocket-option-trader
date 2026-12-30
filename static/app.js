@@ -569,3 +569,17 @@ const modePanel=document.querySelector(".mode-toolbar");
 const signalColumn=document.querySelector(".right-column");
 const ticketPanel=document.querySelector(".ticket-panel");
 if(modePanel&&signalColumn&&ticketPanel)signalColumn.insertBefore(modePanel,ticketPanel);
+
+/* Bot selector: map the video-inspired bot cards to the existing analysis modes. */
+document.querySelectorAll("[data-bot]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  const mode=button.dataset.bot;
+  const tab=document.querySelector('.mode-tab[data-mode="'+mode+'"]');
+  if(tab)tab.click();
+  const nav=document.querySelector('.reference-nav button[data-view="terminal"]');
+  if(nav)nav.click();
+  document.getElementById("terminal")?.scrollIntoView({behavior:"smooth",block:"start"});
+  document.querySelectorAll("[data-bot]").forEach(item=>item.classList.remove("chosen"));
+  button.classList.add("chosen");
+ });
+});
