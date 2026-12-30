@@ -6,6 +6,7 @@ on:
     paths:
       - "scripts/live_market_audit.py"
       - "app.py"
+      - "pocket_option_ws.py"
       - ".github/workflows/live-market-audit.yml"
   workflow_dispatch:
 
@@ -25,6 +26,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Wait for Render auto-deploy to settle
+        run: sleep 60
       - name: Run read-only Pocket Option audit (Forex + OTC samples × all 18 timeframes)
         env:
           NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
