@@ -352,8 +352,9 @@ async function loadDashboard(){
  $("signalState").textContent="CONNECTING";
  const source=new EventSource("/api/stream?"+new URLSearchParams({symbol:selectedSymbol,interval:$("interval").value}));
  liveSource=source;
- source.onopen=()=>setConnection(true,"Поток открыт · проверяем свежесть котировки", "checking");
+ source.onopen=()=>{if(liveSource!==source)return;setConnection(true,"Поток открыт · проверяем свежесть котировки", "checking");};
  source.onmessage=event=>{
+  if(liveSource!==source)return;
   try{
    const d=JSON.parse(event.data);
    if(d.error)throw new Error(d.error);
@@ -365,6 +366,7 @@ async function loadDashboard(){
   }catch(e){$("updatedAt").textContent="Feed parse error"}
  };
  source.addEventListener("chart_data",event=>{
+  if(liveSource!==source)return;
   try{
    const d=JSON.parse(event.data),rows=Array.isArray(d.candles)?d.candles:[];
    if(rows.length){
@@ -382,6 +384,7 @@ async function loadDashboard(){
   }catch(e){}
  });
  source.addEventListener("feed_wait",event=>{
+  if(liveSource!==source)return;
   try{
    const d=JSON.parse(event.data);
    if(!lastCandles.length){
@@ -403,6 +406,7 @@ async function loadDashboard(){
   }catch(e){}
  });
  source.addEventListener("feed_error",event=>{
+  if(liveSource!==source)return;
   try{
    const d=JSON.parse(event.data);
    $("chartEmpty").hidden=false;
@@ -413,6 +417,7 @@ async function loadDashboard(){
   source.close();if(liveSource===source)liveSource=null;
  });
  source.onerror=()=>{
+  if(liveSource!==source)return;
   $("updatedAt").textContent="Reconnecting…";
   $("signalState").textContent="RECONNECTING";
   setConnection(false,"Восстанавливаем поток котировок · брокерский WS на сервере");
@@ -654,20 +659,6 @@ const modePanel=document.querySelector(".mode-toolbar");
 const signalColumn=document.querySelector(".right-column");
 const ticketPanel=document.querySelector(".ticket-panel");
 if(modePanel&&signalColumn&&ticketPanel)signalColumn.insertBefore(modePanel,ticketPanel);
-
-/* Bot selector: map the video-inspired bot cards to the existing analysis modes. */
-document.querySelectorAll("[data-bot]").forEach(button=>{
- button.addEventListener("click",()=>{
-  const mode=button.dataset.bot;
-  const tab=document.querySelector('.mode-tab[data-mode="'+mode+'"]');
-  if(tab)tab.click();
-  const nav=document.querySelector('.reference-nav button[data-view="terminal"]');
-  if(nav)nav.click();
-  document.getElementById("terminal")?.scrollIntoView({behavior:"smooth",block:"start"});
-  document.querySelectorAll("[data-bot]").forEach(item=>item.classList.remove("chosen"));
-  button.classList.add("chosen");
- });
-});
 
 /* Keep the bot chooser and the analysis mode in sync, and make the header nav functional. */
 document.querySelectorAll("[data-bot]").forEach(button=>{
