@@ -114,7 +114,7 @@ async function loadMarkets(refresh=false){
   $("sourceLabel").textContent="DISCONNECTED";$("updatedAt").textContent="Connection error";
  }
 }
-const chartState={sma20:true,sma50:true,volume:true,hoverIndex:-1,visibleCount:100,offset:0};
+const chartState={sma20:true,sma50:true,volume:true,hoverIndex:-1,visibleCount:100,offset:0,livePrice:null};
 function movingAverage(rows,period){
  return rows.map((row,index)=>{
   if(index+1<period)return null;
@@ -133,7 +133,8 @@ function drawChart(rows){
  const end=Math.max(1,rows.length-chartState.offset),start=Math.max(0,end-chartState.visibleCount);
  rows=rows.slice(start,end);
  const pad={top:16,right:66,bottom:25,left:8},cw=w-pad.left-pad.right,ch=h-pad.top-pad.bottom;
- const lo=Math.min(...rows.map(x=>Number(x.low))),hi=Math.max(...rows.map(x=>Number(x.high))),range=hi-lo||Math.max(Math.abs(hi)*.0001,.00001);
+ const livePrice=chartState.offset===0&&Number.isFinite(chartState.livePrice)?chartState.livePrice:null;
+ const lo=Math.min(...rows.map(x=>Number(x.low)),...(livePrice===null?[]:[livePrice])),hi=Math.max(...rows.map(x=>Number(x.high)),...(livePrice===null?[]:[livePrice])),range=hi-lo||Math.max(Math.abs(hi)*.0001,.00001);
  const min=lo-range*.08,max=hi+range*.08,span=max-min;
  const y=v=>pad.top+(max-v)/span*ch;
  const step=cw/rows.length,bodyW=Math.max(2,Math.min(10,step*.58));
@@ -161,9 +162,9 @@ function drawChart(rows){
   let started=false;values.forEach((v,i)=>{if(v===null)return;const x=pad.left+step*(i+.5);if(!started){ctx.moveTo(x,y(v));started=true}else ctx.lineTo(x,y(v));});
   if(started)ctx.stroke();
  });
- const last=rows[rows.length-1],lastY=y(last.close);
+ const last=rows[rows.length-1],displayPrice=livePrice===null?Number(last.close):livePrice,lastY=y(displayPrice);
  ctx.strokeStyle="#53dca8";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.left,lastY);ctx.lineTo(w-pad.right,lastY);ctx.stroke();ctx.setLineDash([]);
- ctx.fillStyle="#13263a";ctx.fillRect(w-pad.right+4,lastY-9,58,18);ctx.fillStyle="#a9f4d5";ctx.font="9px monospace";ctx.fillText(fmt(last.close),w-pad.right+7,lastY+3);
+ ctx.fillStyle="#13263a";ctx.fillRect(w-pad.right+4,lastY-9,58,18);ctx.fillStyle="#a9f4d5";ctx.font="9px monospace";ctx.fillText(fmt(displayPrice),w-pad.right+7,lastY+3);
  $("yTop").textContent=fmt(max);$("yMid").textContent=fmt((max+min)/2);$("yLow").textContent=fmt(min);
  $("candleCount").textContent=rows.length+" CANDLES";
  canvas._plot={rows,pad,cw,step,y,w,h,start,end};
@@ -343,6 +344,7 @@ function renderSignal(d){
  renderMarketMetrics(d);
  renderSignalOutcomes(d.outcomes);
  currentSignal=d;lastCandles=d.candles||[];
+ chartState.livePrice=Number.isFinite(Number(d.price))?Number(d.price):null;
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
  $("assetSymbol").textContent=selectedSymbol+" · "+(asset?.assetType||"FOREX");
