@@ -538,10 +538,11 @@ async function runScanner(){
  $("scanRows").innerHTML='<tr><td colspan="5">Подключаемся к рынку…</td></tr>';
  updateScanStats();
  try{
-  while(scannerRunning&&scannerOffset<scannerTotals.total){
+  let firstPage=true;
+  while(scannerRunning&&(firstPage||scannerOffset<scannerTotals.total)){
+   firstPage=false;
    const d=await scanPage("/api/scan?"+new URLSearchParams({interval:$("scanInterval").value,category,offset:String(scannerOffset),limit:"2"}));
-   if(!scannerTotals.total)scannerTotals.total=d.total||categoryAssets.length;
-   scannerTotals.total=d.total||scannerTotals.total;
+   if(d.total!==undefined&&Number.isFinite(Number(d.total)))scannerTotals.total=Number(d.total);
    scannerTotals.scanned+=Number(d.scanned||0);
    scannerTotals.buy+=Number(d.buy||0);scannerTotals.sell+=Number(d.sell||0);
    scannerTotals.wait+=Number(d.wait||0);scannerTotals.no_data+=Number(d.no_data||0);
