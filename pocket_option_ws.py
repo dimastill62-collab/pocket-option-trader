@@ -75,7 +75,8 @@ class PocketOptionWebSocketClient:
         self.reader_task = None
         self.connected = False
         self.authenticated = False
-        self.feed_ready = False
+        self.feed_ready = False  # True only after a real broker tick is accepted.
+        self.catalog_ready = False  # Asset metadata is not proof of a live price feed.
         self.demo_confirmed = False
         self.last_message_at = 0.0
         self.last_quote_at = 0.0
@@ -178,7 +179,7 @@ class PocketOptionWebSocketClient:
         # by the order-capable BinaryOptionsToolsV2 client.
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
-            if self.feed_ready:
+            if self.catalog_ready or self.authenticated:
                 return
             if self.last_error:
                 raise PocketOptionWebSocketError(self.last_error)
@@ -253,6 +254,8 @@ class PocketOptionWebSocketClient:
                     elif data.startswith("41"):
                         self.connected = False
                         self.authenticated = False
+                        self.catalog_ready = False
+                        self.feed_ready = False
                         self.last_error = "Pocket Option Socket.IO DISCONNECT (41)."
                         break
                 elif msg.type == aiohttp.WSMsgType.BINARY:
@@ -294,6 +297,8 @@ class PocketOptionWebSocketClient:
             logger.warning("PO WS reader stopped: authenticated=%s connected=%s close_code=%s", self.authenticated, self.connected, getattr(self.ws, "close_code", None))
             self.connected = False
             self.authenticated = False
+            self.catalog_ready = False
+            self.feed_ready = False
 
     def _ingest_raw_tick(self, payload):
         """Decode one Pocket Option binary StreamUpdate frame into a real quote."""
@@ -328,6 +333,7 @@ class PocketOptionWebSocketClient:
                 _trim_lru(self.last_quote_by_symbol, self.TICK_BUFFER_MAX_SYMBOLS)
                 self.last_quote_at = max(float(self.last_quote_at or 0), stamp)
             self.connected = True
+            self.catalog_ready = True
             self.feed_ready = True
             if key not in self._logged_tick_symbols:
                 self._logged_tick_symbols.add(key)
@@ -380,7 +386,7 @@ class PocketOptionWebSocketClient:
                         continue
                 self.asset_id_to_symbol = id_map
             if rows and not self.last_error:
-                self.feed_ready = True
+                self.catalog_ready = True
                 self.connected = True
             sample = []
             for item in rows[:3]:
@@ -396,9 +402,6 @@ class PocketOptionWebSocketClient:
                            len(rows), sample)
         elif name == "updateStream":
             rows = data if isinstance(data, list) else [data]
-            if rows and not self.last_error:
-                self.feed_ready = True
-                self.connected = True
             parsed = 0
             samples = []
             for row in rows:
@@ -469,6 +472,9 @@ class PocketOptionWebSocketClient:
                         samples.append([str(v)[:80] for v in row[:4]])
                     else:
                         samples.append(type(row).__name__)
+            if parsed:
+                self.feed_ready = True
+                self.connected = True
             if rows:
                 logger.warning("PO updateStream parsed: rows=%s ticks=%s samples=%s", len(rows), parsed, samples)
         elif name in ("updateHistoryNewFast", "updateHistory", "history", "history/success",
@@ -689,7 +695,7 @@ class PocketOptionWebSocketClient:
         # Read-only market readiness is established by broker feed packets.
         # Do not require an account-auth event here: the DEMO order connector
         # independently verifies is_demo() before any order can be submitted.
-        return bool(self.connected and self.feed_ready and transport_open)
+        return bool(self.connected and self.catalog_ready and transport_open)
 
     def is_responsive(self, seconds=90):
         return self.is_connected() and time.time() - self.last_message_at < seconds
