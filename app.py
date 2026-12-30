@@ -187,11 +187,24 @@ def normalize_assets(raw):
             if not normalized:
                 continue
             asset_type = "OTC"
-        else:
+        elif len(compact) == 6 and compact[:3] in currencies and compact[3:] in currencies:
             normalized = compact
-            if len(normalized) != 6 or normalized[:3] not in currencies or normalized[3:] not in currencies:
-                continue
             asset_type = "FOREX"
+        else:
+            # Keep the broker's full instrument catalogue, not only FX and OTC.
+            # These are still Pocket Option symbols and are quoted only from its feed.
+            normalized = raw_symbol.replace("#", "")
+            if not normalized:
+                continue
+            market_text = (upper_symbol + " " + name.upper()).replace("_", " ")
+            if any(token in market_text for token in ("BTC", "ETH", "LTC", "XRP", "ADA", "DOGE", "SOL", "BNB", "CRYPTO", "BITCOIN", "ETHEREUM")):
+                asset_type = "CRYPTO"
+            elif any(token in market_text for token in ("INDEX", "INDICES", "NASDAQ", "DOW", "S&P", "DAX", "FTSE", "NIKKEI", "CAC", "D JONES")):
+                asset_type = "INDICES"
+            elif any(token in market_text for token in ("GOLD", "SILVER", "OIL", "BRENT", "CRUDE", "COMMODITY", "XAU", "XAG", "WTI")):
+                asset_type = "COMMODITIES"
+            else:
+                asset_type = "STOCKS"
         try:
             payout = int(float(payout)) if payout is not None else None
         except (TypeError, ValueError):
@@ -280,7 +293,7 @@ def markets(force=False):
         tv_catalog = {}
     items = []
     for broker_item in broker_items:
-        if broker_item["assetType"] == "OTC":
+        if broker_item["assetType"] != "FOREX":
             items.append({
                 **broker_item,
                 "marketSource": "Pocket Option",
