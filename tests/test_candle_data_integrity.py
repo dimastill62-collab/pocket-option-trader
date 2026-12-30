@@ -95,7 +95,7 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
 
 
     def test_multi_page_history_is_requested_for_aggregated_validation_timeframes(self):
-        frames = ("2m", "3m", "10m", "15m", "20m", "30m", "1h")
+        frames = ("1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
         for frame in frames:
             with self.subTest(frame=frame):
                 app_module.CANDLE_CACHE.clear()
