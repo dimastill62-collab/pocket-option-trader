@@ -834,17 +834,6 @@ class PocketOptionWebSocketClient:
             waiter = self.history_waiters.get(int(idx))
             if waiter and not waiter[1].done():
                 waiter[1].set_result(resolved_history)
-        else:
-            # Fast tick-history replies may omit the request index even though
-            # they carry the requested asset and period. Resolve only an
-            # unambiguous waiter for this exact key; never wake another symbol
-            # or a concurrent request with unrelated broker history.
-            matching_waiters = [
-                waiter for waiter in self.history_waiters.values()
-                if waiter[0] == key and not waiter[1].done()
-            ]
-            if len(matching_waiters) == 1:
-                matching_waiters[0][1].set_result(resolved_history)
 
     @staticmethod
     def normalize_symbol(symbol):
