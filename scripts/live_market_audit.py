@@ -58,6 +58,15 @@ def classify_validation(http_status, payload):
     return "issue"
 
 
+
+def classify_market_probe(http_status, payload):
+    """Classify a lightweight live quote/history probe for one catalogue asset."""
+    if http_status == 200 and isinstance(payload, dict) and payload.get("quoteReady") is True:
+        return "ready" if payload.get("historyReady") is True else "history_gap"
+    if http_status == 503 and isinstance(payload, dict) and payload.get("quoteReady") is False:
+        return "no_fresh_quote"
+    return "issue"
+
 def get_json(path, timeout=REQUEST_TIMEOUT):
     for attempt in range(2):
         request = urllib.request.Request(
@@ -117,6 +126,8 @@ def main():
         "health": {},
         "catalog": {},
         "sample_assets": [],
+        "market_probes": [],
+        "market_probe_gaps": [],
         "validations": [],
         "issues": [],
         "history_gaps": [],
@@ -195,22 +206,79 @@ def main():
     if len(selected) != 2:
         report["issues"].append("Both Forex and OTC samples are required for a complete audit.")
 
-    # Broad asset coverage at M1 plus the full 18-timeframe matrix on one
-    # representative Forex and OTC asset. This avoids claiming 182x18 coverage
-    # when the single-symbol broker chart socket makes that sweep impractical.
-    checks = [(market, "1m") for market in symbols]
-    for market in selected:
-        for interval in INTERVALS:
-            if interval != "1m":
-                checks.append((market, interval))
+    # Probe every catalogue asset with the lightweight live-analysis endpoint.
+    # Deep chronological validation is reserved for two representative assets
+    # across all 18 timeframes; this keeps the sweep within the 60-minute CI limit.
+    market_probes = list(symbols)
+    validation_checks = [
+        (market, interval)
+        for market in selected
+        for interval in INTERVALS
+    ]
+    total = len(market_probes) + len(validation_checks)
     report["coverage_plan"] = {
-        "all_catalog_assets_timeframe": "1m",
+        "all_catalog_assets_live_probe": "1m /api/analyze",
         "representative_assets_all_timeframes": [x.get("symbol") for x in selected],
-        "total_checks": len(checks),
+        "market_probe_checks": len(market_probes),
+        "validation_checks": len(validation_checks),
+        "total_checks": total,
     }
-    total = len(checks)
+
     completed = 0
-    for market, interval in checks:
+
+    def checkpoint():
+        report["checkpoint_at"] = datetime.now(timezone.utc).isoformat()
+        REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        REPORT_PATH.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        print("AUDIT_CHECKPOINT " + str(completed) + "/" + str(total), flush=True)
+
+    for market in market_probes:
+        symbol = str(market.get("symbol", ""))
+        query = urllib.parse.urlencode({"symbol": symbol, "interval": "1m"})
+        code, payload = get_json("/api/analyze?" + query, timeout=90)
+        classification = classify_market_probe(code, payload)
+        row = {
+            "symbol": symbol,
+            "asset_type": market.get("assetType"),
+            "interval": "1m",
+            "http_status": code,
+            "status": classification.upper(),
+            "quote_ready": payload.get("quoteReady") is True if isinstance(payload, dict) else False,
+            "history_ready": payload.get("historyReady") is True if isinstance(payload, dict) else False,
+            "closed_candles": payload.get("candleCount") if isinstance(payload, dict) else None,
+            "quote_age_seconds": payload.get("quoteAgeSeconds") if isinstance(payload, dict) else None,
+            "signal": payload.get("signal") if isinstance(payload, dict) else None,
+            "error": payload.get("error") if isinstance(payload, dict) else "Invalid JSON response",
+        }
+        report["market_probes"].append(row)
+        completed += 1
+
+        if classification in ("history_gap", "no_fresh_quote"):
+            report["market_probe_gaps"].append({
+                "symbol": symbol,
+                "status": classification.upper(),
+                "closed_candles": row["closed_candles"],
+                "error": row["error"],
+            })
+        elif classification == "issue":
+            report["issues"].append(
+                symbol + " 1m live probe failed (HTTP " + str(code) + "): " + str(row["error"])
+            )
+
+        print(
+            "[" + str(completed) + "/" + str(total) + "] PROBE " + symbol +
+            " status=" + classification.upper() +
+            " quote=" + str(row["quote_ready"]) +
+            " history=" + str(row["history_ready"]),
+            flush=True,
+        )
+        time.sleep(0.2)
+        if completed % 10 == 0:
+            checkpoint()
+
+    for market, interval in validation_checks:
         symbol = str(market.get("symbol", ""))
         query = urllib.parse.urlencode({"symbol": symbol, "interval": interval})
         code, payload = get_json("/api/validate?" + query, timeout=REQUEST_TIMEOUT)
@@ -261,7 +329,7 @@ def main():
                 })
 
         print(
-            "[" + str(completed) + "/" + str(total) + "] " +
+            "[" + str(completed) + "/" + str(total) + "] VALIDATE " +
             symbol + " " + interval + " status=" + str(row["status"]) +
             " candles=" + str(row["closed_candles"]) +
             " modes=" + ",".join(
@@ -270,16 +338,35 @@ def main():
             ),
             flush=True,
         )
-        # Keep the single-instance free service responsive between deep
-        # historical requests. This audit is intentionally sequential.
         time.sleep(0.35)
         if completed % 10 == 0:
-            report["checkpoint_at"] = datetime.now(timezone.utc).isoformat()
-            REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-            REPORT_PATH.write_text(
-                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
-            print("AUDIT_CHECKPOINT " + str(completed) + "/" + str(total), flush=True)
+            checkpoint()
+
+    report["finished_at"] = datetime.now(timezone.utc).isoformat()
+    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("AUDIT_REPORT " + str(REPORT_PATH), flush=True)
+    print(
+        "AUDIT_SUMMARY " + json.dumps({
+            "market_probes": len(report["market_probes"]),
+            "market_probe_gaps": len(report["market_probe_gaps"]),
+            "validations": len(report["validations"]),
+            "runtime_issues": len(report["issues"]),
+            "historical_coverage_gaps": len(report["history_gaps"]),
+            "performance_gate_misses": len(report["performance_gate_misses"]),
+        }, ensure_ascii=False),
+        flush=True,
+    )
+    quote_observed = (
+        any(row.get("quote_ready") is True for row in report["market_probes"])
+        or any(row.get("quote_ready") is True for row in report["validations"])
+    )
+    if not quote_observed:
+        report["issues"].append(
+            "No probe or validation request confirmed a fresh Pocket Option broker quote."
+        )
+        REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 1 if report["issues"] else 0
 
     report["finished_at"] = datetime.now(timezone.utc).isoformat()
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
