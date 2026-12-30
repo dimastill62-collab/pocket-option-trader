@@ -707,17 +707,43 @@ class PocketOptionWebSocketClient:
                 if offsets is None:
                     offsets = OrderedDict()
                     self._history_time_offsets = offsets
+                newest_raw = max(raw_tick_stamps)
                 with self.lock:
                     history_offset = offsets.get(symbol)
                     if history_offset is None:
-                        newest_raw = max(raw_tick_stamps)
-                        history_offset = (
-                            -7200.0
-                            if newest_raw > now + 2 and newest_raw - 7200.0 <= now + 2
-                            else 0.0
-                        )
-                        offsets[symbol] = history_offset
-                    if hasattr(offsets, "move_to_end"):
+                        history_offset = 0.0
+                        if idx is not None:
+                            # Indexed loadHistoryPeriod replies are anchored to
+                            # the requested UTC end time. Some broker fast-history
+                            # pages encode their timestamps in broker-local time
+                            # (UTC+2); infer the fixed offset from this request,
+                            # not from a concurrent live updateHistoryNewFast
+                            # packet that may already contain current UTC ticks.
+                            waiter = self.history_waiters.get(int(idx))
+                            expected_end = (
+                                waiter[2] if waiter and len(waiter) > 2 else None
+                            )
+                            if expected_end is not None:
+                                delta = float(expected_end) - newest_raw
+                                nearest_hour_offset = round(delta / 3600.0) * 3600.0
+                                if (
+                                    nearest_hour_offset in (-7200.0, 7200.0)
+                                    and abs(delta - nearest_hour_offset) <= 300.0
+                                ):
+                                    history_offset = nearest_hour_offset
+                            if (
+                                history_offset == 0.0
+                                and newest_raw > now + 2
+                                and newest_raw - 7200.0 <= now + 2
+                            ):
+                                history_offset = -7200.0
+                            offsets[symbol] = history_offset
+                        elif newest_raw > now + 2 and newest_raw - 7200.0 <= now + 2:
+                            # Unindexed fast updates are not request-correlated;
+                            # normalize only this packet and do not cache its
+                            # offset for a later indexed historical response.
+                            history_offset = -7200.0
+                    if hasattr(offsets, "move_to_end") and symbol in offsets:
                         offsets.move_to_end(symbol)
                     while len(offsets) > self.TICK_BUFFER_MAX_SYMBOLS:
                         offsets.popitem(last=False)
@@ -1023,7 +1049,7 @@ class PocketOptionWebSocketClient:
         self.request_index += 1
         idx = self.request_index
         fut = self.loop.create_future()
-        self.history_waiters[idx] = (key, fut)
+        self.history_waiters[idx] = (key, fut, int(end_time))
         await self._subscribe(asset, period)
         await asyncio.sleep(0.35)
         payload = {
