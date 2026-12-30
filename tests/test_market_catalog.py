@@ -16,7 +16,8 @@ class MarketCatalogTests(unittest.TestCase):
         self.assertEqual(by_symbol["EURUSD_otc"]["assetType"], "OTC")
         self.assertIn("EURUSD", by_symbol)
         self.assertEqual(by_symbol["EURUSD"]["assetType"], "FOREX")
-        self.assertNotIn("AAPL", by_symbol)
+        self.assertIn("AAPL", by_symbol)
+        self.assertEqual(by_symbol["AAPL"]["assetType"], "STOCKS")
 
     def test_otc_catalog_survives_tradingview_outage(self):
         broker = type("Broker", (), {
