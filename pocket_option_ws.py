@@ -56,8 +56,11 @@ class PocketOptionWebSocketClient:
         self.token = str(token).strip()
         self.uid = str(uid).strip()
         self.lang = str(lang or "ru").strip()
-        self.current_url = str(current_url or "cabinet").strip()
         self.auth_format = str(os.environ.get("POCKET_OPTION_AUTH_FORMAT", "session")).strip().lower()
+        # The current sessionToken browser dialect is issued from the demo
+        # trading screen; a bare "cabinet" URL can be silently ignored by AUTH.
+        default_url = "cabinet/demo-quick-high-low" if self.auth_format in ("sessiontoken", "browser", "legacy") else "cabinet"
+        self.current_url = str(current_url or os.environ.get("POCKET_OPTION_CURRENT_URL") or default_url).strip()
         self.is_chart_auth = str(os.environ.get("POCKET_OPTION_IS_CHART", "1")).strip()
         self.ws_url = str(ws_url or self.DEFAULT_WS_URL).strip()
         try:
@@ -172,19 +175,24 @@ class PocketOptionWebSocketClient:
         auth = self._build_auth_payload()
         logger.warning("PO WS sending AUTH: format=%s session_present=%s uid_present=%s", self.auth_format, bool(self.token), bool(self.uid))
         await self.ws.send_str("42" + json.dumps(["auth", auth], separators=(",", ":"), ensure_ascii=False))
-        # This socket is used only for read-only market data. Some Pocket Option
-        # sessions stream updateAssets/updateStream without emitting auth/success;
-        # wait for an actual broker feed packet rather than misclassifying the
-        # feed as unavailable. DEMO account authorization is checked separately
-        # by the order-capable BinaryOptionsToolsV2 client.
+        # A catalogue is public metadata, not proof that the supplied browser
+        # session was accepted. In particular, sessionToken sessions can receive
+        # updateAssets while an expired/mismatched AUTH is silently ignored.
+        # Do not expose a half-authorized socket to the scanner.
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
-            if self.catalog_ready or self.authenticated:
+            if self.authenticated and self.catalog_ready:
+                logger.warning("PO AUTH confirmed; catalogue_ready=%s assets=%s", self.catalog_ready, len(self.assets))
                 return
             if self.last_error:
                 raise PocketOptionWebSocketError(self.last_error)
             await asyncio.sleep(0.1)
-        raise PocketOptionWebSocketError("Тайм-аут: Pocket Option не прислал каталог активов или поток котировок.")
+        if self.catalog_ready and not self.authenticated:
+            raise PocketOptionWebSocketError(
+                "Pocket Option прислал каталог активов, но не подтвердил AUTH. "
+                "Сессия могла устареть или currentUrl не совпадает с браузерным AUTH."
+            )
+        raise PocketOptionWebSocketError("Тайм-аут: Pocket Option не подтвердил AUTH и не прислал каталог активов.")
 
     async def _reader(self):
         try:
@@ -692,10 +700,9 @@ class PocketOptionWebSocketClient:
             )
         except Exception:
             transport_open = False
-        # Read-only market readiness is established by broker feed packets.
-        # Do not require an account-auth event here: the DEMO order connector
-        # independently verifies is_demo() before any order can be submitted.
-        return bool(self.connected and self.catalog_ready and transport_open)
+        # Only a positively acknowledged browser session may be reused.
+        # updateAssets alone is not authentication and must never unlock scans.
+        return bool(self.connected and self.authenticated and self.catalog_ready and transport_open)
 
     def is_responsive(self, seconds=90):
         return self.is_connected() and time.time() - self.last_message_at < seconds
