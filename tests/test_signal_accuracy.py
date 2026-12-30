@@ -181,6 +181,33 @@ class WalkForwardTests(unittest.TestCase):
         result = walk_forward_validate(rows, buy, timeframe="1m", min_trades=1, min_win_rate=0)
         self.assertGreater(result["wins"], 0)
 
+    def test_nonfinite_quality_and_invalid_factor_counts_are_rejected(self):
+        rows = self.make_rows(240)
+
+        for quality in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(quality=quality):
+                result = walk_forward_validate(
+                    rows,
+                    lambda prefix, value=quality: {
+                        "signal": "BUY", "quality_score": value, "available_factors": 50
+                    },
+                    min_trades=1, min_win_rate=0,
+                )
+                self.assertEqual(result["sample_count"], 0)
+                self.assertEqual(result["status"], "INSUFFICIENT_SAMPLE")
+
+        for factors in (-1, 51, 500):
+            with self.subTest(factors=factors):
+                result = walk_forward_validate(
+                    rows,
+                    lambda prefix, value=factors: {
+                        "signal": "BUY", "quality_score": 99, "available_factors": value
+                    },
+                    min_trades=1, min_win_rate=0,
+                )
+                self.assertEqual(result["sample_count"], 0)
+                self.assertEqual(result["status"], "INSUFFICIENT_SAMPLE")
+
     def test_signal_function_never_receives_future_candles(self):
         rows = self.make_rows()
         seen_lengths = []
