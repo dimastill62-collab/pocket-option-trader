@@ -256,20 +256,37 @@ function renderSignalOutcomes(o){
 }
 function updateSniperEntryTimer(){
  const value=$("sniperEntryTimer"),hint=$("sniperEntryHint"),box=$("sniperEntryBox");
- if(!value||!hint||!box)return;
+ const action=$("sniperEntryAction"),price=$("sniperEntryPrice");
+ if(!value||!hint||!box||!action||!price)return;
  const d=currentSignal;
- if(activeMode!=="sniper"){value.textContent="—";hint.textContent="Выберите режим «Снайпер»";box.classList.remove("ready");box.classList.add("wait");return;}
- if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason){value.textContent="—";hint.textContent="Нет подтверждённого сигнала · WAIT";box.classList.remove("ready");box.classList.add("wait");return;}
- const quoteTs=Number(d.quoteTimestamp||0),now=Date.now()/1000;
- if(!quoteTs||now-quoteTs>30||quoteTs-now>5){value.textContent="—";hint.textContent="Котировка устарела · ждём свежий тик";box.classList.remove("ready");box.classList.add("wait");return;}
- const raw=$("interval")?.value||"1m";
- const unit=raw.slice(-1),amount=Number(raw.slice(0,-1));
- if(!Number.isFinite(amount)||amount<=0||!["s","m","h"].includes(unit)){value.textContent="—";hint.textContent="Не удалось определить таймфрейм";return;}
+ const wait=(message)=>{value.textContent="—";action.textContent="ТОЧКА ВХОДА";hint.textContent=message;price.textContent="Цена входа: —";box.classList.remove("ready");box.classList.add("wait");};
+ if(activeMode!=="sniper"){wait("Выберите режим «Снайпер»");return;}
+ if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true){wait("Нет подтверждённого сигнала — WAIT");return;}
+ const now=Date.now()/1000,quoteTs=Number(d.quoteTimestamp||0);
+ if(!quoteTs||now-quoteTs>30||quoteTs-now>5){wait("Котировка устарела — ждём свежий тик");return;}
+ const raw=$("interval")?.value||"1m",unit=raw.slice(-1),amount=Number(raw.slice(0,-1));
+ if(!Number.isFinite(amount)||amount<=0||!["s","m","h"].includes(unit)){wait("Не удалось определить таймфрейм");return;}
  const seconds=amount*(unit==="s"?1:unit==="m"?60:3600);
- const remaining=Math.max(0,Math.ceil((Math.floor(now/seconds)+1)*seconds-now));
- value.textContent=remaining+" сек";
- hint.textContent="Ориентир до открытия следующей свечи · "+d.signal+"; дождитесь повторного подтверждения";
- box.classList.add("ready");box.classList.remove("wait");
+ const candleOpen=(Math.floor(now/seconds)+1)*seconds;
+ const remaining=Math.max(0,Math.ceil(candleOpen-now));
+ const side=d.signal==="BUY"?"ВВЕРХ":"ВНИЗ";
+ price.textContent="Ориентир цены: "+fmt(d.price);
+ if(remaining>2){
+  action.textContent="ГОТОВИТЬСЯ К ВХОДУ · "+side;
+  hint.textContent="Вход планируется на открытии следующей свечи, только если сигнал сохранится.";
+  value.textContent=remaining+" сек";
+  box.classList.add("ready");box.classList.remove("wait");
+ }else if(remaining>0){
+  action.textContent="ПРОВЕРИТЬ ВХОД · "+side;
+  hint.textContent="До открытия свечи. Не входить, если направление сигнала изменилось.";
+  value.textContent=remaining+" сек";
+  box.classList.add("ready");box.classList.remove("wait");
+ }else{
+  action.textContent="СВЕЧА ОТКРЫЛАСЬ · ПРОВЕРЬ";
+  hint.textContent="Дождитесь обновления анализа и свежего тика; не используйте старый сигнал автоматически.";
+  value.textContent="СЕЙЧАС";
+  box.classList.remove("ready");box.classList.add("wait");
+ }
 }
 function renderSignal(d){
  d={...d};
