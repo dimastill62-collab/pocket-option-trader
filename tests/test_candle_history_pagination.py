@@ -81,7 +81,7 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
         async def minute_page(asset, period, end_time, offset_seconds, timeout):
             anchors.append((end_time, offset_seconds))
             page_end = (end_time // 60) * 60
-            return [
+            current_rows = [
                 {
                     "time": page_end - index * 60,
                     "open": 1.0, "high": 1.1, "low": 0.9,
@@ -89,6 +89,16 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
                 }
                 for index in range(14, -1, -1)
             ]
+            # Simulate the merged broker cache returning much older rows too.
+            stale_cached_rows = [
+                {
+                    "time": page_end - 7200 - index * 60,
+                    "open": 1.0, "high": 1.1, "low": 0.9,
+                    "close": 1.0, "volume": 0.0,
+                }
+                for index in range(10)
+            ]
+            return current_rows + stale_cached_rows
 
         client._request_history_page = minute_page
         with patch("pocket_option_ws.time.time", return_value=100000):
