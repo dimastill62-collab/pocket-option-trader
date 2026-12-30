@@ -26,6 +26,9 @@ jobs:
   live-market-audit:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[live-audit]')
     needs: tests
+    concurrency:
+      group: nova-pocketoption-live-audit
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
