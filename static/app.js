@@ -374,6 +374,7 @@ async function loadDashboard(){
  if(liveKey===key&&liveSource)return;
  if(liveSource){liveSource.close();liveSource=null}
  liveKey=key;busy=false;currentSignal=null;lastCandles=[];
+ chartState.offset=0;chartState.visibleCount=100;chartState.livePrice=null;
  resetValidation();
  setConnection(true,"Проверяем свежую котировку выбранного актива","checking");
  $("lastPrice").textContent="—";$("confidence").textContent="—";$("confidenceBar").style.width="0%";
