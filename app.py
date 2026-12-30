@@ -805,13 +805,30 @@ def stream_api():
                     client = get_client()
                     client.ticks(symbol, limit=1)
                     latest_quote = client.latest_tick(symbol, max_age=30) if hasattr(client, "latest_tick") else None
+                    # Load broker history independently from the live-tick check.
+                    # This lets M1-H5 charts render real historical candles while the
+                    # selected symbol's live subscription is still warming up.
+                    rows = get_candles(symbol, interval, 240)
                     if latest_quote is None:
-                        quote_status = {"error": "Нет свежего тика выбранного актива за последние 30 секунд.", "symbol": symbol,
-                                        "interval": interval, "provider": "Pocket Option live ticks"}
-                        yield "event: feed_wait\ndata: " + json.dumps(quote_status, ensure_ascii=False) + "\n\n"
+                        if seconds >= 60 and rows:
+                            chart_rows = sorted(
+                                (normalize_candle(row) for row in rows),
+                                key=lambda row: row["time"]
+                            )[-100:]
+                            chart_payload = {
+                                "symbol": symbol, "interval": interval,
+                                "candles": chart_rows,
+                                "lastClose": chart_rows[-1]["close"],
+                                "provider": "Pocket Option broker history",
+                                "liveQuoteReady": False
+                            }
+                            yield "event: chart_data\\ndata: " + json.dumps(chart_payload, ensure_ascii=False) + "\\n\\n"
+                        else:
+                            quote_status = {"error": "Нет свежего тика выбранного актива за последние 30 секунд.", "symbol": symbol,
+                                            "interval": interval, "provider": "Pocket Option live ticks"}
+                            yield "event: feed_wait\\ndata: " + json.dumps(quote_status, ensure_ascii=False) + "\\n\\n"
                         time.sleep(2)
                         continue
-                    rows = get_candles(symbol, interval, 240)
                 except Exception as feed_exc:
                     # Keep the browser stream alive while Pocket Option starts
                     # sending ticks for the selected symbol. A first empty tick
