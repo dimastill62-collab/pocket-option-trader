@@ -456,7 +456,7 @@ def get_candles(symbol, interval, count=240, deep=False):
     client = get_client()
     if seconds < 60:
         # Short intervals are built only from real Pocket Option tick history.
-        tick_limit = getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 8000)
+        tick_limit = getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 12000)
         tick_rows = client.ticks(symbol, limit=tick_limit)
 
         # A quick one-page probe helps the chart warm up without blocking.
