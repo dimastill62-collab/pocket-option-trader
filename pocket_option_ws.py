@@ -1159,6 +1159,7 @@ class PocketOptionWebSocketClient:
         raise PocketOptionWebSocketError("Переподключение требует повторной инициализации клиента.")
 
     def shutdown(self):
+        self._shutdown = True
         try:
             if self.loop.is_running():
                 async def close():
