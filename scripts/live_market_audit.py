@@ -24,8 +24,8 @@ INTERVALS = (
     "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m",
     "1h", "2h", "3h", "4h", "5h",
 )
-REQUEST_TIMEOUT = 45
-PROBE_TIMEOUT = 12
+REQUEST_TIMEOUT = 25
+PROBE_TIMEOUT = 6
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 HISTORY_GAP_STATUSES = {"INSUFFICIENT_HISTORY", "STALE_HISTORY"}
 
@@ -92,10 +92,10 @@ def get_json(path, timeout=REQUEST_TIMEOUT):
                 continue
             return exc.code, payload
         except Exception as exc:
-            if attempt == 0:
-                print("RETRY network error " + type(exc).__name__ + " for " + path, flush=True)
-                time.sleep(3)
-                continue
+            # Socket/read timeouts are not retried: a second wait can consume
+            # most of the workflow's 60-minute budget across 170 sequential checks.
+            # Transient HTTP 502/504 responses above still receive one retry.
+            print("NETWORK/TIMEOUT " + type(exc).__name__ + " for " + path, flush=True)
             return 0, {"error": type(exc).__name__ + ": " + str(exc)[:240]}
     return 0, {"error": "Request failed after retry"}
 
