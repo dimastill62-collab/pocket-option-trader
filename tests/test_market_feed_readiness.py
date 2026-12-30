@@ -21,6 +21,8 @@ class MarketFeedReadinessTests(unittest.TestCase):
         client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
         client.lock = threading.RLock()
         client.assets = []
+        client.catalog_ready = False
+        client._logged_tick_symbols = set()
         client._ticks = defaultdict(lambda: deque(maxlen=5000))
         client.connected = False
         client.authenticated = False
@@ -70,10 +72,11 @@ class MarketFeedReadinessTests(unittest.TestCase):
             "isOptimized": True,
         })
 
-    def test_asset_catalog_marks_read_only_feed_ready_without_account_auth(self):
+    def test_asset_catalog_does_not_mistake_metadata_for_live_feed(self):
         client = self.make_client()
         asyncio.run(client._event("updateAssets", [{"symbol": "EURUSD"}]))
-        self.assertTrue(client.feed_ready)
+        self.assertTrue(client.catalog_ready)
+        self.assertFalse(client.feed_ready)
         self.assertTrue(client.is_connected())
         self.assertFalse(client.authenticated)
         self.assertEqual(len(client.active_assets()), 1)
@@ -118,7 +121,8 @@ class MarketFeedReadinessTests(unittest.TestCase):
     def test_auth_rejection_after_catalog_clears_previous_feed_readiness(self):
         client = self.make_client()
         asyncio.run(client._event("updateAssets", [{"symbol": "EURUSD"}]))
-        self.assertTrue(client.feed_ready)
+        self.assertTrue(client.catalog_ready)
+        self.assertFalse(client.feed_ready)
         asyncio.run(client._event("auth/fail", {"reason": "rejected"}))
         self.assertFalse(client.feed_ready)
         self.assertFalse(client.is_connected())
