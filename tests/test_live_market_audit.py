@@ -46,7 +46,9 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertEqual(classify_market_probe(500, {"error": "server"}), "issue")
 
     def test_only_transient_http_errors_are_retried(self):
-        self.assertTrue(retryable_http_error(503, {"status": "NO_FRESH_QUOTE"}))
+        self.assertFalse(retryable_http_error(503, {"status": "NO_FRESH_QUOTE"}))
+        self.assertTrue(retryable_http_error(502, {"error": "bad gateway"}))
+        self.assertTrue(retryable_http_error(504, {"error": "gateway timeout"}))
         self.assertTrue(retryable_http_error(400, {"error": ""}))
         self.assertFalse(retryable_http_error(400, {"error": "Unsupported timeframe"}))
         self.assertFalse(retryable_http_error(404, {"error": "Not found"}))
