@@ -70,7 +70,10 @@ def apply_analysis_mode(signal, mode):
         raise ValueError("Неизвестный режим анализа.")
     result = dict(signal)
     rule = ANALYSIS_MODE_RULES[mode]
-    quality = int(result.get("quality_score") or result.get("strength") or 0)
+    quality_value = result.get("quality_score")
+    if quality_value is None:
+        quality_value = result.get("strength", 0)
+    quality = int(quality_value or 0)
     available = int(result.get("available_factors") or 0)
     result["mode"] = mode
     result["mode_rules"] = dict(rule)
