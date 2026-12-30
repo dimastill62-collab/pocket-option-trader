@@ -542,23 +542,25 @@ def get_candles(symbol, interval, count=240, deep=False):
     else:
         # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
         base_period = 300 if seconds >= 300 and seconds % 300 == 0 else 60
-        # Three-to-five-hour charts need at least 50 closed bars for the signal
-        # engine. Fetch a bounded deep M5 window for these larger periods; the
-        # broker client paginates it and the WS cache caps the retained rows.
-        # 2h–5h validation needs at least ~180 aggregated candles so the
-        # out-of-sample window can contain 30 resolved entries. 12,000 M5
-        # candles provide 200 complete 5h bars while keeping memory bounded.
-        history_cap = 12000 if deep and seconds >= 7200 else 3200
-        base_count = min(history_cap, max(count * (seconds // base_period + 3), 240))
-        # Minute-and-higher frames need more history than the broker's single
-        # 150-candle page can provide for reliable out-of-sample validation.
-        # Paginate broker-native candles; sub-minute frames remain tick-derived.
+        # 2h–5h frames share one bounded M5 history window. Fetching the same
+        # broker history separately for each timeframe wastes requests and can
+        # evict useful data from the websocket cache. A single 12k M5 snapshot
+        # covers up to 200 complete 5h candles and is reused across H2–H5.
         fetch_deep = bool(deep or seconds >= 60)
-        # Use the same authenticated, read-only Pocket Option market socket as
-        # the live chart. Signal generation uses the read-only broker candle feed.
-        raw = get_client().candles(symbol, base_period, base_count, deep=fetch_deep)
-        rows = [normalize_candle(c) for c in raw or []]
-        rows.sort(key=lambda x: x["time"])
+        if deep and seconds >= 7200:
+            base_count = 12000
+        else:
+            history_cap = 3200
+            base_count = min(history_cap, max(count * (seconds // base_period + 3), 240))
+        base_cache_key = ("broker-base", symbol, base_period, base_count, fetch_deep)
+        rows = _get_cached_candles(base_cache_key, now)
+        if rows is None:
+            # Use the same authenticated, read-only Pocket Option market socket
+            # as the live chart. No synthetic prices or external quote source.
+            raw = get_client().candles(symbol, base_period, base_count, deep=fetch_deep)
+            rows = [normalize_candle(c) for c in raw or []]
+            rows.sort(key=lambda x: x["time"])
+            _store_cached_candles(base_cache_key, rows, now + 60)
         result = rows if seconds == base_period else aggregate(
             rows, seconds, expected_base_period=base_period
         )
