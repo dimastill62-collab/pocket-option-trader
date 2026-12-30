@@ -165,6 +165,9 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
 
                 self.assertTrue(calls)
                 self.assertTrue(calls[0][2], frame + " must request paginated history")
+                base_period = 300 if seconds >= 300 and seconds % 300 == 0 else 60
+                expected_base_count = min(3200, max(240, 240 * (seconds // base_period) + 3))
+                self.assertEqual(calls[0][1], expected_base_count, frame + " should request target bars plus aggregation boundary candles")
                 self.assertGreaterEqual(len(rows), 30, frame)
 
 
