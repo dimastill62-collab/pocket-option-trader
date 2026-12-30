@@ -546,7 +546,7 @@ async function runScanner(){
   let firstPage=true;
   while(scannerRunning&&(firstPage||scannerOffset<scannerTotals.total)){
    firstPage=false;
-   const d=await scanPage("/api/scan?"+new URLSearchParams({interval:$("scanInterval").value,category,offset:String(scannerOffset),limit:"2"}));
+   const d=await scanPage("/api/scan?"+new URLSearchParams({interval:$("scanInterval").value,category,mode:activeMode,offset:String(scannerOffset),limit:"2"}));
    if(d.total!==undefined&&Number.isFinite(Number(d.total)))scannerTotals.total=Number(d.total);
    scannerTotals.scanned+=Number(d.scanned||0);
    scannerTotals.buy+=Number(d.buy||0);scannerTotals.sell+=Number(d.sell||0);
@@ -554,7 +554,7 @@ async function runScanner(){
    scannerRows.push(...(d.results||[]));scannerRows.sort((a,b)=>(b.strength||0)-(a.strength||0));
    scannerOffset=Number(d.next_offset??(scannerOffset+(d.scanned||0)));
    updateScanStats();renderScanRows();
-   $("scanMessage").textContent="Проверено "+scannerTotals.scanned+" из "+scannerTotals.total+" · источник: Pocket Option WebSocket · "+(d.freshness_checked?"свежесть котировки проверяется":"свежесть не подтверждена")+".";
+   $("scanMessage").textContent="Режим: "+(d.mode||activeMode)+" · проверено "+scannerTotals.scanned+" из "+scannerTotals.total+" · источник: Pocket Option WebSocket · "+(d.freshness_checked?"свежесть котировки проверяется":"свежесть не подтверждена")+".";
    if(!d.has_more||!d.scanned)break;
   }
   $("scanProgress").textContent=scannerRunning?"ЗАВЕРШЁН":"ОСТАНОВЛЕН";
