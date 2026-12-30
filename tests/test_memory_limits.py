@@ -201,6 +201,35 @@ class BoundedMemoryTests(unittest.TestCase):
         self.assertEqual([stamp for stamp, _ in stored], sorted(stamp for stamp, _ in stored))
         self.assertAlmostEqual(stored[-1][1], points[-1]["price"])
 
+    def test_history_tick_timezone_offset_persists_across_pages(self):
+        client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
+        client.lock = threading.RLock()
+        client._ticks = OrderedDict()
+        client._history_time_offsets = OrderedDict()
+        client.history = OrderedDict()
+        client.history_waiters = {}
+        now = __import__("time").time()
+
+        # The broker's clock is two hours ahead. The first page reveals the
+        # offset; the next, older page must keep the same offset even when its
+        # raw timestamp is no longer in the future.
+        first_page = [
+            [now + 3600 + index, 1.10 + index / 100000]
+            for index in range(5)
+        ]
+        second_page = [
+            {"asset": "EURUSD", "time": now + index, "price": 1.09 + index / 100000}
+            for index in range(5)
+        ]
+        client._store_history({"asset": "EURUSD", "period": 1, "history": first_page})
+        self.assertEqual(client._history_time_offsets["EURUSD"], -7200.0)
+        client._store_history({"asset": "EURUSD", "period": 1, "data": second_page})
+
+        stored = [stamp / 1000.0 for stamp, _ in client._ticks["EURUSD"]]
+        self.assertEqual(len(stored), 10)
+        self.assertLess(max(stored), now - 3500)
+        self.assertLess(min(stored), now - 7100)
+
     def test_history_cache_respects_key_and_candle_caps(self):
         client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
         client.lock = threading.RLock()
