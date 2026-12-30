@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from nova_auto_agent import DemoAutoAgent
+from nova_auto_agent import DemoAutoAgent, _supertrend_series
 
 
 class FiftyFactorEngineTests(unittest.TestCase):
@@ -85,6 +85,24 @@ class FiftyFactorEngineTests(unittest.TestCase):
     def test_factor_names_disclose_proxy_based_methods(self):
         result = DemoAutoAgent._quality_signal(self.make_rows())
         self.assertEqual(result["factors"][44]["name"], "ZigZag swing proxy")
+
+    def test_supertrend_state_is_invariant_to_future_candles(self):
+        rows = self.make_rows(count=140, with_volume=True)
+        highs = [row["high"] for row in rows]
+        lows = [row["low"] for row in rows]
+        closes = [row["close"] for row in rows]
+        true_ranges = [
+            max(highs[i] - lows[i], abs(highs[i] - closes[i-1]),
+                abs(lows[i] - closes[i-1]))
+            for i in range(1, len(rows))
+        ]
+        prefix_end = 90
+        prefix_dirs = _supertrend_series(
+            highs[:prefix_end + 1], lows[:prefix_end + 1],
+            closes[:prefix_end + 1], true_ranges[:prefix_end],
+        )
+        full_dirs = _supertrend_series(highs, lows, closes, true_ranges)
+        self.assertEqual(prefix_dirs[-1], full_dirs[prefix_end])
 
 
 if __name__ == "__main__":
