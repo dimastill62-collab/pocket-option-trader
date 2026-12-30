@@ -18,6 +18,16 @@ import aiohttp
 
 logger = logging.getLogger("nova.pocket_option_ws")
 
+# The broker history endpoint currently returns about 150 candles per page.
+# Budget pagination against the observed page size, not an assumed 200.
+HISTORY_PAGE_TARGET_ROWS = 150
+HISTORY_MAX_PAGES = 100
+
+
+def history_page_budget(count):
+    count = max(1, int(count))
+    return min(HISTORY_MAX_PAGES, max(1, (count + HISTORY_PAGE_TARGET_ROWS - 1) // HISTORY_PAGE_TARGET_ROWS + 2))
+
 
 class PocketOptionWebSocketError(RuntimeError):
     pass
@@ -930,7 +940,7 @@ class PocketOptionWebSocketClient:
         count = int(count)
         effective_timeout = float(timeout)
         if deep and count > 150:
-            page_budget = min(60, (count + 199) // 200 + 2)
+            page_budget = history_page_budget(count)
             effective_timeout = max(effective_timeout, min(105.0, 15.0 + page_budget * 1.5))
         return self._submit(
             self._candles(symbol, period, count, effective_timeout, deep=deep),
@@ -974,7 +984,7 @@ class PocketOptionWebSocketClient:
         count = int(count)
         deadline = time.monotonic() + float(timeout)
         page_span_seconds = max(period * 200, 900)
-        max_pages = min(60, max(1, (count + 199) // 200 + 2))
+        max_pages = history_page_budget(count)
         end_time = (int(time.time()) // period) * period
         collected = {}
         previous_oldest = None
