@@ -1188,7 +1188,7 @@ def validate_api():
         closed = contiguous_candle_suffix(
             [row for row in rows if float(row["time"]) + seconds <= now], seconds
         )
-        if len(closed) < 122:
+        if len(closed) < 123:
             return jsonify({
                 "status": "INSUFFICIENT_HISTORY", "symbol": symbol,
                 "interval": interval, "closedCandles": len(closed),
