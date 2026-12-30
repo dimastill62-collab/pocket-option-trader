@@ -510,26 +510,6 @@ function navToView(id){
 document.querySelectorAll(".vision-tab,.reference-nav button[data-view]").forEach(b=>
  b.addEventListener("click",()=>navToView(b.dataset.view))
 );
-async function runMtf(){
- if(!selectedSymbol){$("mtfSummary").textContent="Сначала выберите актив.";return;}
- const frames=[...$("mtfFrames").selectedOptions].map(x=>x.value);
- if(!frames.length||frames.length>8){$("mtfSummary").textContent="Выберите от 1 до 8 таймфреймов.";return;}
- $("mtfButton").disabled=true;$("mtfButton").textContent="АНАЛИЗИРУЕМ…";
- $("mtfSummary").textContent="Получаем независимые закрытые свечи Pocket Option…";
- $("mtfRows").innerHTML='<tr><td colspan="6">Загрузка данных брокера…</td></tr>';
- try{
-  const d=await api("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:frames.join(",")}));
-  $("mtfSummary").textContent="Актив "+d.symbol+" · общее решение: "+signalLabel(d.signal)+" · подтверждено "+(d.readyCount??0)+"/"+frames.length+" TF. "+(d.note||"");
-  $("mtfRows").innerHTML="";
-  (d.results||[]).forEach(x=>{
-   const tr=document.createElement("tr"),vals=[x.timeframe,signalLabel(x.signal),String(x.strength??0)+"/100",String(x.buyVotes??"—")+" / "+String(x.sellVotes??"—"),String(x.closedCandles??"—"),x.status==="ready"?"ДАННЫЕ ЕСТЬ":(x.error||"Недостаточно данных")];
-   vals.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===1)td.className=signalClass(x.signal);tr.appendChild(td);});
-   $("mtfRows").appendChild(tr);
-  });
-  if(!d.results?.length)$("mtfRows").innerHTML='<tr><td colspan="6">Нет результатов. Проверьте подключение котировок.</td></tr>';
- }catch(e){$("mtfSummary").textContent="MTF не завершён: "+e.message;$("mtfRows").innerHTML='<tr><td colspan="6">Нет подтверждённых данных. WAIT.</td></tr>';}
- finally{$("mtfButton").disabled=false;$("mtfButton").textContent="СРАВНИТЬ ТАЙМФРЕЙМЫ ↗";}
-}
 function renderScanRows(){
  const host=$("scanRows");host.innerHTML="";
  scannerRows.slice(0,40).forEach(x=>{
@@ -551,14 +531,16 @@ function updateScanStats(){
 async function runScanner(){
  if(scannerRunning||!assets.length)return;
  scannerRunning=true;scannerOffset=0;scannerRows=[];
- scannerTotals={buy:0,sell:0,wait:0,no_data:0,scanned:0,total:assets.length};
+ const category=$("scanCategory").value;
+ const categoryAssets=assets.filter(x=>category==="ALL"||String(x.assetType||"").toUpperCase()===category);
+ scannerTotals={buy:0,sell:0,wait:0,no_data:0,scanned:0,total:categoryAssets.length};
  $("scanButton").disabled=true;$("scanStopButton").disabled=false;
  $("scanRows").innerHTML='<tr><td colspan="5">Подключаемся к рынку…</td></tr>';
  updateScanStats();
  try{
   while(scannerRunning&&scannerOffset<scannerTotals.total){
-   const d=await scanPage("/api/scan?"+new URLSearchParams({interval:$("scanInterval").value,offset:String(scannerOffset),limit:"2"}));
-   if(!scannerTotals.total)scannerTotals.total=d.total||assets.length;
+   const d=await scanPage("/api/scan?"+new URLSearchParams({interval:$("scanInterval").value,category,offset:String(scannerOffset),limit:"2"}));
+   if(!scannerTotals.total)scannerTotals.total=d.total||categoryAssets.length;
    scannerTotals.total=d.total||scannerTotals.total;
    scannerTotals.scanned+=Number(d.scanned||0);
    scannerTotals.buy+=Number(d.buy||0);scannerTotals.sell+=Number(d.sell||0);
@@ -570,11 +552,10 @@ async function runScanner(){
    if(!d.has_more||!d.scanned)break;
   }
   $("scanProgress").textContent=scannerRunning?"ЗАВЕРШЁН":"ОСТАНОВЛЕН";
-  $("scanMessage").textContent=(scannerRunning?"Сканирование завершено. ":"Сканирование остановлено пользователем. ")+"Обработано "+scannerTotals.scanned+"/"+scannerTotals.total+". NO_DATA означает отсутствие свежей котировки/истории, а не торговый сигнал.";
+  $("scanMessage").textContent=(scannerRunning?"Мультианализ категории завершён. ":"Сканирование остановлено пользователем. ")+"Обработано "+scannerTotals.scanned+"/"+scannerTotals.total+". NO_DATA означает отсутствие свежей котировки/истории, а не торговый сигнал.";
  }catch(e){$("scanMessage").textContent="Сканер остановлен из-за ошибки: "+e.message;}
  finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
 }
-$("mtfButton")?.addEventListener("click",runMtf);
 $("scanButton")?.addEventListener("click",runScanner);
 $("scanStopButton")?.addEventListener("click",()=>{scannerRunning=false;$("scanMessage").textContent="Останавливаем сканирование после текущей страницы…";});
 
