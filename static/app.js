@@ -114,7 +114,18 @@ async function loadMarkets(refresh=false){
   $("sourceLabel").textContent="DISCONNECTED";$("updatedAt").textContent="Connection error";
  }
 }
-const chartState={sma20:true,sma50:true,volume:true,hoverIndex:-1,visibleCount:100,offset:0,livePrice:null};
+const chartState={sma20:true,sma50:true,volume:true,band:true,hoverIndex:-1,visibleCount:100,offset:0,livePrice:null,displayPrice:null};
+let chartAnimationFrame=0;
+function animateLivePrice(){
+ if(chartAnimationFrame)cancelAnimationFrame(chartAnimationFrame);
+ const started=performance.now(),from=Number.isFinite(chartState.displayPrice)?chartState.displayPrice:chartState.livePrice,to=chartState.livePrice;
+ if(!Number.isFinite(from)||!Number.isFinite(to)||from===to){chartState.displayPrice=to;if(lastCandles.length)drawChart(lastCandles);return;}
+ const tick=now=>{const t=Math.min(1,(now-started)/260),eased=1-Math.pow(1-t,3);chartState.displayPrice=from+(to-from)*eased;if(lastCandles.length)drawChart(lastCandles);if(t<1)chartAnimationFrame=requestAnimationFrame(tick);else chartAnimationFrame=0;};
+ chartAnimationFrame=requestAnimationFrame(tick);
+}
+function rollingBands(rows,period=20,multiplier=2){
+ return rows.map((row,index)=>{if(index+1<period)return null;let sum=0;for(let k=index-period+1;k<=index;k++)sum+=Number(rows[k].close);const mean=sum/period;let variance=0;for(let k=index-period+1;k<=index;k++)variance+=Math.pow(Number(rows[k].close)-mean,2);const deviation=Math.sqrt(variance/period)*multiplier;return {mid:mean,upper:mean+deviation,lower:mean-deviation};});
+}
 function movingAverage(rows,period){
  return rows.map((row,index)=>{
   if(index+1<period)return null;
@@ -133,7 +144,7 @@ function drawChart(rows){
  const end=Math.max(1,rows.length-chartState.offset),start=Math.max(0,end-chartState.visibleCount);
  rows=rows.slice(start,end);
  const pad={top:16,right:66,bottom:25,left:8},cw=w-pad.left-pad.right,ch=h-pad.top-pad.bottom;
- const livePrice=chartState.offset===0&&Number.isFinite(chartState.livePrice)?chartState.livePrice:null;
+ const livePrice=chartState.offset===0&&Number.isFinite(chartState.displayPrice??chartState.livePrice)?(chartState.displayPrice??chartState.livePrice):null;
  const lo=Math.min(...rows.map(x=>Number(x.low)),...(livePrice===null?[]:[livePrice])),hi=Math.max(...rows.map(x=>Number(x.high)),...(livePrice===null?[]:[livePrice])),range=hi-lo||Math.max(Math.abs(hi)*.0001,.00001);
  const min=lo-range*.08,max=hi+range*.08,span=max-min;
  const y=v=>pad.top+(max-v)/span*ch;
@@ -142,6 +153,22 @@ function drawChart(rows){
  ctx.strokeStyle="#202d3b";ctx.lineWidth=1;ctx.setLineDash([3,5]);
  for(let i=0;i<5;i++){const yy=pad.top+ch*i/4;ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(w-pad.right,yy);ctx.stroke()}
  ctx.setLineDash([]);
+ // Soft, animated Bollinger envelope like the reference video. Values come only from broker candles.
+ if(chartState.band){
+  const bands=rollingBands(rows,20,2),valid=bands.map((v,i)=>v?{...v,x:pad.left+step*(i+.5)}:null).filter(Boolean);
+  if(valid.length>1){
+   const fill=ctx.createLinearGradient(0,pad.top,0,pad.top+ch);fill.addColorStop(0,"rgba(92,184,126,.19)");fill.addColorStop(1,"rgba(92,184,126,.035)");
+   ctx.beginPath();valid.forEach((v,i)=>{if(!i)ctx.moveTo(v.x,y(v.upper));else ctx.lineTo(v.x,y(v.upper));});
+   for(let i=valid.length-1;i>=0;i--)ctx.lineTo(valid[i].x,y(valid[i].lower));
+   ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+   ctx.beginPath();valid.forEach((v,i)=>{if(!i)ctx.moveTo(v.x,y(v.mid));else ctx.lineTo(v.x,y(v.mid));});
+   ctx.strokeStyle="rgba(115,210,157,.42)";ctx.lineWidth=1.15;ctx.stroke();
+   ctx.beginPath();valid.forEach((v,i)=>{if(!i)ctx.moveTo(v.x,y(v.upper));else ctx.lineTo(v.x,y(v.upper));});
+   ctx.strokeStyle="rgba(115,210,157,.22)";ctx.lineWidth=1;ctx.stroke();
+   ctx.beginPath();valid.forEach((v,i)=>{if(!i)ctx.moveTo(v.x,y(v.lower));else ctx.lineTo(v.x,y(v.lower));});
+   ctx.strokeStyle="rgba(115,210,157,.22)";ctx.lineWidth=1;ctx.stroke();
+  }
+ }
  if(chartState.volume&&rows.some(r=>Number(r.volume)>0)){
   const maxVol=Math.max(...rows.map(r=>Number(r.volume)||0),1);
   rows.forEach((c,i)=>{const x=pad.left+step*(i+.5),v=Number(c.volume)||0;
@@ -163,8 +190,10 @@ function drawChart(rows){
   if(started)ctx.stroke();
  });
  const last=rows[rows.length-1],displayPrice=livePrice===null?Number(last.close):livePrice,lastY=y(displayPrice);
- ctx.strokeStyle="#53dca8";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.left,lastY);ctx.lineTo(w-pad.right,lastY);ctx.stroke();ctx.setLineDash([]);
+ if(livePrice!==null){const glow=ctx.createRadialGradient(w-pad.right-2,lastY,1,w-pad.right-2,lastY,18);glow.addColorStop(0,"rgba(83,220,168,.24)");glow.addColorStop(1,"rgba(83,220,168,0)");ctx.fillStyle=glow;ctx.fillRect(w-pad.right-20,lastY-18,36,36);}
+ ctx.strokeStyle="#53dca8";ctx.lineWidth=1;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(pad.left,lastY);ctx.lineTo(w-pad.right,lastY);ctx.stroke();ctx.setLineDash([]);
  ctx.fillStyle="#13263a";ctx.fillRect(w-pad.right+4,lastY-9,58,18);ctx.fillStyle="#a9f4d5";ctx.font="9px monospace";ctx.fillText(fmt(displayPrice),w-pad.right+7,lastY+3);
+ if(livePrice!==null){ctx.beginPath();ctx.arc(w-pad.right-2,lastY,3.2,0,Math.PI*2);ctx.fillStyle="#72e6b6";ctx.fill();}
  $("yTop").textContent=fmt(max);$("yMid").textContent=fmt((max+min)/2);$("yLow").textContent=fmt(min);
  $("candleCount").textContent=rows.length+" CANDLES";
  canvas._plot={rows,pad,cw,step,y,w,h,start,end};
@@ -345,6 +374,7 @@ function renderSignal(d){
  renderSignalOutcomes(d.outcomes);
  currentSignal=d;lastCandles=d.candles||[];
  chartState.livePrice=d.price!=null&&Number.isFinite(Number(d.price))?Number(d.price):null;
+ if(chartState.displayPrice===null)chartState.displayPrice=chartState.livePrice;
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
  $("assetSymbol").textContent=selectedSymbol+" · "+(asset?.assetType||"FOREX");
@@ -366,7 +396,7 @@ function renderSignal(d){
 
  $("confidenceBar").style.width=(d.strength??0)+"%";
 
- $("chartEmpty").hidden=true;drawChart(lastCandles);updateSniperEntryTimer();
+ $("chartEmpty").hidden=true;animateLivePrice();updateSniperEntryTimer();
 }
 async function loadDashboard(){
  if(!selectedSymbol)return;
@@ -374,7 +404,7 @@ async function loadDashboard(){
  if(liveKey===key&&liveSource)return;
  if(liveSource){liveSource.close();liveSource=null}
  liveKey=key;busy=false;currentSignal=null;lastCandles=[];
- chartState.offset=0;chartState.visibleCount=100;chartState.livePrice=null;
+ chartState.offset=0;chartState.visibleCount=100;chartState.livePrice=null;chartState.displayPrice=null;if(chartAnimationFrame)cancelAnimationFrame(chartAnimationFrame);chartAnimationFrame=0;
  resetValidation();
  setConnection(true,"Проверяем свежую котировку выбранного актива","checking");
  $("lastPrice").textContent="—";$("confidence").textContent="—";$("confidenceBar").style.width="0%";
