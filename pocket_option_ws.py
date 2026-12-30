@@ -119,6 +119,9 @@ class PocketOptionWebSocketClient:
         # that the broker is still streaming that symbol.
         self._active_chart_key = None
         self._watchlist_symbol = None
+        self._shutdown = False
+        self._reconnect_task = None
+        self._reconnect_lock = asyncio.Lock()
         self._submit(self._connect(), timeout=35)
 
     def _run_loop(self):
@@ -318,6 +321,51 @@ class PocketOptionWebSocketClient:
             self.authenticated = False
             self.catalog_ready = False
             self.feed_ready = False
+            # Broker sessions can be disconnected independently of the Render
+            # process. Re-authenticate with the existing browser session token;
+            # never reconnect after an intentional application shutdown.
+            if not self._shutdown:
+                task = self._reconnect_task
+                if task is None or task.done():
+                    self._reconnect_task = asyncio.create_task(self._reconnect_loop())
+
+    async def _reconnect_loop(self):
+        async with self._reconnect_lock:
+            delay = 2.0
+            while not self._shutdown and not self.is_connected():
+                await asyncio.sleep(delay)
+                if self._shutdown or self.is_connected():
+                    return
+                old_ws, old_session = self.ws, self.session
+                try:
+                    if old_ws is not None and not old_ws.closed:
+                        await old_ws.close()
+                except Exception:
+                    pass
+                try:
+                    if old_session is not None and not old_session.closed:
+                        await old_session.close()
+                except Exception:
+                    pass
+                self.ws = None
+                self.session = None
+                self.pending_binary = None
+                self._active_chart_key = None
+                self._watchlist_symbol = None
+                try:
+                    await self._connect()
+                    logger.warning("PO WS session re-authenticated after broker disconnect")
+                    return
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    logger.warning("PO WS reconnect failed: %s; retry_in=%.1fs",
+                                   type(exc).__name__, delay)
+                    self.connected = False
+                    self.authenticated = False
+                    self.catalog_ready = False
+                    self.feed_ready = False
+                    delay = min(delay * 2.0, 30.0)
 
     def _ingest_raw_tick(self, payload):
         """Decode one Pocket Option binary StreamUpdate frame into a real quote."""
