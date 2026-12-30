@@ -629,7 +629,11 @@ class PocketOptionWebSocketClient:
     def normalize_symbol(symbol):
         # Canonicalize broker tick keys and UI symbols identically.
         # Forex: "AUD/JPY" -> "AUDJPY"; OTC: "AUD/JPY OTC" -> "AUDJPY_otc".
-        s = str(symbol).strip()
+        # Pocket Option's updateAssets catalog prefixes symbols with '#',
+        # while the website/API uses the same symbol without that marker.
+        # Strip it before canonicalizing so raw binary StreamUpdate ticks map
+        # to the exact same key used by latest_tick('EURUSD' / 'AAPL_otc').
+        s = str(symbol).strip().lstrip("#").strip()
         upper = s.upper()
         if upper.endswith(" OTC"):
             return s[:-4].upper().replace("/", "").replace(" ", "") + "_otc"
