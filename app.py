@@ -639,7 +639,7 @@ def get_candles(symbol, interval, count=240, deep=False):
             base_count = 12000
         else:
             history_cap = 3200
-            base_count = min(history_cap, max(count * (seconds // base_period + 3), 240))
+            base_count = min(history_cap, max(count * (seconds // base_period) + 3, 240))
         base_cache_key = ("broker-base", symbol, base_period, base_count, fetch_deep)
         rows = _get_cached_candles(base_cache_key, now)
         if rows is None:
