@@ -114,7 +114,7 @@ async function loadMarkets(refresh=false){
   $("sourceLabel").textContent="DISCONNECTED";$("updatedAt").textContent="Connection error";
  }
 }
-const chartState={sma20:true,sma50:true,volume:true,band:true,hoverIndex:-1,visibleCount:100,offset:0,livePrice:null,displayPrice:null};
+const chartState={sma20:true,sma50:true,volume:true,band:true,bbPeriod:20,bbMultiplier:2,hoverIndex:-1,visibleCount:100,offset:0,livePrice:null,displayPrice:null};
 let chartAnimationFrame=0;
 function animateLivePrice(){
  if(chartAnimationFrame)cancelAnimationFrame(chartAnimationFrame);
@@ -155,7 +155,7 @@ function drawChart(rows){
  ctx.setLineDash([]);
  // Soft, animated Bollinger envelope like the reference video. Values come only from broker candles.
  if(chartState.band){
-  const bands=rollingBands(rows,20,2),valid=bands.map((v,i)=>v?{...v,x:pad.left+step*(i+.5)}:null).filter(Boolean);
+  const bands=rollingBands(rows,chartState.bbPeriod||20,chartState.bbMultiplier||2),valid=bands.map((v,i)=>v?{...v,x:pad.left+step*(i+.5)}:null).filter(Boolean);
   if(valid.length>1){
    const fill=ctx.createLinearGradient(0,pad.top,0,pad.top+ch);fill.addColorStop(0,"rgba(92,184,126,.19)");fill.addColorStop(1,"rgba(92,184,126,.035)");
    ctx.beginPath();valid.forEach((v,i)=>{if(!i)ctx.moveTo(v.x,y(v.upper));else ctx.lineTo(v.x,y(v.upper));});
@@ -443,7 +443,7 @@ function updateSignalLaunchModal(){
  const d=currentSignal;
  if(!d){title.textContent="Проверяем условия входа";text.textContent="Получаем свежие данные брокера и проверяем подтверждения.";timer.textContent="…";label.textContent="анализ в процессе";direction.textContent="НАПРАВЛЕНИЕ: ОЖИДАНИЕ";price.textContent="ЦЕНА: —";return;}
  const valid=activeMode==="sniper"&&["BUY","SELL"].includes(d.signal)&&!d.modeGuardReason&&d.historyReady===true&&Number.isFinite(Number(d.quoteTimestamp))&&(Date.now()/1000-Number(d.quoteTimestamp)<=30);
- if(!valid){title.textContent="Вход пока не подтверждён";icon.textContent="!";text.textContent=d.modeGuardReason||"Сейчас нет подтверждённого снайперского сигнала. Не открывайте сделку по одному таймеру.";timer.textContent="WAIT";label.textContent="ждём подтверждений";direction.textContent="НАПРАВЛЕНИЕ: НЕТ";price.textContent="ЦЕНА: "+(d.price!=null?fmt(d.price):"—");return;}
+ if(!valid){const stale=Number.isFinite(Number(d.quoteTimestamp))&&(Date.now()/1000-Number(d.quoteTimestamp)>30);title.textContent=stale?"Сигнал отменён":"Вход пока не подтверждён";icon.textContent=stale?"×":"!";text.textContent=stale?"Котировка устарела. Предыдущий сигнал больше не действителен. Дождитесь нового анализа.":(d.modeGuardReason||"Сейчас нет подтверждённого снайперского сигнала. Не открывайте сделку по одному таймеру.");timer.textContent=stale?"CANCELLED":"WAIT";label.textContent=stale?"сигнал аннулирован":"ждём подтверждений";direction.textContent="НАПРАВЛЕНИЕ: НЕТ";price.textContent="ЦЕНА: "+(d.price!=null?fmt(d.price):"—");return;}
  title.textContent="Снайперский вход заряжен";icon.textContent="◎";text.textContent="Сигнал "+(d.signal==="BUY"?"ВВЕРХ":"ВНИЗ")+" прошёл фильтры. Проверьте, что направление сохраняется перед входом.";
  const raw=$("interval")?.value||"1m",unit=raw.slice(-1),amount=Number(raw.slice(0,-1)),seconds=amount*(unit==="s"?1:unit==="m"?60:3600),remaining=Math.max(0,Math.ceil((Math.floor(Date.now()/1000/seconds)+1)*seconds-Date.now()/1000));
  timer.textContent=remaining>0?remaining+"с":"СЕЙЧАС";label.textContent="до открытия следующей свечи";direction.textContent="НАПРАВЛЕНИЕ: "+(d.signal==="BUY"?"ВВЕРХ":"ВНИЗ");price.textContent="ОРИЕНТИР: "+fmt(d.price);
