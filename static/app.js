@@ -271,7 +271,7 @@ function drawTrendRibbon(rows,pad,step,y,ctx){
  ctx.strokeStyle="rgba(89,224,166,.62)";ctx.lineWidth=1.35;ctx.stroke();
 }
 function drawSignalMarker(rows,pad,step,y,ctx){
- const d=currentSignal;if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true)return;
+ const d=currentSignal;if(chartState.offset!==0||!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true)return;
  const age=Date.now()/1000-Number(d.quoteTimestamp||0);if(age<0||age>30)return;
  const last=rows[rows.length-1];if(!last)return;
  const price=Number(d.price);if(!Number.isFinite(price))return;
@@ -322,6 +322,7 @@ function wireReferenceControls(){
   else openIndicatorSettings();
  }));
  const tabs=document.querySelectorAll(".reference-desk-tabs button");
+ if(!$("referenceSignalHistory")){const history=document.createElement("div");history.id="referenceSignalHistory";history.className="reference-signal-history";history.hidden=true;const desk=document.querySelector(".reference-desk");if(desk&&tabs.length)tabs[tabs.length-1].parentNode.insertAdjacentElement("afterend",history);}
  tabs.forEach((button,index)=>button.addEventListener("click",()=>{
   tabs.forEach(x=>x.classList.toggle("active",x===button));
   const history=$("referenceSignalHistory");if(history)history.hidden=index===0;
