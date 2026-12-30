@@ -502,6 +502,10 @@ def get_candles(symbol, interval, count=240, deep=False):
                     now = time.time()
                     refreshed_ticks = client.ticks_for(symbol, limit=tick_limit)
                     deep_rows = _short_candles_from_ticks(refreshed_ticks, seconds, now)
+                    app.logger.info(
+                        "Short tick history backfill: symbol=%s interval=%s ticks=%d bars_before=%d bars_after=%d",
+                        symbol, interval, len(refreshed_ticks), len(result), len(deep_rows)
+                    )
                     if len(deep_rows) > len(result):
                         result = deep_rows
                 except Exception as history_exc:
