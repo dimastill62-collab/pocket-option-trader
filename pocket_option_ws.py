@@ -1009,6 +1009,22 @@ class PocketOptionWebSocketClient:
                 break
 
             oldest = min(collected)
+            page_stamps = []
+            for row in page_rows or []:
+                try:
+                    page_stamps.append(int(float(row.get("time"))))
+                except (AttributeError, TypeError, ValueError, OverflowError):
+                    continue
+            page_stamps = sorted(set(page_stamps))
+            page_gaps = [
+                later - earlier
+                for earlier, later in zip(page_stamps, page_stamps[1:])
+                if later > earlier
+            ]
+            fallback_page_step = max(60, period) if period < 60 else period
+            page_step_seconds = (
+                max(period, min(page_gaps)) if page_gaps else fallback_page_step
+            )
             if previous_oldest is not None and oldest >= previous_oldest:
                 logger.warning(
                     "PO deep history made no backward progress: asset=%s period=%s page=%s rows=%s",
@@ -1016,10 +1032,10 @@ class PocketOptionWebSocketClient:
                 )
                 break
             previous_oldest = oldest
-            # Anchor the next request at the oldest returned candle. Subtracting
-            # a period skips the boundary bucket when the broker treats end_time
-            # as inclusive and leaves gaps between historical tick pages.
-            next_end_time = oldest
+            # Include the full oldest candle in the next page. For sub-minute
+            # broker history the parser stores ticks in M1 buckets, so the page
+            # step must use the returned candle granularity rather than period=1.
+            next_end_time = oldest + page_step_seconds
             if next_end_time >= end_time:
                 break
             end_time = next_end_time
