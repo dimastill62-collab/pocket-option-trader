@@ -50,6 +50,20 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
         self.assertEqual(len(suffix), 1)
         self.assertEqual(suffix[0]["time"], rows[4]["time"])
 
+    def test_open_fractional_timestamp_candle_is_not_treated_as_closed(self):
+        rows = [
+            {"time": 1_700_000_000.0, "open": 1.1, "high": 1.2,
+             "low": 1.0, "close": 1.15},
+            {"time": 1_700_000_003.5, "open": 1.15, "high": 1.25,
+             "low": 1.1, "close": 1.2},
+        ]
+        # The second 3-second candle closes at .5 seconds after now.
+        closed = app.closed_candle_suffix(
+            rows, 3, now=1_700_000_006.0
+        )
+        self.assertEqual(len(closed), 1)
+        self.assertEqual(closed[0]["time"], rows[0]["time"])
+
     def test_closed_candle_age_preserves_fractional_timestamp(self):
         rows = [{"time": 1_700_000_000.5}]
         age = app.closed_candle_age_seconds(rows, 60, now=1_700_000_061.0)
