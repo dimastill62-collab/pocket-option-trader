@@ -35,8 +35,10 @@ CANDLE_CACHE = OrderedDict()
 CACHE_LOCK = threading.Lock()
 SHORT_HISTORY_LOCK = threading.Lock()
 SHORT_HISTORY_REQUESTS = {}
+SHORT_HISTORY_DEEP_REQUESTS = {}
 SHORT_HISTORY_MAX_ITEMS = 256
 SHORT_HISTORY_TTL_SECONDS = 3600
+SHORT_HISTORY_DEEP_INTERVAL_SECONDS = 60
 # Outcome statistics are explicitly process-local and bounded; restarts reset them.
 OUTCOME_TRACKER = SignalOutcomeTracker()
 
@@ -63,12 +65,13 @@ def _store_cached_candles(key, rows, expires_at):
 
 
 def _prune_short_history_requests(now):
-    expired = [symbol for symbol, requested_at in SHORT_HISTORY_REQUESTS.items()
-               if now - requested_at >= SHORT_HISTORY_TTL_SECONDS]
-    for symbol in expired:
-        SHORT_HISTORY_REQUESTS.pop(symbol, None)
-    while len(SHORT_HISTORY_REQUESTS) > SHORT_HISTORY_MAX_ITEMS:
-        SHORT_HISTORY_REQUESTS.pop(next(iter(SHORT_HISTORY_REQUESTS)), None)
+    for cache in (SHORT_HISTORY_REQUESTS, SHORT_HISTORY_DEEP_REQUESTS):
+        expired = [symbol for symbol, requested_at in cache.items()
+                   if now - requested_at >= SHORT_HISTORY_TTL_SECONDS]
+        for symbol in expired:
+            cache.pop(symbol, None)
+        while len(cache) > SHORT_HISTORY_MAX_ITEMS:
+            cache.pop(next(iter(cache)), None)
 
 
 def get_client():
@@ -406,6 +409,38 @@ def aggregate(rows, seconds, expected_base_period=None):
     return out
 
 
+def _short_candles_from_ticks(tick_rows, seconds, now):
+    """Build closed OHLC bars from actual broker tick timestamps and prices."""
+    normalized_ticks = {}
+    for tick in tick_rows or []:
+        try:
+            stamp, price = float(tick[0]), float(tick[1])
+            if stamp > 10**12:
+                stamp /= 1000
+            if (not math.isfinite(stamp) or not math.isfinite(price)
+                    or stamp <= 0 or stamp > now + 2 or price <= 0):
+                continue
+            normalized_ticks[stamp] = price
+        except (TypeError, ValueError, IndexError, OverflowError):
+            continue
+
+    buckets = {}
+    for stamp, price in sorted(normalized_ticks.items()):
+        bucket = int(stamp) // seconds * seconds
+        item = buckets.get(bucket)
+        if item is None:
+            buckets[bucket] = {
+                "time": bucket, "open": price, "high": price,
+                "low": price, "close": price, "volume": 0
+            }
+        else:
+            item["high"] = max(item["high"], price)
+            item["low"] = min(item["low"], price)
+            item["close"] = price
+    current_bucket = int(now) // seconds * seconds
+    return [buckets[key] for key in sorted(buckets) if key < current_bucket]
+
+
 def get_candles(symbol, interval, count=240, deep=False):
     if interval not in TIMEFRAMES:
         raise ValueError("Неподдерживаемый таймфрейм.")
@@ -420,22 +455,17 @@ def get_candles(symbol, interval, count=240, deep=False):
         return cached_rows
     client = get_client()
     if seconds < 60:
-        # Build short-timeframe candles only from actual Pocket Option live ticks.
-        # This is not a synthetic interpolation: each OHLC value is derived from
-        # broker tick prices and timestamps. Historical short candles are not
-        # available from this feed, so the scanner waits until enough real ticks
-        # have accumulated instead of blocking on unsupported history requests.
-        tick_rows = client.ticks(symbol, limit=5000)
+        # Short intervals are built only from real Pocket Option tick history.
+        tick_limit = getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 8000)
+        tick_rows = client.ticks(symbol, limit=tick_limit)
 
-        # Probe broker-native 1-second history occasionally when the live tick
-        # buffer is empty. Do not retry on every SSE poll.
+        # A quick one-page probe helps the chart warm up without blocking.
         if len(tick_rows or []) < 2:
             request_history = False
             with SHORT_HISTORY_LOCK:
                 _prune_short_history_requests(now)
                 last_attempt = SHORT_HISTORY_REQUESTS.get(symbol, 0)
                 if now - last_attempt >= 30:
-                    SHORT_HISTORY_REQUESTS.pop(symbol, None)
                     SHORT_HISTORY_REQUESTS[symbol] = now
                     _prune_short_history_requests(now)
                     request_history = True
@@ -447,49 +477,47 @@ def get_candles(symbol, interval, count=240, deep=False):
                         "Short history unavailable: symbol=%s reason=%s",
                         symbol, str(history_exc)[:120]
                     )
-                tick_rows = client.ticks_for(symbol, limit=5000)
+                tick_rows = client.ticks_for(symbol, limit=tick_limit)
 
-        # Normalize, deduplicate and sort ticks before deriving OHLC. The
-        # WebSocket buffer is append-ordered, not guaranteed exchange-ordered.
-        normalized_ticks = {}
-        for tick in tick_rows or []:
-            try:
-                stamp, price = float(tick[0]), float(tick[1])
-                if stamp > 10**12:
-                    stamp /= 1000
-                if (not math.isfinite(stamp) or not math.isfinite(price)
-                        or stamp <= 0 or stamp > now + 2 or price <= 0):
-                    continue
-                normalized_ticks[stamp] = price
-            except (TypeError, ValueError, IndexError, OverflowError):
-                continue
+        result = _short_candles_from_ticks(tick_rows, seconds, now)
 
-        buckets = {}
-        for stamp, price in sorted(normalized_ticks.items()):
-            bucket = int(stamp) // seconds * seconds
-            item = buckets.get(bucket)
-            if item is None:
-                buckets[bucket] = {
-                    "time": bucket, "open": price, "high": price,
-                    "low": price, "close": price, "volume": 0
-                }
-            else:
-                item["high"] = max(item["high"], price)
-                item["low"] = min(item["low"], price)
-                item["close"] = price
-        # Accept broker-native one-second OHLC only when timestamp spacing
-        # confirms second-level data. Never resample M1 candles into fake bars.
-        if not buckets:
-            one_second_rows = client.candles_for(symbol, period=1, limit=5000)
+        # If the caller needs analysis history and the current tick window is
+        # too short, backfill real broker tick history through paginated 1s
+        # history. This is throttled per symbol and never interpolates prices.
+        required_short_bars = min(int(count), 122)
+        if deep and len(result) < required_short_bars:
+            request_deep_history = False
+            with SHORT_HISTORY_LOCK:
+                _prune_short_history_requests(now)
+                last_deep_attempt = SHORT_HISTORY_DEEP_REQUESTS.get(symbol, 0)
+                if now - last_deep_attempt >= SHORT_HISTORY_DEEP_INTERVAL_SECONDS:
+                    SHORT_HISTORY_DEEP_REQUESTS[symbol] = now
+                    _prune_short_history_requests(now)
+                    request_deep_history = True
+            if request_deep_history:
+                try:
+                    client.candles(
+                        symbol, period=1, count=8000, timeout=90, deep=True
+                    )
+                    now = time.time()
+                    refreshed_ticks = client.ticks_for(symbol, limit=tick_limit)
+                    deep_rows = _short_candles_from_ticks(refreshed_ticks, seconds, now)
+                    if len(deep_rows) > len(result):
+                        result = deep_rows
+                except Exception as history_exc:
+                    app.logger.warning(
+                        "Deep short history unavailable: symbol=%s interval=%s reason=%s",
+                        symbol, interval, str(history_exc)[:160]
+                    )
+
+        # A broker-native period=1 cache is accepted only if its timestamps
+        # are truly second-spaced; minute candles are never resampled as ticks.
+        if not result:
+            one_second_rows = client.candles_for(symbol, period=1, limit=tick_limit)
             stamps = [float(row["time"]) for row in one_second_rows]
             gaps = [b - a for a, b in zip(stamps, stamps[1:]) if math.isfinite(b - a) and b > a]
             if gaps and sorted(gaps)[len(gaps) // 2] <= 2:
                 result = aggregate(one_second_rows, seconds)
-            else:
-                result = []
-        else:
-            current_bucket = int(now) // seconds * seconds
-            result = [buckets[k] for k in sorted(buckets) if k < current_bucket]
         result = result[-count:]
     else:
         # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
@@ -752,7 +780,7 @@ def runtime_status():
         "limits": {
             "candleCacheItems": CANDLE_CACHE_MAX_ITEMS,
             "tickBufferSymbols": getattr(client, "TICK_BUFFER_MAX_SYMBOLS", 12),
-            "tickPointsPerSymbol": getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 5000),
+            "tickPointsPerSymbol": getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 8000),
             "historyBufferKeys": getattr(client, "HISTORY_MAX_KEYS", 8),
             "historyCandlesPerKey": getattr(client, "HISTORY_MAX_CANDLES_PER_KEY", 3200)
         }
@@ -974,8 +1002,8 @@ def analyze_api():
                 "error": "Нет свежей котировки Pocket Option за последние 30 секунд.",
                 "quoteReady": False,
             }), 503
-        rows = get_candles(symbol, interval, 240)
         seconds = TIMEFRAMES[interval]
+        rows = get_candles(symbol, interval, 240, deep=(seconds < 60))
         closed_rows = closed_candle_suffix(rows, seconds)
         history_fresh, history_age = closed_candle_history_is_fresh(closed_rows, seconds)
         if len(closed_rows) >= 50 and history_fresh:
@@ -1039,7 +1067,7 @@ def validate_api():
             }), 503
 
         seconds = TIMEFRAMES[interval]
-        rows = get_candles(symbol, interval, 1600, deep=(seconds >= 60))
+        rows = get_candles(symbol, interval, 1600, deep=True)
         now = time.time()
         closed = contiguous_candle_suffix(
             [row for row in rows if float(row["time"]) + seconds <= now], seconds
@@ -1141,7 +1169,7 @@ def mtf_api():
         for frame in frames:
             seconds = TIMEFRAMES[frame]
             try:
-                rows = get_candles(symbol, frame, 240)
+                rows = get_candles(symbol, frame, 240, deep=(seconds < 60))
                 closed = closed_candle_suffix(rows, seconds)
                 if len(closed) < 50:
                     raise RuntimeError("Недостаточно закрытых свечей: " + str(len(closed)) + "/50")
