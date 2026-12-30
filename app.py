@@ -485,7 +485,8 @@ def get_candles(symbol, interval, count=240, deep=False):
         # too short, backfill real broker tick history through paginated 1s
         # history. This is throttled per symbol and never interpolates prices.
         required_short_bars = min(int(count), 122)
-        if deep and len(result) < required_short_bars:
+        contiguous_before = contiguous_candle_suffix(result, seconds)
+        if deep and len(contiguous_before) < required_short_bars:
             request_deep_history = False
             with SHORT_HISTORY_LOCK:
                 _prune_short_history_requests(now)
@@ -502,11 +503,13 @@ def get_candles(symbol, interval, count=240, deep=False):
                     now = time.time()
                     refreshed_ticks = client.ticks_for(symbol, limit=tick_limit)
                     deep_rows = _short_candles_from_ticks(refreshed_ticks, seconds, now)
+                    contiguous_after = contiguous_candle_suffix(deep_rows, seconds)
                     app.logger.info(
                         "Short tick history backfill: symbol=%s interval=%s ticks=%d bars_before=%d bars_after=%d",
-                        symbol, interval, len(refreshed_ticks), len(result), len(deep_rows)
+                        symbol, interval, len(refreshed_ticks),
+                        len(contiguous_before), len(contiguous_after)
                     )
-                    if len(deep_rows) > len(result):
+                    if len(contiguous_after) > len(contiguous_before):
                         result = deep_rows
                 except Exception as history_exc:
                     app.logger.warning(
