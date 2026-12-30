@@ -344,7 +344,7 @@ function renderSignal(d){
  renderMarketMetrics(d);
  renderSignalOutcomes(d.outcomes);
  currentSignal=d;lastCandles=d.candles||[];
- chartState.livePrice=Number.isFinite(Number(d.price))?Number(d.price):null;
+ chartState.livePrice=d.price!=null&&Number.isFinite(Number(d.price))?Number(d.price):null;
  const asset=assets.find(x=>x.symbol===selectedSymbol);
  $("assetName").textContent=asset?.name||selectedSymbol;
  $("assetSymbol").textContent=selectedSymbol+" · "+(asset?.assetType||"FOREX");
