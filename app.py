@@ -1170,6 +1170,12 @@ def scan_api():
         if interval not in TIMEFRAMES:
             raise ValueError("Неподдерживаемый таймфрейм.")
         items = markets()
+        category = str(request.args.get("category", "ALL")).strip().upper()
+        allowed_categories = {"ALL", "FOREX", "OTC", "CRYPTO", "STOCKS", "INDICES", "COMMODITIES"}
+        if category not in allowed_categories:
+            raise ValueError("Неизвестная категория активов.")
+        if category != "ALL":
+            items = [item for item in items if str(item.get("assetType", "")).upper() == category]
         # Process the TradingView Forex catalogue in small HTTP pages. A single 114-asset
         # request can exceed the platform request deadline even when WS is healthy.
         offset = max(0, int(request.args.get("offset", 0)))
