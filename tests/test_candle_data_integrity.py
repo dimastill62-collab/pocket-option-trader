@@ -32,8 +32,8 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
             def candles_for(self, symbol, period=60, limit=1000):
                 return []
 
-        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), \
-             patch.object(app_module, "get_client", return_value=FakeClient()):
+        with (patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]),
+              patch.object(app_module, "get_client", return_value=client)):
             rows = app_module.get_candles("EURUSD", "5s", 240)
 
         self.assertEqual(len(rows), 3)
