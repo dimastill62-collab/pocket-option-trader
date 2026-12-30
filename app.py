@@ -12,6 +12,7 @@ from flask import Flask, jsonify, render_template, request, Response
 
 from signal_outcomes import SignalOutcomeTracker
 from signal_accuracy import walk_forward_validate
+from disk_maintenance import disk_usage_snapshot, maintain_disk
 
 app = Flask(__name__)
 
@@ -879,7 +880,10 @@ def runtime_status():
                 tick_points = sum(len(rows) for rows in ticks.values())
                 history_keys = len(history)
                 history_candles = sum(len(rows) for rows in history.values())
+    disk_status = maintain_disk()
     return jsonify({
+        "disk": disk_usage_snapshot(),
+        "diskMaintenance": disk_status["cleanup"],
         "processRssMb": _process_rss_mb(),
         "candleCacheItems": candle_cache_items,
         "shortHistorySymbols": short_history_symbols,
