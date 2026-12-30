@@ -56,10 +56,12 @@ SHORT_HISTORY_DEEP_INTERVAL_SECONDS = 60
 OUTCOME_TRACKER = SignalOutcomeTracker()
 
 ANALYSIS_MODE_RULES = {
-    "scalping": {"quality": 50, "factors": 20},
-    "trend": {"quality": 65, "factors": 30},
-    "safe": {"quality": 85, "factors": 40},
-    "sniper": {"quality": 92, "factors": 40},
+    # These are entry filters, not claims about win probability. Every mode still
+    # uses the same causal 50-factor engine and must pass independent OOS validation.
+    "scalping": {"quality": 50, "factors": 20, "min_adx": 0, "trend_alignment": False, "max_extension_atr": 2.5},
+    "trend": {"quality": 65, "factors": 30, "min_adx": 18, "trend_alignment": True, "max_extension_atr": 3.0},
+    "safe": {"quality": 85, "factors": 40, "min_adx": 22, "trend_alignment": True, "max_extension_atr": 2.0},
+    "sniper": {"quality": 92, "factors": 40, "min_adx": 25, "trend_alignment": True, "max_extension_atr": 1.5},
 }
 
 
@@ -89,16 +91,39 @@ def apply_analysis_mode(signal, mode):
     available = safe_gate_integer(result.get("available_factors"), 0, 50)
     result["mode"] = mode
     result["mode_rules"] = dict(rule)
-    if result.get("signal") in ("BUY", "SELL") and (
-        quality < rule["quality"] or available < rule["factors"]
-    ):
+    failures = []
+    if result.get("signal") in ("BUY", "SELL"):
+        if quality < rule["quality"] or available < rule["factors"]:
+            failures.append(
+                "качество " + str(quality) + "/100 (нужно " + str(rule["quality"]) +
+                "), факторов " + str(available) + "/50 (нужно " + str(rule["factors"]) + ")"
+            )
+
+        def finite_metric(key):
+            try:
+                value = float(result.get(key))
+                return value if math.isfinite(value) else None
+            except (TypeError, ValueError, OverflowError):
+                return None
+
+        adx = finite_metric("adx")
+        if adx is None or adx < rule["min_adx"]:
+            failures.append("ADX " + (str(round(adx, 2)) if adx is not None else "недоступен") +
+                            " (минимум " + str(rule["min_adx"]) + ")")
+        extension = finite_metric("extension_atr")
+        if extension is None or extension < 0 or extension > rule["max_extension_atr"]:
+            failures.append("удаление от средней " +
+                            (str(round(extension, 2)) if extension is not None else "недоступно") +
+                            " ATR (максимум " + str(rule["max_extension_atr"]) + ")")
+        if rule["trend_alignment"]:
+            trend_state = str(result.get("trendState") or "").upper()
+            expected = "UP" if result.get("signal") == "BUY" else "DOWN"
+            if trend_state != expected:
+                failures.append("тренд не подтверждает направление " + expected)
+
+    if failures:
         result["signal"] = "WAIT"
-        reason = (
-            "Фильтр режима " + mode + ": качество " + str(quality) +
-            "/100 (нужно " + str(rule["quality"]) + ") · факторов " +
-            str(available) + "/50 (нужно " + str(rule["factors"]) +
-            "). Недостаточно подтверждений — WAIT."
-        )
+        reason = "Фильтр режима " + mode + ": " + "; ".join(failures) + ". Сигнал заблокирован — WAIT."
         result["reasons"] = list(result.get("reasons") or []) + [reason]
         result["mode_guard_reason"] = reason
     else:
@@ -1193,18 +1218,14 @@ def validate_api():
                 signal_cache[key] = analyze_rows(prefix)
             return signal_cache[key]
 
-        mode_rules = {
-            "scalping": {"quality": 50, "factors": 20},
-            "trend": {"quality": 65, "factors": 30},
-            "safe": {"quality": 85, "factors": 40},
-            "sniper": {"quality": 92, "factors": 40},
-        }
+        mode_rules = ANALYSIS_MODE_RULES
         modes = {}
         for mode, rule in mode_rules.items():
+            def mode_signal(prefix, selected_mode=mode):
+                return apply_analysis_mode(cached_signal(prefix), selected_mode)
             modes[mode] = walk_forward_validate(
-                closed, cached_signal, min_history=120, min_trades=30,
-                min_win_rate=85.0, min_score=rule["quality"],
-                min_factors=rule["factors"], timeframe=interval,
+                closed, mode_signal, min_history=120, min_trades=30,
+                min_win_rate=85.0, min_score=0, min_factors=0, timeframe=interval,
             )
         return jsonify({
             "status": "COMPLETE" if all(x["status"] in ("PASS", "WEAK", "INSUFFICIENT_SAMPLE") for x in modes.values()) else "INVALID_DATA",
