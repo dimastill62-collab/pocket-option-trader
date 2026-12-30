@@ -301,14 +301,15 @@ def markets(force=False):
             })
             continue
         tv_item = tv_catalog.get(broker_item["symbol"])
-        if not tv_item:
-            continue
+        # TradingView is optional metadata enrichment only. Never remove a
+        # broker-listed Forex instrument just because the external screener
+        # is unavailable or does not recognize that exact broker symbol.
         items.append({
             **broker_item,
-            "name": tv_item["name"],
+            "name": tv_item["name"] if tv_item else broker_item["name"],
             "assetType": "FOREX",
-            "tradingviewSymbol": tv_item["tradingviewSymbol"],
-            "marketSource": "TradingView",
+            "tradingviewSymbol": tv_item.get("tradingviewSymbol") if tv_item else None,
+            "marketSource": "TradingView" if tv_item else "Pocket Option",
             "quoteSource": "Pocket Option"
         })
     if not items:
@@ -789,7 +790,7 @@ def stream_api():
         return jsonify({"error": "Неподдерживаемый таймфрейм."}), 400
     market_info = next((x for x in markets() if x["symbol"] == symbol), None)
     if market_info is None:
-        return jsonify({"error": "Актив отсутствует в каталоге Forex/OTC Pocket Option."}), 400
+        return jsonify({"error": "Актив отсутствует в каталоге Pocket Option."}), 400
 
     def generate():
         try:
@@ -822,7 +823,7 @@ def stream_api():
                                 "provider": "Pocket Option broker history",
                                 "liveQuoteReady": False
                             }
-                            yield "event: chart_data\\ndata: " + json.dumps(chart_payload, ensure_ascii=False) + "\\n\\n"
+                             yield "event: chart_data\ndata: " + json.dumps(chart_payload, ensure_ascii=False) + "\n\n"
                         else:
                             quote_status = {"error": "Нет свежего тика выбранного актива за последние 30 секунд.", "symbol": symbol,
                                             "interval": interval, "provider": "Pocket Option live ticks"}
