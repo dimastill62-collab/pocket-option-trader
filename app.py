@@ -787,7 +787,7 @@ def runtime_status():
         "limits": {
             "candleCacheItems": CANDLE_CACHE_MAX_ITEMS,
             "tickBufferSymbols": getattr(client, "TICK_BUFFER_MAX_SYMBOLS", 12),
-            "tickPointsPerSymbol": getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 8000),
+            "tickPointsPerSymbol": getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 12000),
             "historyBufferKeys": getattr(client, "HISTORY_MAX_KEYS", 8),
             "historyCandlesPerKey": getattr(client, "HISTORY_MAX_CANDLES_PER_KEY", 3200)
         }
