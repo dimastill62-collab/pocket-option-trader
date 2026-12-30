@@ -36,7 +36,7 @@ class BoundedMemoryTests(unittest.TestCase):
         self.assertEqual(payload["limits"]["candleCacheItems"], 32)
         self.assertEqual(payload["limits"]["tickBufferSymbols"], 12)
         self.assertEqual(payload["limits"]["historyBufferKeys"], 8)
-        self.assertEqual(payload["limits"]["tickPointsPerSymbol"], 8000)
+        self.assertEqual(payload["limits"]["tickPointsPerSymbol"], 12000)
         self.assertNotIn("POCKET_OPTION_SSID", str(payload))
         self.assertNotIn("POCKET_OPTION_UID", str(payload))
 
