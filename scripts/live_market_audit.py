@@ -368,30 +368,6 @@ def main():
         REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return 1 if report["issues"] else 0
 
-    report["finished_at"] = datetime.now(timezone.utc).isoformat()
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("AUDIT_REPORT " + str(REPORT_PATH), flush=True)
-    print(
-        "AUDIT_SUMMARY " + json.dumps({
-            "validations": len(report["validations"]),
-            "runtime_issues": len(report["issues"]),
-            "historical_coverage_gaps": len(report["history_gaps"]),
-            "performance_gate_misses": len(report["performance_gate_misses"]),
-        }, ensure_ascii=False),
-        flush=True,
-    )
-    # A WEAK/INSUFFICIENT_SAMPLE mode is a measured result, not a script failure.
-    # A transient empty health snapshot is not fatal if validation requests
-    # subsequently confirm fresh broker quotes. Fail only when the sweep never
-    # observes a ready quote, or when API/malformed-data issues are recorded.
-    if not any(row.get("quote_ready") is True for row in report["validations"]):
-        report["issues"].append(
-            "No validation request confirmed a fresh Pocket Option broker quote."
-        )
-        REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    return 1 if report["issues"] else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
