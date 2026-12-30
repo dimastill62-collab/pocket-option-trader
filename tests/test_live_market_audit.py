@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.live_market_audit import classify_validation, market_feed_ready, retryable_http_error
+from scripts.live_market_audit import classify_market_probe, classify_validation, market_feed_ready, retryable_http_error
 
 
 class LiveMarketAuditClassificationTests(unittest.TestCase):
@@ -28,6 +28,22 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertTrue(market_feed_ready(200, {"status": "ready", "freshQuoteSymbols": 1}))
         self.assertTrue(market_feed_ready(200, {"status": "connected", "marketFeedReady": True}))
         self.assertFalse(market_feed_ready(503, {"status": "ready", "marketFeedReady": True}))
+
+
+    def test_live_market_probe_requires_fresh_quote_and_fresh_history(self):
+        self.assertEqual(
+            classify_market_probe(200, {"quoteReady": True, "historyReady": True}),
+            "ready",
+        )
+        self.assertEqual(
+            classify_market_probe(200, {"quoteReady": True, "historyReady": False}),
+            "history_gap",
+        )
+        self.assertEqual(
+            classify_market_probe(503, {"quoteReady": False}),
+            "no_fresh_quote",
+        )
+        self.assertEqual(classify_market_probe(500, {"error": "server"}), "issue")
 
     def test_only_transient_http_errors_are_retried(self):
         self.assertTrue(retryable_http_error(503, {"status": "NO_FRESH_QUOTE"}))
