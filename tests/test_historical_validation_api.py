@@ -84,7 +84,7 @@ class HistoricalValidationApiTests(unittest.TestCase):
             rows = self.make_rows(200, interval_seconds=seconds)
             deterministic = {
                 "signal": "BUY", "quality_score": 99,
-                "available_factors": 50,
+                "available_factors": 50, "adx": 30, "extension_atr": 0.5, "trendState": "UP",
             }
             with patch.object(app_module, "markets", return_value=self.market()), patch.object(
                 app_module, "get_fresh_quote", return_value=self.quote()
@@ -123,7 +123,7 @@ class HistoricalValidationApiTests(unittest.TestCase):
         }
         deterministic = {
             "signal": "BUY", "quality_score": 99,
-            "available_factors": 50,
+            "available_factors": 50, "adx": 30, "extension_atr": 0.5, "trendState": "UP",
         }
         for frame, seconds in frames.items():
             with self.subTest(frame=frame):
