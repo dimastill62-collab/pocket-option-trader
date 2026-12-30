@@ -481,8 +481,8 @@ def get_candles(symbol, interval, count=240, deep=False):
         # confirms second-level data. Never resample M1 candles into fake bars.
         if not buckets:
             one_second_rows = client.candles_for(symbol, period=1, limit=5000)
-            stamps = [int(row["time"]) for row in one_second_rows]
-            gaps = [b - a for a, b in zip(stamps, stamps[1:]) if b > a]
+            stamps = [float(row["time"]) for row in one_second_rows]
+            gaps = [b - a for a, b in zip(stamps, stamps[1:]) if math.isfinite(b - a) and b > a]
             if gaps and sorted(gaps)[len(gaps) // 2] <= 2:
                 result = aggregate(one_second_rows, seconds)
             else:
@@ -575,6 +575,23 @@ def contiguous_candle_suffix(rows, timeframe_seconds):
             break
         start -= 1
     return ordered[start:]
+
+
+def closed_candle_suffix(rows, timeframe_seconds, now=None):
+    """Filter by exact candle-close time, then retain only the latest continuous suffix."""
+    current = time.time() if now is None else float(now)
+    seconds = float(timeframe_seconds)
+    if not math.isfinite(current) or not math.isfinite(seconds) or seconds <= 0:
+        return []
+    closed = []
+    for row in rows or []:
+        try:
+            stamp = float(row["time"])
+            if math.isfinite(stamp) and stamp + seconds <= current:
+                closed.append(row)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+    return contiguous_candle_suffix(closed, seconds)
 
 
 def closed_candle_age_seconds(rows, timeframe_seconds, now=None):
@@ -956,9 +973,7 @@ def analyze_api():
             }), 503
         rows = get_candles(symbol, interval, 240)
         seconds = TIMEFRAMES[interval]
-        closed_rows = contiguous_candle_suffix(
-            [row for row in rows if int(row["time"]) + seconds <= time.time()], seconds
-        )
+        closed_rows = closed_candle_suffix(rows, seconds)
         history_fresh, history_age = closed_candle_history_is_fresh(closed_rows, seconds)
         if len(closed_rows) >= 50 and history_fresh:
             result = analyze_rows(closed_rows)
@@ -1124,9 +1139,7 @@ def mtf_api():
             seconds = TIMEFRAMES[frame]
             try:
                 rows = get_candles(symbol, frame, 240)
-                closed = contiguous_candle_suffix(
-                    [x for x in rows if int(x["time"]) + seconds <= time.time()], seconds
-                )
+                closed = closed_candle_suffix(rows, seconds)
                 if len(closed) < 50:
                     raise RuntimeError("Недостаточно закрытых свечей: " + str(len(closed)) + "/50")
                 age = max(0, time.time() - (int(closed[-1]["time"]) + seconds))
@@ -1212,10 +1225,7 @@ def scan_api():
                 if quote is None:
                     raise RuntimeError("Нет свежей котировки Pocket Option за последние 30 секунд.")
                 rows = get_candles(item["symbol"], interval, 300)
-                closed_rows = contiguous_candle_suffix(
-                    [row for row in rows if int(row["time"]) + seconds <= time.time()],
-                    seconds,
-                )
+                closed_rows = closed_candle_suffix(rows, seconds)
                 if len(closed_rows) < 50:
                     raise RuntimeError(
                         "Недостаточно закрытых свечей для 50-факторного анализа: " + str(len(closed_rows)) + "/50"
