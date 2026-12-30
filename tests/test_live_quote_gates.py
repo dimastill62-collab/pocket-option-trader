@@ -19,14 +19,14 @@ class _FakeQuoteClient:
 
 
 class FreshQuoteGateTests(unittest.TestCase):
-    def test_fresh_quote_gate_refreshes_selected_symbol_subscription(self):
+    def test_fresh_shared_quote_avoids_unnecessary_chart_switch(self):
         client = _FakeQuoteClient({
             "time": time.time() - 0.2, "price": 1.08, "ageSeconds": 0.2
         })
         with patch.object(app_module, "get_client", return_value=client):
             result = app_module.get_fresh_quote("EURUSD", max_age=30)
         self.assertEqual(result["price"], 1.08)
-        self.assertEqual(client.subscriptions, [("EURUSD", 1)])
+        self.assertEqual(client.subscriptions, [])
 
     def test_missing_or_stale_quote_blocks_signal_data(self):
         client = _FakeQuoteClient(None)
