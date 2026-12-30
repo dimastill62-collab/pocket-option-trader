@@ -1181,7 +1181,9 @@ def scan_api():
         offset = max(0, int(request.args.get("offset", 0)))
         # Keep each HTTP page below the browser/proxy deadline. A broker history
         # request can consume up to 30 seconds; never retry it inside the same page.
-        page_size = min(2, max(1, int(request.args.get("limit", 2))))
+        # Pocket Option's live feed follows one chart symbol at a time.
+        # Parallel asset scans race changeSymbol and starve both quote streams.
+        page_size = min(1, max(1, int(request.args.get("limit", 1))))
         seconds = TIMEFRAMES[interval]
         subset = items[offset:offset + page_size]
         results = []
@@ -1253,7 +1255,7 @@ def scan_api():
             }
 
         # A failed asset is isolated as NO_DATA; it cannot abort the whole scan.
-        workers = min(len(subset) or 1, 2)
+        workers = 1
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [pool.submit(scan_one, item) for item in subset]
             for future in as_completed(futures):
