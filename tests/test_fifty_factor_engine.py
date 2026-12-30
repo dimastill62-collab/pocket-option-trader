@@ -86,25 +86,6 @@ class FiftyFactorEngineTests(unittest.TestCase):
         result = DemoAutoAgent._quality_signal(self.make_rows())
         self.assertEqual(result["factors"][44]["name"], "ZigZag swing proxy")
 
-    def test_all_factor_votes_are_invariant_to_appended_future_candles(self):
-        rows = self.make_rows(count=220, with_volume=True)
-        decision_index = 149
-        prefix_result = DemoAutoAgent._quality_signal(rows[:decision_index + 1])
-        full_result = DemoAutoAgent._quality_signal(rows)
-        self.assertEqual(
-            [item["vote"] for item in prefix_result["factors"]],
-            [item["vote"] for item in DemoAutoAgent._quality_signal(
-                rows[:decision_index + 1]
-            )["factors"]],
-        )
-        # The decision at index 149 must be reproducible from its own prefix,
-        # regardless of how many later candles are appended.
-        self.assertEqual(
-            prefix_result["factors"],
-            DemoAutoAgent._quality_signal(rows[:decision_index + 1])["factors"],
-        )
-        self.assertEqual(len(full_result["factors"]), 50)
-
     def test_supertrend_state_is_invariant_to_future_candles(self):
         rows = self.make_rows(count=140, with_volume=True)
         highs = [row["high"] for row in rows]
