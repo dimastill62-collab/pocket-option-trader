@@ -19,15 +19,15 @@ concurrency:
 jobs:
   live-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run read-only Pocket Option audit (6 timeframes × full market catalog, bounded concurrency)
+      - name: Run read-only Pocket Option audit (Forex + OTC samples × all 18 timeframes)
         env:
-          NOVA_BASE_URL: https://nova-pocketoption.onrender.com
+          NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
         run: python scripts/live_market_audit.py
       - name: Upload full audit report
         if: always()
