@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.live_market_audit import classify_validation
+from scripts.live_market_audit import classify_validation, market_feed_ready, retryable_http_error
 
 
 class LiveMarketAuditClassificationTests(unittest.TestCase):
@@ -21,6 +21,18 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
 
     def test_http_errors_are_reported_as_issues(self):
         self.assertEqual(classify_validation(503, {"status": "NO_FRESH_QUOTE"}), "issue")
+
+    def test_feed_wait_requires_an_accepted_real_quote(self):
+        self.assertFalse(market_feed_ready(200, {"status": "connected", "marketFeedReady": False, "freshQuoteSymbols": 0}))
+        self.assertTrue(market_feed_ready(200, {"status": "connected", "marketFeedReady": True}))
+        self.assertTrue(market_feed_ready(200, {"status": "connected", "freshQuoteSymbols": 1}))
+        self.assertFalse(market_feed_ready(503, {"status": "connected", "marketFeedReady": True}))
+
+    def test_only_transient_http_errors_are_retried(self):
+        self.assertTrue(retryable_http_error(503, {"status": "NO_FRESH_QUOTE"}))
+        self.assertTrue(retryable_http_error(400, {"error": ""}))
+        self.assertFalse(retryable_http_error(400, {"error": "Unsupported timeframe"}))
+        self.assertFalse(retryable_http_error(404, {"error": "Not found"}))
 
 
 if __name__ == "__main__":
