@@ -1147,7 +1147,22 @@ def validate_api():
             "note": "Историческая проверка, не гарантия будущего результата. Вход — OPEN следующей непрерывной брокерской свечи, выход — её CLOSE. Пропуски свечей не оцениваются. Результаты не включают задержку клика, выплату и проскальзывание.",
         })
     except Exception as exc:
-        return jsonify({"status": "ERROR", "error": str(exc)[:350]}), 400
+        # The broker can legitimately return a small initial history page while
+        # its live tick buffer is still warming up. Report this as a coverage
+        # limitation, not an API failure; never pad or synthesize candles.
+        error_text = str(exc)[:350]
+        if "пока не передал достаточно данных" in error_text.lower():
+            return jsonify({
+                "status": "INSUFFICIENT_HISTORY",
+                "symbol": request.args.get("symbol", "").strip(),
+                "interval": request.args.get("interval", "1m").strip(),
+                "closedCandles": None,
+                "requiredCandles": 123,
+                "quoteReady": True,
+                "modes": {},
+                "message": error_text,
+            })
+        return jsonify({"status": "ERROR", "error": error_text}), 400
 
 
 @app.get("/api/outcomes")
