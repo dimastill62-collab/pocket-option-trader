@@ -125,7 +125,7 @@ def main():
 
     feed_wait_started = time.monotonic()
     status, health = get_json("/api/health", timeout=35)
-    while not market_feed_ready(status, health) and time.monotonic() - feed_wait_started < 90:
+    while not market_feed_ready(status, health) and time.monotonic() - feed_wait_started < 15:
         print(
             "WAIT broker tick: http=" + str(status) +
             " status=" + str(health.get("status")) +
