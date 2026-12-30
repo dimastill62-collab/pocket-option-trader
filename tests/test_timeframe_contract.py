@@ -9,7 +9,7 @@ from signal_accuracy import TIMEFRAME_SECONDS as VALIDATION_TIMEFRAMES
 
 
 EXPECTED_TIMEFRAMES = {
-    "5s": 5, "10s": 10, "15s": 15, "30s": 30,
+    "3s": 3, "5s": 5, "10s": 10, "15s": 15, "30s": 30,
     "1m": 60, "2m": 120, "3m": 180, "5m": 300,
     "10m": 600, "15m": 900, "20m": 1200, "30m": 1800,
     "1h": 3600, "2h": 7200, "3h": 10800, "4h": 14400, "5h": 18000,
@@ -17,9 +17,9 @@ EXPECTED_TIMEFRAMES = {
 
 
 class TimeframeContractTests(unittest.TestCase):
-    def test_backend_exposes_exactly_the_seventeen_supported_intervals(self):
+    def test_backend_exposes_exactly_the_eighteen_supported_intervals(self):
         self.assertEqual(TIMEFRAMES, EXPECTED_TIMEFRAMES)
-        self.assertEqual(len(TIMEFRAMES), 17)
+        self.assertEqual(len(TIMEFRAMES), 18)
 
     def test_signal_engine_and_validator_share_all_timeframes(self):
         self.assertEqual(AGENT_TIMEFRAMES, EXPECTED_TIMEFRAMES)
