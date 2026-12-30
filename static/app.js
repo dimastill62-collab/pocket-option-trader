@@ -587,6 +587,18 @@ document.querySelectorAll(".asset-category").forEach(b=>b.addEventListener("clic
 const originalRenderAssets=renderAssets;
 renderAssets=function(){
  renderQuickAssets();
+ const refSelect=$("referenceAsset");
+ if(refSelect){
+  const current=selectedSymbol;
+  refSelect.innerHTML="";
+  assets.forEach(x=>{
+   const option=document.createElement("option");
+   option.value=x.symbol;
+   option.textContent=x.name+" · "+x.symbol+(x.assetType==="OTC"?" OTC":"");
+   refSelect.appendChild(option);
+  });
+  refSelect.value=current;
+ }
  const q=$("assetSearch").value.trim().toLowerCase();
  const filtered=assets.filter(x=>assetMatchesMarket(x)&&assetMatchesCategory(x)&&(x.name+" "+x.symbol).toLowerCase().includes(q));
  $("visibleCount").textContent=filtered.length+" / "+assets.length;
@@ -597,7 +609,7 @@ renderAssets=function(){
   const name=document.createElement("div"),strong=document.createElement("strong"),sub=document.createElement("small");
   strong.textContent=x.name;sub.textContent=x.symbol;name.append(strong,sub);
   const type=document.createElement("span");type.className="asset-type";type.textContent=x.assetType||"FOREX";
-  const status=document.createElement("span");status.className="asset-status";status.textContent="● ACTIVE";
+  const status=document.createElement("span");status.className="asset-status";status.textContent="● LISTED";
   const star=document.createElement("button");star.type="button";star.className="asset-favourite"+(favouriteSymbols.has(x.symbol)?" active":"");star.textContent=favouriteSymbols.has(x.symbol)?"★":"☆";star.title=favouriteSymbols.has(x.symbol)?"Убрать из избранного":"Добавить в избранное";star.setAttribute("aria-label",star.title);
   star.addEventListener("click",e=>{e.stopPropagation();if(favouriteSymbols.has(x.symbol))favouriteSymbols.delete(x.symbol);else favouriteSymbols.add(x.symbol);saveFavourites();renderAssets();});
   row.append(name,type,status,star);
