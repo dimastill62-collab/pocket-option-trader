@@ -39,6 +39,22 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     app.normalize_candle(row)
 
+    def test_contiguous_suffix_does_not_round_fractional_timestamp_gaps(self):
+        rows = [
+            {"time": 1_700_000_000.0 + index * 60, "open": 1.1,
+             "high": 1.2, "low": 1.0, "close": 1.15}
+            for index in range(5)
+        ]
+        rows[3]["time"] += 0.5
+        suffix = app.contiguous_candle_suffix(rows, 60)
+        self.assertEqual(len(suffix), 2)
+        self.assertEqual(suffix[0]["time"], rows[3]["time"])
+
+    def test_closed_candle_age_preserves_fractional_timestamp(self):
+        rows = [{"time": 1_700_000_000.5}]
+        age = app.closed_candle_age_seconds(rows, 60, now=1_700_000_061.0)
+        self.assertEqual(age, 0.5)
+
 
 if __name__ == "__main__":
     unittest.main()
