@@ -96,9 +96,15 @@ class WalkForwardTests(unittest.TestCase):
             return {"signal": "BUY", "quality_score": 90}
 
         result = walk_forward_validate(rows, consistent_buy, timeframe="5s")
-        self.assertLessEqual(result["validation_samples"], 60)
+        self.assertLessEqual(result["validation_samples"], 240)
         self.assertGreaterEqual(result["sampling_step_bars"], result["cooldown_bars"])
         self.assertEqual(result["validation_bars"], int(len(rows) - max(119, int(len(rows) * 0.55)) - 1))
+
+        # Slower cooldowns naturally reduce attempts; M1 should use the larger
+        # validation window rather than silently capping OOS sampling at 60.
+        dense = walk_forward_validate(rows, consistent_buy, timeframe="1m")
+        self.assertGreater(dense["validation_samples"], 60)
+        self.assertLessEqual(dense["validation_samples"], 240)
 
     def test_validation_supports_all_eighteen_project_timeframes(self):
         self.assertEqual(len(TIMEFRAME_SECONDS), 18)
