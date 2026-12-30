@@ -364,6 +364,23 @@ async function loadDashboard(){
    $("sourceLabel").textContent="POCKET OPTION LIVE WEBSOCKET";
   }catch(e){$("updatedAt").textContent="Feed parse error"}
  };
+ source.addEventListener("chart_data",event=>{
+  try{
+   const d=JSON.parse(event.data),rows=Array.isArray(d.candles)?d.candles:[];
+   if(rows.length){
+    lastCandles=rows;drawChart(rows);$("chartEmpty").hidden=true;
+    $("lastPrice").textContent=fmt(d.lastClose);
+    $("priceChange").textContent="LAST BROKER CANDLE · NOT LIVE";
+    $("sourceLabel").textContent="POCKET OPTION HISTORY";
+    $("updatedAt").textContent="История · без live-тиков";
+    $("candleCount").textContent=rows.length+" CANDLES";
+   }
+   $("signalWord").textContent="ОЖИДАНИЕ LIVE-КОТИРОВКИ";
+   $("signalCaption").textContent="Исторические свечи загружены; для сигнала ждём свежий тик.";
+   $("signalState").textContent="HISTORY ONLY";
+   setConnection(true,"История брокера доступна · ждём live tick","waiting");
+  }catch(e){}
+ });
  source.addEventListener("feed_wait",event=>{
   try{
    const d=JSON.parse(event.data);
