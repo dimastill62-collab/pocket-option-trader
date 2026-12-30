@@ -53,6 +53,22 @@ class HistoricalValidationApiTests(unittest.TestCase):
         self.assertEqual(data["status"], "STALE_HISTORY")
         analyze.assert_not_called()
 
+    def test_validation_requires_exactly_123_closed_candles(self):
+        rows = self.make_rows(122, start=int(time.time()) - 122 * 60 - 120)
+        with patch.object(app_module, "markets", return_value=self.market()), patch.object(
+            app_module, "get_fresh_quote", return_value=self.quote()
+        ), patch.object(app_module, "get_candles", return_value=rows), patch.object(
+            app_module, "analyze_rows"
+        ) as analyze:
+            response = app_module.app.test_client().get(
+                "/api/validate?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["status"], "INSUFFICIENT_HISTORY")
+        self.assertEqual(data["closedCandles"], 122)
+        self.assertEqual(data["requiredCandles"], 123)
+        analyze.assert_not_called()
     def test_validation_runs_all_four_mode_gates_on_shared_prefix_cache(self):
         rows = self.make_rows()
         deterministic = {
