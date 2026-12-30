@@ -61,7 +61,7 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows, [{"time": 1}])
         self.assertEqual(called, [("EURUSD", 1, 24)])
 
-    async def test_unindexed_fast_history_resolves_only_matching_waiter(self):
+    async def test_unindexed_fast_history_does_not_resolve_request_waiter(self):
         import asyncio
         import threading
 
@@ -69,41 +69,44 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
         client.history = {}
         client.history_waiters = {}
         client.lock = threading.RLock()
-        loop = asyncio.get_running_loop()
-        waiter = loop.create_future()
-        client.history_waiters[7] = (("EURUSD", 1), waiter)
+        waiter = asyncio.get_running_loop().create_future()
+        client.history_waiters[7] = (("EURUSD", 1), waiter, 1798654374)
 
+        # The broker emits this live fast update without an index before the
+        # indexed response to loadHistoryPeriod arrives. It must not satisfy
+        # the historical page request.
         client._store_history({
             "asset": "EURUSD",
             "period": 1,
-            "history": [[60000, 1.0, 1.1, 0.9, 1.05]],
+            "history": [[1798654300, 1.0, 1.1, 0.9, 1.05]],
+        })
+
+        self.assertFalse(waiter.done())
+
+    async def test_indexed_fast_history_uses_requested_time_to_infer_utc_plus_two(self):
+        import asyncio
+        import threading
+
+        client = object.__new__(PocketOptionWebSocketClient)
+        client.history = {}
+        client.history_waiters = {}
+        client._ticks = {}
+        client.lock = threading.RLock()
+        expected_end = 1798654374
+        waiter = asyncio.get_running_loop().create_future()
+        client.history_waiters[148] = (("EURUSD", 1), waiter, expected_end)
+
+        # This page is encoded two hours behind the requested UTC anchor.
+        client._store_history({
+            "asset": "EURUSD",
+            "index": 148,
+            "period": 1,
+            "data": [[expected_end - 7200, 1.0], [expected_end - 7200 + 1, 1.05]],
         })
 
         self.assertTrue(waiter.done())
-        self.assertEqual(waiter.result()[0]["time"], 60000)
-
-    async def test_unindexed_fast_history_does_not_resolve_ambiguous_waiters(self):
-        import asyncio
-        import threading
-
-        client = object.__new__(PocketOptionWebSocketClient)
-        client.history = {}
-        client.history_waiters = {}
-        client.lock = threading.RLock()
-        loop = asyncio.get_running_loop()
-        first = loop.create_future()
-        second = loop.create_future()
-        client.history_waiters[7] = (("EURUSD", 1), first)
-        client.history_waiters[8] = (("EURUSD", 1), second)
-
-        client._store_history({
-            "asset": "EURUSD",
-            "period": 1,
-            "history": [[60000, 1.0, 1.1, 0.9, 1.05]],
-        })
-
-        self.assertFalse(first.done())
-        self.assertFalse(second.done())
+        self.assertEqual(waiter.result()[-1]["time"], expected_end // 60 * 60)
+        self.assertEqual(client._history_time_offsets["EURUSD"], 7200.0)
 
     async def test_history_parser_merges_large_history_and_short_candles_arrays(self):
         import threading
