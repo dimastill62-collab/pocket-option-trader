@@ -863,14 +863,20 @@ def health():
         client = get_client()
         quote_status = client.quote_status(max_age=30) if hasattr(client, "quote_status") else {"ready": False, "lastQuoteAt": None, "freshSymbols": 0}
         socket_ready = bool(client.is_connected())
+        feed_ready = bool(quote_status.get("ready"))
+        feed_state = "ready" if socket_ready and feed_ready else (
+            "waiting" if socket_ready else "disconnected"
+        )
         return jsonify({
-            "status": "connected" if socket_ready else "disconnected",
+            "status": feed_state,
+            "socketStatus": "connected" if socket_ready else "disconnected",
+            "feedState": feed_state,
             "provider": "Pocket Option WebSocket • read-only market feed",
             "socketConnected": socket_ready,
-            "marketFeedReady": bool(quote_status["ready"]),
-            "quoteStreamReady": bool(quote_status["ready"]),
-            "lastQuoteAt": quote_status["lastQuoteAt"],
-            "freshQuoteSymbols": quote_status["freshSymbols"],
+            "marketFeedReady": bool(socket_ready and feed_ready),
+            "quoteStreamReady": bool(socket_ready and feed_ready),
+            "lastQuoteAt": quote_status.get("lastQuoteAt"),
+            "freshQuoteSymbols": int(quote_status.get("freshSymbols") or 0),
             "socketAuthAck": bool(getattr(client, "authenticated", False)),
             "accountDemoVerified": None,
             "venue": "Pocket Option Forex/OTC quotes",
