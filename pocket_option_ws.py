@@ -258,37 +258,17 @@ class PocketOptionWebSocketClient:
                                 payload = pending["parts"][0] if len(pending["parts"]) == 1 else pending["parts"]
                                 await self._event(pending["event"], payload)
                         except (UnicodeDecodeError, ValueError, TypeError):
-                            self.pending_binary = None
+                            # Socket.IO binary market events may carry the raw
+                            # StreamUpdate attachment instead of JSON. Do not drop it.
+                            if self._ingest_raw_tick(msg.data):
+                                pending["remaining"] -= 1
+                                if pending["remaining"] <= 0:
+                                    self.pending_binary = None
+                            else:
+                                self.pending_binary = None
                     elif len(msg.data) >= 36:
-                        # Pocket Option sends live prices as raw 39-byte StreamUpdate
-                        # frames, not as Socket.IO JSON updateStream events.
-                        try:
-                            asset_id, price, stamp, volume, change, bid, ask, spread = struct.unpack_from("<IdIfffff", msg.data)
-                            symbol = self.asset_id_to_symbol.get(int(asset_id))
-                            now = time.time()
-                            if stamp:
-                                # Broker timestamps can be offset by two hours. Pick
-                                # the candidate nearest local epoch; never accept stale/future data.
-                                candidates = (float(stamp), float(stamp) + 7200.0, float(stamp) - 7200.0)
-                                stamp = min(candidates, key=lambda value: abs(value - now))
-                            if symbol and math.isfinite(price) and price > 0 and abs(now - stamp) <= 86400:
-                                key = self.normalize_symbol(symbol)
-                                with self.lock:
-                                    buf = self._ticks.get(key)
-                                    if buf is None:
-                                        buf = deque(maxlen=self.TICK_BUFFER_MAX_PER_SYMBOL)
-                                        self._ticks[key] = buf
-                                    buf.append((stamp, price))
-                                    _touch_lru(self._ticks, key)
-                                    _trim_lru(self._ticks, self.TICK_BUFFER_MAX_SYMBOLS)
-                                    self.last_quote_by_symbol[key] = stamp
-                                    _touch_lru(self.last_quote_by_symbol, key)
-                                    _trim_lru(self.last_quote_by_symbol, self.TICK_BUFFER_MAX_SYMBOLS)
-                                    self.last_quote_at = stamp
-                                self.connected = True
-                                self.feed_ready = True
-                        except (struct.error, ValueError, TypeError, OverflowError):
-                            logger.debug("PO raw binary market frame ignored")
+                        # Also accept unwrapped raw StreamUpdate frames.
+                        self._ingest_raw_tick(msg.data)
                     elif len(msg.data) == 19:
                         # Chafor signal/candle-close frame; not a price tick.
                         logger.debug("PO Chafor binary event received")
@@ -304,6 +284,44 @@ class PocketOptionWebSocketClient:
             logger.warning("PO WS reader stopped: authenticated=%s connected=%s close_code=%s", self.authenticated, self.connected, getattr(self.ws, "close_code", None))
             self.connected = False
             self.authenticated = False
+
+    def _ingest_raw_tick(self, payload):
+        """Decode one Pocket Option binary StreamUpdate frame into a real quote."""
+        if len(payload) < 36:
+            return False
+        try:
+            asset_id, price, stamp, volume, change, bid, ask, spread = struct.unpack_from("<IdIfffff", payload)
+            symbol = self.asset_id_to_symbol.get(int(asset_id))
+            now = time.time()
+            if stamp:
+                candidates = (float(stamp), float(stamp) + 7200.0, float(stamp) - 7200.0)
+                stamp = min(candidates, key=lambda value: abs(value - now))
+            if not symbol or not math.isfinite(price) or price <= 0 or abs(now - stamp) > 86400:
+                count = getattr(self, "_unmatched_binary_log_count", 0)
+                if count < 3:
+                    logger.warning("PO raw stream frame not mapped: bytes=%s asset_id=%s mapped_assets=%s",
+                                   len(payload), int(asset_id), len(self.asset_id_to_symbol))
+                    self._unmatched_binary_log_count = count + 1
+                return False
+            key = self.normalize_symbol(symbol)
+            with self.lock:
+                buf = self._ticks.get(key)
+                if buf is None:
+                    buf = deque(maxlen=self.TICK_BUFFER_MAX_PER_SYMBOL)
+                    self._ticks[key] = buf
+                buf.append((stamp, price))
+                _touch_lru(self._ticks, key)
+                _trim_lru(self._ticks, self.TICK_BUFFER_MAX_SYMBOLS)
+                previous = float(self.last_quote_by_symbol.get(key, 0) or 0)
+                self.last_quote_by_symbol.pop(key, None)
+                self.last_quote_by_symbol[key] = max(previous, stamp)
+                _trim_lru(self.last_quote_by_symbol, self.TICK_BUFFER_MAX_SYMBOLS)
+                self.last_quote_at = max(float(self.last_quote_at or 0), stamp)
+            self.connected = True
+            self.feed_ready = True
+            return True
+        except (struct.error, ValueError, TypeError, OverflowError):
+            return False
 
     async def _event(self, name, data):
         if name in ("auth/success", "successauth", "successAuth", "authenticated", "user_ready"):
