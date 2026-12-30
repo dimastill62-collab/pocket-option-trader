@@ -116,5 +116,29 @@ class HistoricalValidationApiTests(unittest.TestCase):
         self.assertEqual(bad_frame.status_code, 400)
 
 
+    def test_validation_requests_paginated_history_for_aggregated_timeframes(self):
+        frames = {
+            "2m": 120, "3m": 180, "10m": 600, "15m": 900,
+            "20m": 1200, "30m": 1800, "1h": 3600,
+        }
+        deterministic = {
+            "signal": "BUY", "quality_score": 99,
+            "available_factors": 50,
+        }
+        for frame, seconds in frames.items():
+            with self.subTest(frame=frame):
+                rows = self.make_rows(240, interval_seconds=seconds)
+                with patch.object(app_module, "markets", return_value=self.market()), patch.object(
+                    app_module, "get_fresh_quote", return_value=self.quote()
+                ), patch.object(app_module, "get_candles", return_value=rows) as candles, patch.object(
+                    app_module, "analyze_rows", return_value=deterministic
+                ):
+                    response = app_module.app.test_client().get(
+                        "/api/validate?symbol=EURUSD&interval=" + frame
+                    )
+                self.assertEqual(response.status_code, 200, frame)
+                self.assertTrue(candles.call_args.kwargs["deep"], frame)
+
+
 if __name__ == "__main__":
     unittest.main()
