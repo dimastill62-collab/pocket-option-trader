@@ -195,72 +195,84 @@ def main():
     if len(selected) != 2:
         report["issues"].append("Both Forex and OTC samples are required for a complete audit.")
 
-    total = len(selected) * len(INTERVALS)
-    completed = 0
+    # Broad asset coverage at M1 plus the full 18-timeframe matrix on one
+    # representative Forex and OTC asset. This avoids claiming 182x18 coverage
+    # when the single-symbol broker chart socket makes that sweep impractical.
+    checks = [(market, "1m") for market in symbols]
     for market in selected:
-        symbol = str(market.get("symbol", ""))
         for interval in INTERVALS:
-            query = urllib.parse.urlencode({"symbol": symbol, "interval": interval})
-            code, payload = get_json("/api/validate?" + query, timeout=REQUEST_TIMEOUT)
-            modes = payload.get("modes", {}) if isinstance(payload, dict) else {}
-            row = {
-                "symbol": symbol,
-                "asset_type": market.get("assetType"),
-                "interval": interval,
-                "http_status": code,
-                "status": payload.get("status", "HTTP_ERROR") if isinstance(payload, dict) else "INVALID_RESPONSE",
-                "closed_candles": payload.get("closedCandles") if isinstance(payload, dict) else None,
-                "quote_ready": payload.get("quoteReady") if isinstance(payload, dict) else None,
-                "quote_age_seconds": payload.get("quoteAgeSeconds") if isinstance(payload, dict) else None,
-                "analysis_prefixes_calculated": payload.get("analysisPrefixesCalculated") if isinstance(payload, dict) else None,
-                "modes": modes,
-                "error": payload.get("error") if isinstance(payload, dict) else "Invalid JSON response",
-            }
-            report["validations"].append(row)
-            completed += 1
+            if interval != "1m":
+                checks.append((market, interval))
+    report["coverage_plan"] = {
+        "all_catalog_assets_timeframe": "1m",
+        "representative_assets_all_timeframes": [x.get("symbol") for x in selected],
+        "total_checks": len(checks),
+    }
+    total = len(checks)
+    completed = 0
+    for market, interval in checks:
+        symbol = str(market.get("symbol", ""))
+        query = urllib.parse.urlencode({"symbol": symbol, "interval": interval})
+        code, payload = get_json("/api/validate?" + query, timeout=REQUEST_TIMEOUT)
+        modes = payload.get("modes", {}) if isinstance(payload, dict) else {}
+        row = {
+            "symbol": symbol,
+            "asset_type": market.get("assetType"),
+            "interval": interval,
+            "http_status": code,
+            "status": payload.get("status", "HTTP_ERROR") if isinstance(payload, dict) else "INVALID_RESPONSE",
+            "closed_candles": payload.get("closedCandles") if isinstance(payload, dict) else None,
+            "quote_ready": payload.get("quoteReady") if isinstance(payload, dict) else None,
+            "quote_age_seconds": payload.get("quoteAgeSeconds") if isinstance(payload, dict) else None,
+            "analysis_prefixes_calculated": payload.get("analysisPrefixesCalculated") if isinstance(payload, dict) else None,
+            "modes": modes,
+            "error": payload.get("error") if isinstance(payload, dict) else "Invalid JSON response",
+        }
+        report["validations"].append(row)
+        completed += 1
 
-            classification = classify_validation(code, payload)
-            if classification == "issue":
-                report["issues"].append(
-                    symbol + " " + interval + ": validation status " +
-                    str(row["status"]) + " (HTTP " + str(code) + ")."
-                )
-            elif classification == "history_gap":
-                report["history_gaps"].append({
+        classification = classify_validation(code, payload)
+        if classification == "issue":
+            report["issues"].append(
+                symbol + " " + interval + ": validation status " +
+                str(row["status"]) + " (HTTP " + str(code) + ")."
+            )
+        elif classification == "history_gap":
+            report["history_gaps"].append({
+                "symbol": symbol,
+                "interval": interval,
+                "status": row["status"],
+                "closed_candles": row["closed_candles"],
+                "required_candles": payload.get("requiredCandles"),
+                "message": payload.get("message"),
+            })
+        for mode_name in ("scalping", "trend", "safe", "sniper"):
+            mode = modes.get(mode_name, {})
+            mode_status = mode.get("status", "MISSING")
+            if mode_status != "PASS":
+                report["performance_gate_misses"].append({
                     "symbol": symbol,
                     "interval": interval,
-                    "status": row["status"],
-                    "closed_candles": row["closed_candles"],
-                    "required_candles": payload.get("requiredCandles"),
-                    "message": payload.get("message"),
+                    "mode": mode_name,
+                    "status": mode_status,
+                    "win_rate": mode.get("win_rate"),
+                    "resolved_trades": mode.get("resolved_trades"),
+                    "minimum_resolved_trades": mode.get("minimum_resolved_trades"),
                 })
-            for mode_name in ("scalping", "trend", "safe", "sniper"):
-                mode = modes.get(mode_name, {})
-                mode_status = mode.get("status", "MISSING")
-                if mode_status != "PASS":
-                    report["performance_gate_misses"].append({
-                        "symbol": symbol,
-                        "interval": interval,
-                        "mode": mode_name,
-                        "status": mode_status,
-                        "win_rate": mode.get("win_rate"),
-                        "resolved_trades": mode.get("resolved_trades"),
-                        "minimum_resolved_trades": mode.get("minimum_resolved_trades"),
-                    })
 
-            print(
-                "[" + str(completed) + "/" + str(total) + "] " +
-                symbol + " " + interval + " status=" + str(row["status"]) +
-                " candles=" + str(row["closed_candles"]) +
-                " modes=" + ",".join(
-                    name + ":" + str(modes.get(name, {}).get("status", "MISSING"))
-                    for name in ("scalping", "trend", "safe", "sniper")
-                ),
-                flush=True,
-            )
-            # Keep the single-instance free service responsive between deep
-            # historical requests. This audit is intentionally sequential.
-            time.sleep(0.35)
+        print(
+            "[" + str(completed) + "/" + str(total) + "] " +
+            symbol + " " + interval + " status=" + str(row["status"]) +
+            " candles=" + str(row["closed_candles"]) +
+            " modes=" + ",".join(
+                name + ":" + str(modes.get(name, {}).get("status", "MISSING"))
+                for name in ("scalping", "trend", "safe", "sniper")
+            ),
+            flush=True,
+        )
+        # Keep the single-instance free service responsive between deep
+        # historical requests. This audit is intentionally sequential.
+        time.sleep(0.35)
 
     report["finished_at"] = datetime.now(timezone.utc).isoformat()
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
