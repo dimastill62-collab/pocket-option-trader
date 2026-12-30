@@ -558,7 +558,9 @@ def contiguous_candle_suffix(rows, timeframe_seconds):
     by_timestamp = {}
     for row in rows:
         try:
-            stamp = int(row["time"])
+            stamp = float(row["time"])
+            if not math.isfinite(stamp):
+                continue
             by_timestamp[stamp] = row
         except (KeyError, TypeError, ValueError, OverflowError):
             continue
@@ -567,9 +569,9 @@ def contiguous_candle_suffix(rows, timeframe_seconds):
         return []
     start = len(ordered) - 1
     while start > 0:
-        current = int(ordered[start]["time"])
-        previous = int(ordered[start - 1]["time"])
-        if current - previous != seconds:
+        current = float(ordered[start]["time"])
+        previous = float(ordered[start - 1]["time"])
+        if not math.isclose(current - previous, seconds, rel_tol=0.0, abs_tol=1e-3):
             break
         start -= 1
     return ordered[start:]
@@ -580,7 +582,7 @@ def closed_candle_age_seconds(rows, timeframe_seconds, now=None):
     if not rows:
         return None
     current = time.time() if now is None else float(now)
-    return max(0.0, current - (int(rows[-1]["time"]) + int(timeframe_seconds)))
+    return max(0.0, current - (float(rows[-1]["time"]) + int(timeframe_seconds)))
 
 
 def closed_candle_history_is_fresh(rows, timeframe_seconds, now=None):
@@ -1022,7 +1024,7 @@ def validate_api():
         rows = get_candles(symbol, interval, 1600, deep=(seconds >= 7200))
         now = time.time()
         closed = contiguous_candle_suffix(
-            [row for row in rows if int(row["time"]) + seconds <= now], seconds
+            [row for row in rows if float(row["time"]) + seconds <= now], seconds
         )
         if len(closed) < 122:
             return jsonify({
@@ -1031,7 +1033,7 @@ def validate_api():
                 "requiredCandles": 123, "quoteReady": True, "modes": {},
                 "message": "Для walk-forward проверки нужно минимум 123 закрытые свечи.",
             })
-        last_age = max(0, now - (int(closed[-1]["time"]) + seconds))
+        last_age = max(0, now - (float(closed[-1]["time"]) + seconds))
         if last_age > max(15, seconds * 3):
             return jsonify({
                 "status": "STALE_HISTORY", "symbol": symbol,
@@ -1048,7 +1050,7 @@ def validate_api():
             # Prefixes can restart after broker-history gaps; length alone is
             # not a unique cache key for two different contiguous windows.
             key = (
-                len(prefix), int(prefix[0]["time"]), int(prefix[-1]["time"])
+                len(prefix), float(prefix[0]["time"]), float(prefix[-1]["time"])
             )
             if key not in signal_cache:
                 signal_cache[key] = analyze_rows(prefix)
