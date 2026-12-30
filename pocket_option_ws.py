@@ -44,7 +44,7 @@ def _trim_lru(mapping, max_items):
 
 class PocketOptionWebSocketClient:
     DEFAULT_WS_URL = "wss://demo-api-eu.po.market/socket.io/?EIO=4&transport=websocket"
-    TICK_BUFFER_MAX_SYMBOLS = 12
+    TICK_BUFFER_MAX_SYMBOLS = 256
     TICK_BUFFER_MAX_PER_SYMBOL = 5000
     HISTORY_MAX_KEYS = 8
     HISTORY_MAX_CANDLES_PER_KEY = 12000
