@@ -605,11 +605,16 @@ def get_candles(symbol, interval, count=240, deep=False):
         contiguous_before = contiguous_candle_suffix(result, seconds)
         if deep and len(contiguous_before) < required_short_bars:
             request_deep_history = False
+            # A backfill for 3s does not satisfy the history-depth requirement
+            # for 15s or 30s. Throttle independently per symbol AND timeframe;
+            # otherwise the first timeframe scanned starves the remaining ones
+            # for the full cooldown window.
+            deep_request_key = (symbol, interval)
             with SHORT_HISTORY_LOCK:
                 _prune_short_history_requests(now)
-                last_deep_attempt = SHORT_HISTORY_DEEP_REQUESTS.get(symbol, 0)
+                last_deep_attempt = SHORT_HISTORY_DEEP_REQUESTS.get(deep_request_key, 0)
                 if now - last_deep_attempt >= SHORT_HISTORY_DEEP_INTERVAL_SECONDS:
-                    SHORT_HISTORY_DEEP_REQUESTS[symbol] = now
+                    SHORT_HISTORY_DEEP_REQUESTS[deep_request_key] = now
                     _prune_short_history_requests(now)
                     request_deep_history = True
             if request_deep_history:
