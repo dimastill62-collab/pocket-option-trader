@@ -22,6 +22,13 @@ TIMEFRAMES = {
     "15m": 900, "20m": 1200, "30m": 1800,
     "1h": 3600, "2h": 7200, "3h": 10800, "4h": 14400, "5h": 18000
 }
+
+def validation_history_limit(interval):
+    """Fetch enough broker candles for >=30 possible OOS decisions with cooldown headroom."""
+    seconds = TIMEFRAMES[interval]
+    cooldown_bars = max(1, (seconds + 60 + seconds - 1) // seconds)
+    # 90 cooldown windows provide headroom; 1600 is the established hard cap.
+    return min(1600, max(218, cooldown_bars * 90))
 CLIENT = None
 CLIENT_LOCK = threading.RLock()
 MARKETS_CACHE = {"until": 0, "items": []}
@@ -1089,7 +1096,7 @@ def validate_api():
             }), 503
 
         seconds = TIMEFRAMES[interval]
-        rows = get_candles(symbol, interval, 1600, deep=True)
+        rows = get_candles(symbol, interval, validation_history_limit(interval), deep=True)
         now = time.time()
         closed = contiguous_candle_suffix(
             [row for row in rows if float(row["time"]) + seconds <= now], seconds
