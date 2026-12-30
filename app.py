@@ -823,11 +823,11 @@ def stream_api():
                                 "provider": "Pocket Option broker history",
                                 "liveQuoteReady": False
                             }
-                             yield "event: chart_data\ndata: " + json.dumps(chart_payload, ensure_ascii=False) + "\n\n"
+                            yield "event: chart_data\ndata: " + json.dumps(chart_payload, ensure_ascii=False) + "\n\n"
                         else:
                             quote_status = {"error": "Нет свежего тика выбранного актива за последние 30 секунд.", "symbol": symbol,
                                             "interval": interval, "provider": "Pocket Option live ticks"}
-                            yield "event: feed_wait\\ndata: " + json.dumps(quote_status, ensure_ascii=False) + "\\n\\n"
+                            yield "event: feed_wait\ndata: " + json.dumps(quote_status, ensure_ascii=False) + "\n\n"
                         time.sleep(2)
                         continue
                 except Exception as feed_exc:
