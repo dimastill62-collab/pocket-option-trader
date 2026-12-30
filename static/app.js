@@ -176,12 +176,19 @@ function drawChart(rows){
    ctx.fillRect(x-bodyW/2,volTop+volHeight*(1-v/maxVol),bodyW,volHeight*v/maxVol);
   });
  }
+ if(chartState.chartType==="line"){
+  ctx.beginPath();rows.forEach((c,i)=>{const x=pad.left+step*(i+.5),v=y(Number(c.close));if(!i)ctx.moveTo(x,v);else ctx.lineTo(x,v);});
+  ctx.strokeStyle="#65dcb0";ctx.lineWidth=2;ctx.shadowColor="#32d69a55";ctx.shadowBlur=7;ctx.stroke();ctx.shadowBlur=0;
+ }else{
  rows.forEach((c,i)=>{
   const x=pad.left+step*(i+.5),up=c.close>=c.open,color=up?"#35d69a":"#ff687e";
   ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y(c.high));ctx.lineTo(x,y(c.low));ctx.stroke();
   const top=Math.min(y(c.open),y(c.close)),bh=Math.max(1.5,Math.abs(y(c.open)-y(c.close)));
   ctx.fillStyle=color;ctx.fillRect(x-bodyW/2,top,bodyW,bh);
  });
+ }
+ drawTrendRibbon(rows,pad,step,y,ctx);
+ drawSignalMarker(rows,pad,step,y,ctx);
  const overlays=[["sma20",20,"#f2c66d"],["sma50",50,"#8c9cff"]];
  overlays.forEach(([key,period,color])=>{
   if(!chartState[key])return;
@@ -246,6 +253,84 @@ document.querySelectorAll(".indicator-toggle").forEach(button=>button.addEventLi
  button.classList.toggle("active",chartState[key]);button.setAttribute("aria-pressed",String(chartState[key]));
  if(lastCandles.length)drawChart(lastCandles);
 }));
+
+/* Reference-terminal polish: trend ribbon, chart modes, signal history and indicator settings. */
+chartState.chartType="candles";chartState.ribbon=true;chartState.ribbonPeriod=20;chartState.ribbonWidth=0.45;
+function emaSeries(rows,period){
+ const alpha=2/(period+1);let value=null;
+ return rows.map(row=>{const close=Number(row.close);value=value===null?close:close*alpha+value*(1-alpha);return value;});
+}
+function drawTrendRibbon(rows,pad,step,y,ctx){
+ if(!chartState.ribbon||rows.length<5)return;
+ const mid=emaSeries(rows,chartState.ribbonPeriod||20);
+ const width=rows.map((r,i)=>{const from=Math.max(1,i-9);let tr=0,n=0;for(let j=from;j<=i;j++){const prev=Number(rows[j-1].close);tr+=Math.max(Number(rows[j].high)-Number(rows[j].low),Math.abs(Number(rows[j].high)-prev),Math.abs(Number(rows[j].low)-prev));n++;}return n?tr/n*(chartState.ribbonWidth||.45):0;});
+ ctx.beginPath();mid.forEach((v,i)=>{const x=pad.left+step*(i+.5);if(!i)ctx.moveTo(x,y(v+width[i]));else ctx.lineTo(x,y(v+width[i]));});
+ for(let i=mid.length-1;i>=0;i--){const x=pad.left+step*(i+.5);ctx.lineTo(x,y(mid[i]-width[i]));}
+ ctx.closePath();ctx.fillStyle="rgba(57,197,135,.105)";ctx.fill();
+ ctx.beginPath();mid.forEach((v,i)=>{const x=pad.left+step*(i+.5);if(!i)ctx.moveTo(x,y(v));else ctx.lineTo(x,y(v));});
+ ctx.strokeStyle="rgba(89,224,166,.62)";ctx.lineWidth=1.35;ctx.stroke();
+}
+function drawSignalMarker(rows,pad,step,y,ctx){
+ const d=currentSignal;if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true)return;
+ const age=Date.now()/1000-Number(d.quoteTimestamp||0);if(age<0||age>30)return;
+ const last=rows[rows.length-1];if(!last)return;
+ const price=Number(d.price);if(!Number.isFinite(price))return;
+ const x=pad.left+step*(rows.length-.5),yy=y(price),up=d.signal==="BUY",color=up?"#42e5a5":"#ff7187";
+ ctx.save();ctx.shadowColor=color;ctx.shadowBlur=15;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1.8;
+ ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(pad.left+step*rows.length,yy);ctx.stroke();ctx.setLineDash([]);
+ ctx.beginPath();ctx.arc(x,yy,5,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.moveTo(x,yy+(up?17:-17));ctx.lineTo(x-7,yy+(up?6:-6));ctx.lineTo(x+7,yy+(up?6:-6));ctx.closePath();ctx.fill();
+ ctx.shadowBlur=0;ctx.font="bold 9px monospace";ctx.fillText(up?"BUY · ВВЕРХ":"SELL · ВНИЗ",Math.max(pad.left+3,x-78),Math.max(pad.top+11,yy+(up?-14:24)));
+ ctx.restore();
+}
+function openIndicatorSettings(){
+ let modal=$("indicatorSettingsOverlay");if(!modal){
+  modal=document.createElement("div");modal.id="indicatorSettingsOverlay";modal.className="signal-launch-overlay settings-overlay";
+  modal.innerHTML='<div class="signal-launch-card settings-card" role="dialog" aria-modal="true" aria-labelledby="indicatorSettingsTitle"><button class="signal-launch-close" type="button" aria-label="Закрыть">×</button><div class="signal-launch-kicker">CHART CONFIGURATION</div><h2 id="indicatorSettingsTitle">Настройки графика</h2><p>Параметры индикаторов рассчитываются по реальным свечам брокера.</p><label class="settings-row"><span>Период EMA-ленты</span><input id="ribbonPeriodSetting" type="range" min="8" max="40" value="'+(chartState.ribbonPeriod||20)+'"><b id="ribbonPeriodValue">'+(chartState.ribbonPeriod||20)+'</b></label><label class="settings-row"><span>Ширина ленты</span><input id="ribbonWidthSetting" type="range" min="0.2" max="1.2" step="0.05" value="'+(chartState.ribbonWidth||.45)+'"><b id="ribbonWidthValue">'+(chartState.ribbonWidth||.45)+'</b></label><label class="settings-check"><input id="ribbonEnabledSetting" type="checkbox" '+(chartState.ribbon?"checked":"")+'> Показывать зелёную ленту тренда</label><label class="settings-check"><input id="bbEnabledSetting" type="checkbox" '+(chartState.band?"checked":"")+'> Показывать Bollinger Bands</label><label class="settings-check"><input id="sma20EnabledSetting" type="checkbox" '+(chartState.sma20?"checked":"")+'> SMA 20</label><label class="settings-check"><input id="sma50EnabledSetting" type="checkbox" '+(chartState.sma50?"checked":"")+'> SMA 50</label><label class="settings-check"><input id="volumeEnabledSetting" type="checkbox" '+(chartState.volume?"checked":"")+'> Объём</label><button class="primary-button" id="saveIndicatorSettings" type="button">ПРИМЕНИТЬ</button></div>';
+  document.body.appendChild(modal);
+  modal.querySelector(".signal-launch-close").addEventListener("click",()=>modal.hidden=true);
+  modal.addEventListener("click",e=>{if(e.target===modal)modal.hidden=true;});
+  ["ribbonPeriodSetting","ribbonWidthSetting"].forEach(id=>$(id).addEventListener("input",()=>{$(id==="ribbonPeriodSetting"?"ribbonPeriodValue":"ribbonWidthValue").textContent=$(id).value;}));
+  $("saveIndicatorSettings").addEventListener("click",()=>{
+   chartState.ribbonPeriod=Number($("ribbonPeriodSetting").value);chartState.ribbonWidth=Number($("ribbonWidthSetting").value);
+   chartState.ribbon=$("ribbonEnabledSetting").checked;chartState.band=$("bbEnabledSetting").checked;chartState.sma20=$("sma20EnabledSetting").checked;chartState.sma50=$("sma50EnabledSetting").checked;chartState.volume=$("volumeEnabledSetting").checked;
+   document.querySelectorAll(".indicator-toggle").forEach(b=>{const k=b.dataset.indicator;b.classList.toggle("active",!!chartState[k]);b.setAttribute("aria-pressed",String(!!chartState[k]));});
+   if(lastCandles.length)drawChart(lastCandles);modal.hidden=true;
+  });
+ }
+ modal.hidden=false;
+}
+function saveSignalHistory(d){
+ if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true)return;
+ const key=[selectedSymbol,$("interval")?.value,d.signal,d.quoteTimestamp].join("|");
+ let items=[];try{items=JSON.parse(localStorage.getItem("poSignalHistory")||"[]");}catch(e){}
+ if(items.some(x=>x.key===key))return;
+ items.unshift({key,symbol:selectedSymbol,interval:$("interval")?.value,signal:d.signal,price:d.price,time:Date.now(),mode:activeMode,strength:d.strength});
+ try{localStorage.setItem("poSignalHistory",JSON.stringify(items.slice(0,30)));}catch(e){}
+ renderSignalHistory();
+}
+function renderSignalHistory(){
+ const host=$("referenceSignalHistory");if(!host)return;let items=[];try{items=JSON.parse(localStorage.getItem("poSignalHistory")||"[]");}catch(e){}
+ host.innerHTML="";
+ if(!items.length){host.textContent="Подтверждённых сигналов пока нет.";return;}
+ items.slice(0,12).forEach(item=>{const row=document.createElement("div");row.className="reference-history-row";const left=document.createElement("span");left.textContent=item.symbol+" · "+item.interval;const side=document.createElement("b");side.className=item.signal==="BUY"?"buy":"sell";side.textContent=item.signal==="BUY"?"↑ BUY":"↓ SELL";const time=document.createElement("small");time.textContent=new Date(item.time).toLocaleString();row.append(left,side,time);host.append(row);});
+}
+function wireReferenceControls(){
+ document.querySelectorAll(".reference-tool").forEach(button=>button.addEventListener("click",()=>{
+  const label=button.textContent.trim();
+  if(label==="Свечи"||label==="Линия"){chartState.chartType=label==="Линия"?"line":"candles";document.querySelectorAll(".reference-tool").forEach(b=>b.classList.toggle("active",b===button));if(lastCandles.length)drawChart(lastCandles);}
+  else openIndicatorSettings();
+ }));
+ const tabs=document.querySelectorAll(".reference-desk-tabs button");
+ tabs.forEach((button,index)=>button.addEventListener("click",()=>{
+  tabs.forEach(x=>x.classList.toggle("active",x===button));
+  const history=$("referenceSignalHistory");if(history)history.hidden=index===0;
+  document.querySelectorAll(".reference-desk .reference-desk-label,.reference-desk .reference-expiries,.reference-desk .reference-signal-modes,.reference-desk .reference-indicators,.reference-desk .reference-ai-score,.reference-desk .reference-generate").forEach(x=>x.hidden=index===1);
+  if(index===1)renderSignalHistory();
+ }));
+ renderSignalHistory();
+}
+
 function renderMarketMetrics(d){
  const trend=$("metricTrend"),rsi=$("metricRsi"),atr=$("metricAtr"),vol=$("metricVolatility");
  const candles=$("metricCandles"),stamp=$("metricCandleTime");
@@ -387,7 +472,7 @@ function renderSignal(d){
  renderProDetails(d);
  renderMarketMetrics(d);
  renderSignalOutcomes(d.outcomes);
- currentSignal=d;lastCandles=d.candles||[];
+ currentSignal=d;lastCandles=d.candles||[];saveSignalHistory(d);
  chartState.livePrice=d.price!=null&&Number.isFinite(Number(d.price))?Number(d.price):null;
  if(chartState.displayPrice===null)chartState.displayPrice=chartState.livePrice;
  const asset=assets.find(x=>x.symbol===selectedSymbol);
@@ -527,9 +612,9 @@ $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",loadDashboard);
  $("signalLaunchClose")?.addEventListener("click",()=>{$("signalLaunchOverlay").hidden=true;});
  $("signalLaunchOverlay")?.addEventListener("click",e=>{if(e.target===$("signalLaunchOverlay"))$("signalLaunchOverlay").hidden=true;});
- $("referenceGenerate")?.removeEventListener("click",()=>{});
+
  $("referenceGenerate")?.addEventListener("click",launchSignalAnalysis);
- setInterval(()=>{updateSniperEntryTimer();updateSignalLaunchModal();},250);
+ setInterval(()=>{updateSniperEntryTimer();updateSignalLaunchModal();},1000);
 $("validateButton").addEventListener("click",runHistoricalValidation);
 
 
@@ -760,4 +845,5 @@ document.querySelectorAll("[data-bot]").forEach(button=>{
  });
 });
 
-setInterval(updateSniperEntryTimer,250);
+setInterval(updateSniperEntryTimer,1000);
+wireReferenceControls();
