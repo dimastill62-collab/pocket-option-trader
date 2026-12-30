@@ -24,7 +24,8 @@ INTERVALS = (
     "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m",
     "1h", "2h", "3h", "4h", "5h",
 )
-REQUEST_TIMEOUT = 180
+REQUEST_TIMEOUT = 45
+PROBE_TIMEOUT = 12
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 HISTORY_GAP_STATUSES = {"INSUFFICIENT_HISTORY", "STALE_HISTORY"}
 
@@ -41,7 +42,7 @@ def market_feed_ready(http_status, health):
 
 def retryable_http_error(http_status, payload):
     """Retry transient broker/feed failures, not ordinary request validation errors."""
-    if http_status in (502, 503, 504):
+    if http_status in (502, 504):
         return True
     return http_status == 400 and isinstance(payload, dict) and not str(payload.get("error") or "").strip()
 
@@ -206,10 +207,14 @@ def main():
     if len(selected) != 2:
         report["issues"].append("Both Forex and OTC samples are required for a complete audit.")
 
-    # Probe every catalogue asset with the lightweight live-analysis endpoint.
-    # Deep chronological validation is reserved for two representative assets
-    # across all 18 timeframes; this keeps the sweep within the 60-minute CI limit.
-    market_probes = list(symbols)
+    # This project targets Forex and OTC. Probe every instrument in those two
+    # supported markets; unrelated catalogue groups are excluded from this sweep.
+    # A missing fresh quote is recorded immediately (503 is not retried), rather
+    # than spending a second timeout on an asset that has no live tick.
+    market_probes = [
+        item for item in symbols
+        if str(item.get("assetType", "")).upper() in ("FOREX", "OTC")
+    ]
     validation_checks = [
         (market, interval)
         for market in selected
@@ -217,7 +222,8 @@ def main():
     ]
     total = len(market_probes) + len(validation_checks)
     report["coverage_plan"] = {
-        "all_catalog_assets_live_probe": "1m /api/analyze",
+        "all_forex_otc_assets_live_probe": "1m /api/analyze",
+        "excluded_catalog_assets": len(symbols) - len(market_probes),
         "representative_assets_all_timeframes": [x.get("symbol") for x in selected],
         "market_probe_checks": len(market_probes),
         "validation_checks": len(validation_checks),
@@ -237,7 +243,7 @@ def main():
     for market in market_probes:
         symbol = str(market.get("symbol", ""))
         query = urllib.parse.urlencode({"symbol": symbol, "interval": "1m"})
-        code, payload = get_json("/api/analyze?" + query, timeout=90)
+        code, payload = get_json("/api/analyze?" + query, timeout=PROBE_TIMEOUT)
         classification = classify_market_probe(code, payload)
         row = {
             "symbol": symbol,
