@@ -73,8 +73,19 @@ def apply_analysis_mode(signal, mode):
     quality_value = result.get("quality_score")
     if quality_value is None:
         quality_value = result.get("strength", 0)
-    quality = int(quality_value or 0)
-    available = int(result.get("available_factors") or 0)
+
+    def safe_gate_integer(value):
+        """Treat malformed/non-finite signal metadata as a failed gate, never a 500."""
+        try:
+            number = float(value or 0)
+            if not math.isfinite(number):
+                return 0
+            return int(number)
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+    quality = safe_gate_integer(quality_value)
+    available = safe_gate_integer(result.get("available_factors"))
     result["mode"] = mode
     result["mode_rules"] = dict(rule)
     if result.get("signal") in ("BUY", "SELL") and (
