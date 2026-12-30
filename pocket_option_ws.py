@@ -613,8 +613,15 @@ class PocketOptionWebSocketClient:
                     stamp, price = float(value[0]), float(value[1])
                     if stamp > 10**12:
                         stamp /= 1000.0
+                    # Historical fast-history ticks use the broker's local
+                    # timezone clock in some responses (+/- 2h), just like
+                    # updateStream. Normalize before rejecting future points.
+                    now = time.time()
+                    if math.isfinite(stamp) and stamp > 0:
+                        stamp = min((stamp, stamp + 7200.0, stamp - 7200.0),
+                                    key=lambda candidate: abs(candidate - now))
                     if (not math.isfinite(stamp) or not math.isfinite(price)
-                            or stamp <= 0 or stamp > time.time() + 2 or price <= 0):
+                            or stamp <= 0 or stamp > now + 2 or price <= 0):
                         continue
                     ticks.append((stamp, price))
                 except (TypeError, ValueError, OverflowError):
