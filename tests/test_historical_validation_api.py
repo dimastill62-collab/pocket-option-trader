@@ -141,6 +141,16 @@ class HistoricalValidationApiTests(unittest.TestCase):
                     )
                 self.assertEqual(response.status_code, 200, frame)
                 self.assertTrue(candles.call_args.kwargs["deep"], frame)
+                self.assertEqual(candles.call_args.args[2], app_module.validation_history_limit(frame), frame)
+
+    def test_validation_history_budget_scales_with_timeframe_cooldown(self):
+        expected = {
+            "3s": 1600, "5s": 1170, "10s": 630, "15s": 450,
+            "30s": 270, "1m": 218, "2m": 218, "5h": 218,
+        }
+        for frame, count in expected.items():
+            with self.subTest(frame=frame):
+                self.assertEqual(app_module.validation_history_limit(frame), count)
 
 
 if __name__ == "__main__":
