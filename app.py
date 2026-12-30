@@ -24,10 +24,16 @@ TIMEFRAMES = {
 }
 
 def validation_history_limit(interval):
-    """Fetch enough broker candles for >=30 possible OOS decisions with cooldown headroom."""
+    """Request the deepest bounded broker history available for walk-forward validation."""
     seconds = TIMEFRAMES[interval]
     cooldown_bars = max(1, (seconds + 60 + seconds - 1) // seconds)
-    # 90 cooldown windows provide headroom; 1600 is the established hard cap.
+    if seconds >= 60:
+        # The previous 218-candle floor left only ~98 OOS bars after warm-up,
+        # making 30 resolved trades impossible for many modes. Request up to
+        # 1600 real broker candles; get_candles still applies provider/page caps.
+        return 1600
+    # Sub-minute frames depend on the broker's real tick-history buffer.
+    # Preserve the cooldown-aware request budget; never fabricate missing bars.
     return min(1600, max(218, cooldown_bars * 90))
 CLIENT = None
 CLIENT_LOCK = threading.RLock()
