@@ -1,3 +1,4 @@
+# Opt-in live audit is activated by commits marked [live-audit].
 name: NOVA tests
 
 on:
