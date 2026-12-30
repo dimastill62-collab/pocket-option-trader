@@ -650,7 +650,7 @@ class PocketOptionWebSocketClient:
                         offsets[symbol] = history_offset
                     if hasattr(offsets, "move_to_end"):
                         offsets.move_to_end(symbol)
-                    while len(offsets) > MAX_TICK_BUFFER_SYMBOLS:
+                    while len(offsets) > self.TICK_BUFFER_MAX_SYMBOLS:
                         offsets.popitem(last=False)
 
             for value in candidates:
