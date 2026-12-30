@@ -614,8 +614,16 @@ def get_candles(symbol, interval, count=240, deep=False):
                     request_deep_history = True
             if request_deep_history:
                 try:
+                    # Period=1 fast history is returned as real tick pairs,
+                    # then folded into minute buckets by the socket decoder.
+                    # Request only enough minute coverage for the requested
+                    # short timeframe plus a small overlap, not 8,000 minutes.
+                    required_history_minutes = (
+                        required_short_bars * seconds + 59
+                    ) // 60 + 3
                     client.candles(
-                        symbol, period=1, count=8000, timeout=90, deep=True
+                        symbol, period=1, count=required_history_minutes,
+                        timeout=35, deep=True
                     )
                     now = time.time()
                     refreshed_ticks = client.ticks_for(symbol, limit=tick_limit)
