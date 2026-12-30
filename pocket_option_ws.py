@@ -859,9 +859,13 @@ class PocketOptionWebSocketClient:
                     stale = not last_tick_at or time.time() - float(last_tick_at) > 5
                     if stale and time.time() - last_subscribe >= 3:
                         self._submit(self._subscribe(asset, 1, force=True), timeout=8)
-                    deadline = time.monotonic() + 2.5
+                    # A newly selected symbol may take several seconds
+                    # to appear on the broker stream. Wait for a quote within
+                    # the scanner's 30-second freshness window, not an arbitrary
+                    # 5-second threshold.
+                    deadline = time.monotonic() + 6.0
                     while time.monotonic() < deadline:
-                        if self.latest_tick(asset, max_age=5):
+                        if self.latest_tick(asset, max_age=30):
                             break
                         time.sleep(0.1)
             except Exception as exc:
