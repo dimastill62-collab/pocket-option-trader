@@ -200,13 +200,13 @@
 \n      <section class="vision-tools">
         <section class="panel tool-panel" id="mtfPanel">
           <div class="section-head"><div><div class="eyebrow">MULTI-TIMEFRAME CONFIRMATION</div><h2>Согласование таймфреймов</h2></div><span class="count-pill">1–8 TF</span></div>
-          <div class="tool-controls"><label>Таймфреймы<select id="mtfFrames" multiple size="4"><option value="5s">5 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="3m">3 минуты</option><option value="5m" selected>5 минут</option><option value="15m">15 минут</option><option value="1h">1 час</option></select></label><button class="primary-button" id="mtfButton" type="button">СРАВНИТЬ ТАЙМФРЕЙМЫ ↗</button></div>
+          <div class="tool-controls"><label>Таймфреймы<select id="mtfFrames" multiple size="4"><option value="3s">3 секунды</option><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="2m">2 минуты</option><option value="3m">3 минуты</option><option value="5m" selected>5 минут</option><option value="10m">10 минут</option><option value="15m">15 минут</option><option value="20m">20 минут</option><option value="30m">30 минут</option><option value="1h">1 час</option><option value="2h">2 часа</option><option value="3h">3 часа</option><option value="4h">4 часа</option><option value="5h">5 часов</option></select></label><button class="primary-button" id="mtfButton" type="button">СРАВНИТЬ ТАЙМФРЕЙМЫ ↗</button></div>
           <div class="tool-summary" id="mtfSummary">Выберите актив и запустите сравнение. Для каждого интервала нужны свежие котировки и не менее 50 закрытых свечей.</div>
           <div class="data-table-wrap"><table class="vision-table"><thead><tr><th>ТАЙМФРЕЙМ</th><th>СИГНАЛ</th><th>СИЛА</th><th>BUY / SELL</th><th>СВЕЧИ</th><th>СОСТОЯНИЕ</th></tr></thead><tbody id="mtfRows"><tr><td colspan="6">Ожидание запуска анализа</td></tr></tbody></table></div>
         </section>
         <section class="panel tool-panel" id="scannerPanel">
           <div class="section-head"><div><div class="eyebrow">MARKET-WIDE OPPORTUNITY SCANNER</div><h2>Автосканер активов</h2></div><span class="count-pill" id="scanProgress">НЕ ЗАПУЩЕН</span></div>
-          <div class="tool-controls"><label>Таймфрейм<select id="scanInterval"><option>5s</option><option>15s</option><option selected>1m</option><option>3m</option><option>5m</option><option>15m</option><option>1h</option></select></label><button class="primary-button" id="scanButton" type="button">ЗАПУСТИТЬ СКАНЕР ↗</button><button class="outline-button" id="scanStopButton" type="button" disabled>ОСТАНОВИТЬ</button></div>
+          <div class="tool-controls"><label>Таймфрейм<select id="scanInterval"><option>3s</option><option>5s</option><option>10s</option><option>15s</option><option>30s</option><option selected>1m</option><option>2m</option><option>3m</option><option>5m</option><option>10m</option><option>15m</option><option>20m</option><option>30m</option><option>1h</option><option>2h</option><option>3h</option><option>4h</option><option>5h</option></select></label><button class="primary-button" id="scanButton" type="button">ЗАПУСТИТЬ СКАНЕР ↗</button><button class="outline-button" id="scanStopButton" type="button" disabled>ОСТАНОВИТЬ</button></div>
           <div class="scan-stats"><div><small>ПРОВЕРЕНО</small><b id="scanChecked">0 / —</b></div><div><small>BUY</small><b id="scanBuy">0</b></div><div><small>SELL</small><b id="scanSell">0</b></div><div><small>WAIT / НЕТ ДАННЫХ</small><b id="scanWait">0 / 0</b></div></div>
           <div class="scan-progress"><i id="scanProgressBar"></i></div><p class="tool-summary" id="scanMessage">Сканирование запускается вручную. Запросы выполняются небольшими страницами по два инструмента, чтобы не перегружать бесплатный сервер.</p>
           <div class="data-table-wrap"><table class="vision-table"><thead><tr><th>АКТИВ</th><th>НАПРАВЛЕНИЕ</th><th>СИЛА</th><th>BUY / SELL</th><th>ПРИЧИНА / СТАТУС</th></tr></thead><tbody id="scanRows"><tr><td colspan="5">Сканер ещё не запускался</td></tr></tbody></table></div>
@@ -215,7 +215,7 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=26"></script>
+  <script src="/static/app.js?v=27"></script>
   
 </body>
 </html>
