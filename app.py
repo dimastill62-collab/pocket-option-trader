@@ -560,7 +560,7 @@ def get_candles(symbol, interval, count=240, deep=False):
             raw = get_client().candles(symbol, base_period, base_count, deep=fetch_deep)
             rows = [normalize_candle(c) for c in raw or []]
             rows.sort(key=lambda x: x["time"])
-            _store_cached_candles(base_cache_key, rows, now + 60)
+            _store_cached_candles(base_cache_key, rows, time.time() + 60)
         result = rows if seconds == base_period else aggregate(
             rows, seconds, expected_base_period=base_period
         )
