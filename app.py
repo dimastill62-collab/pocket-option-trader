@@ -504,10 +504,23 @@ def get_candles(symbol, interval, count=240, deep=False):
                     refreshed_ticks = client.ticks_for(symbol, limit=tick_limit)
                     deep_rows = _short_candles_from_ticks(refreshed_ticks, seconds, now)
                     contiguous_after = contiguous_candle_suffix(deep_rows, seconds)
+                    normalized_tick_stamps = sorted({
+                        float(stamp) / 1000.0 if float(stamp) > 10**12 else float(stamp)
+                        for stamp, _ in refreshed_ticks
+                        if math.isfinite(float(stamp))
+                    })
+                    tick_span = (
+                        normalized_tick_stamps[-1] - normalized_tick_stamps[0]
+                        if len(normalized_tick_stamps) > 1 else 0.0
+                    )
+                    max_tick_gap = max(
+                        (b - a for a, b in zip(normalized_tick_stamps, normalized_tick_stamps[1:])),
+                        default=0.0
+                    )
                     app.logger.warning(
-                        "Short tick history backfill: symbol=%s interval=%s ticks=%d bars_before=%d bars_after=%d",
-                        symbol, interval, len(refreshed_ticks),
-                        len(contiguous_before), len(contiguous_after)
+                        "Short tick history backfill: symbol=%s interval=%s ticks=%d tick_span=%.1f max_gap=%.1f raw_bars=%d bars_before=%d bars_after=%d",
+                        symbol, interval, len(refreshed_ticks), tick_span, max_tick_gap,
+                        len(deep_rows), len(contiguous_before), len(contiguous_after)
                     )
                     if len(contiguous_after) > len(contiguous_before):
                         result = deep_rows
