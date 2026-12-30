@@ -273,6 +273,13 @@ def main():
         # Keep the single-instance free service responsive between deep
         # historical requests. This audit is intentionally sequential.
         time.sleep(0.35)
+        if completed % 10 == 0:
+            report["checkpoint_at"] = datetime.now(timezone.utc).isoformat()
+            REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+            REPORT_PATH.write_text(
+                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            print("AUDIT_CHECKPOINT " + str(completed) + "/" + str(total), flush=True)
 
     report["finished_at"] = datetime.now(timezone.utc).isoformat()
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
