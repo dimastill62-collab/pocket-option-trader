@@ -1411,3 +1411,23 @@ footer{max-width:1500px;margin:0 auto;color:#555}
 
 /* Sniper timing: countdown to the next candle check, not an automatic trade instruction. */
 .sniper-entry-box{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:12px;background:linear-gradient(110deg,#151f31,#171b2a);border:1px solid #394765;border-radius:7px}.sniper-entry-box span{display:block;color:#aab8d2;font:8px var(--mono);letter-spacing:1px}.sniper-entry-box small{display:block;margin-top:5px;color:#7f91aa;font-size:8px;line-height:1.45}.sniper-entry-box strong{color:#d8e6ff;font:700 20px var(--mono);white-space:nowrap}.sniper-entry-box.ready{border-color:#6578a6}.sniper-entry-box.wait{opacity:.8}
+
+/* Reference-style full broker asset directory */
+.vision-asset-filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:9px 0 2px}
+.vision-asset-filters::-webkit-scrollbar,.asset-category-filters::-webkit-scrollbar{display:none}
+.asset-category-filters{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding:8px 0 3px}
+.asset-list-head{grid-template-columns:minmax(0,1fr) 54px 66px 24px;align-items:center}
+.asset-list{max-height:520px;min-height:180px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#344456 #0b1119}
+.asset-row.reference-asset-row{grid-template-columns:minmax(0,1fr) 54px 66px 24px;gap:7px;min-height:57px;padding:8px 7px;border-bottom:1px solid #1a2531;background:transparent}
+.asset-row.reference-asset-row:hover,.asset-row.reference-asset-row.selected{background:#151f2a}
+.asset-identity{display:flex;align-items:center;gap:9px;min-width:0}
+.asset-flag{width:29px;height:29px;flex:0 0 29px;border-radius:50%;display:grid;place-items:center;background:#172536;border:1px solid #2a3b50;color:#d7e5f4;font-size:15px}
+.asset-name-wrap{min-width:0}
+.asset-name-wrap strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px}
+.asset-name-wrap small{display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#77869a;font:8px var(--mono);margin-top:3px}
+.asset-mini-badge{align-self:flex-start;border:1px solid #2a3949;border-radius:3px;padding:2px 3px;color:#8192a8;font:7px var(--mono);font-style:normal;white-space:nowrap}
+.asset-payout{font:9px var(--mono);color:#d7e0eb;text-align:center}
+.asset-status{font:8px var(--mono);color:#65d5a5;text-align:center}
+.asset-favourite{border:0;background:transparent;color:#66768b;font-size:15px;padding:2px;cursor:pointer}
+.asset-favourite.active{color:#f2c66d}
+@media(max-width:720px){.asset-list{max-height:440px}.asset-row.reference-asset-row{min-height:54px}}
