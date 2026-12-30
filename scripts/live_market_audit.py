@@ -29,6 +29,23 @@ REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 HISTORY_GAP_STATUSES = {"INSUFFICIENT_HISTORY", "STALE_HISTORY"}
 
 
+def market_feed_ready(http_status, health):
+    """Require a real accepted broker tick before starting the validation sweep."""
+    return (
+        http_status == 200 and isinstance(health, dict)
+        and health.get("status") == "connected"
+        and (health.get("marketFeedReady") is True or health.get("quoteStreamReady") is True
+             or int(health.get("freshQuoteSymbols") or 0) > 0)
+    )
+
+
+def retryable_http_error(http_status, payload):
+    """Retry transient broker/feed failures, not ordinary request validation errors."""
+    if http_status in (502, 503, 504):
+        return True
+    return http_status == 400 and isinstance(payload, dict) and not str(payload.get("error") or "").strip()
+
+
 def classify_validation(http_status, payload):
     """Separate unavailable historical coverage from actual API/data failures."""
     if http_status != 200 or not isinstance(payload, dict):
@@ -59,12 +76,16 @@ def get_json(path, timeout=REQUEST_TIMEOUT):
                 payload = json.loads(exc.read().decode("utf-8"))
             except Exception:
                 payload = {"error": "HTTP " + str(exc.code)}
-            if exc.code in (502, 503, 504) and attempt == 0:
+            if retryable_http_error(exc.code, payload) and attempt == 0:
                 print("RETRY transient HTTP " + str(exc.code) + " for " + path, flush=True)
                 time.sleep(3)
                 continue
             return exc.code, payload
         except Exception as exc:
+            if attempt == 0:
+                print("RETRY network error " + type(exc).__name__ + " for " + path, flush=True)
+                time.sleep(3)
+                continue
             return 0, {"error": type(exc).__name__ + ": " + str(exc)[:240]}
     return 0, {"error": "Request failed after retry"}
 
@@ -82,7 +103,7 @@ def choose_samples(symbols):
 
 def main():
     report = {
-        "audit_version": "2.1",
+        "audit_version": "2.2",
         "started_at": datetime.now(timezone.utc).isoformat(),
         "base_url": BASE_URL,
         "mode": "read-only; no orders placed",
@@ -96,17 +117,32 @@ def main():
         "performance_gate_misses": [],
     }
 
+    feed_wait_started = time.monotonic()
     status, health = get_json("/api/health", timeout=35)
-    report["health"] = {"http_status": status, **health}
+    while not market_feed_ready(status, health) and time.monotonic() - feed_wait_started < 90:
+        print(
+            "WAIT broker tick: http=" + str(status) +
+            " status=" + str(health.get("status")) +
+            " feed_ready=" + str(health.get("marketFeedReady")) +
+            " fresh_symbols=" + str(health.get("freshQuoteSymbols")),
+            flush=True,
+        )
+        time.sleep(3)
+        status, health = get_json("/api/health", timeout=35)
+    report["health"] = {
+        "http_status": status, **health,
+        "feed_wait_seconds": round(time.monotonic() - feed_wait_started, 1),
+    }
     print(
         "HEALTH http=" + str(status) +
         " status=" + str(health.get("status")) +
         " feed_ready=" + str(health.get("marketFeedReady")) +
-        " fresh_symbols=" + str(health.get("freshQuoteSymbols")),
+        " fresh_symbols=" + str(health.get("freshQuoteSymbols")) +
+        " wait_seconds=" + str(report["health"]["feed_wait_seconds"]),
         flush=True,
     )
-    if status != 200 or health.get("status") != "connected":
-        report["issues"].append("Pocket Option market-data health is not connected.")
+    if not market_feed_ready(status, health):
+        report["issues"].append("Pocket Option market-data feed did not produce a fresh broker tick within 90 seconds.")
 
     status, bootstrap = get_json("/api/bootstrap", timeout=60)
     symbols = bootstrap.get("symbols") if isinstance(bootstrap, dict) else None
