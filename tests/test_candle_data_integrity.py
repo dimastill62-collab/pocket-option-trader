@@ -9,6 +9,7 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
     def setUp(self):
         app_module.CANDLE_CACHE.clear()
         app_module.SHORT_HISTORY_REQUESTS.clear()
+        app_module.SHORT_HISTORY_DEEP_REQUESTS.clear()
 
     def test_five_second_candles_are_aggregated_from_real_broker_ticks(self):
         current_bucket = int(time.time()) // 5 * 5
@@ -93,6 +94,46 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "достаточно данных"):
                 app_module.get_candles("EURUSD", "5s", 240)
 
+
+    def test_deep_short_validation_backfills_real_broker_ticks_when_window_is_too_short(self):
+        now = int(time.time())
+        initial_ticks = [
+            (now - 1000 + index, 1.1000 + index / 1000000)
+            for index in range(1000)
+        ]
+        historical_ticks = [
+            (now - 8000 + index, 1.0900 + index / 1000000)
+            for index in range(8000)
+        ]
+        calls = []
+
+        class FakeClient:
+            deep_loaded = False
+
+            def ticks(self, symbol, limit=1000):
+                return initial_ticks[-limit:]
+
+            def ticks_for(self, symbol, limit=1000):
+                rows = historical_ticks if self.deep_loaded else initial_ticks
+                return rows[-limit:]
+
+            def candles(self, symbol, period=60, count=240, timeout=25, deep=False):
+                calls.append((period, count, timeout, deep))
+                if period == 1 and deep:
+                    self.deep_loaded = True
+                return []
+
+            def candles_for(self, symbol, period=60, limit=1000):
+                return []
+
+        client = FakeClient()
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), \\
+             patch.object(app_module, "get_client", return_value=client):
+            rows = app_module.get_candles("EURUSD", "10s", 1600, deep=True)
+
+        self.assertEqual(calls, [(1, 8000, 90, True)])
+        self.assertGreaterEqual(len(rows), 122)
+        self.assertTrue(all(row["volume"] == 0 for row in rows))
 
     def test_multi_page_history_is_requested_for_aggregated_validation_timeframes(self):
         frames = ("1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
