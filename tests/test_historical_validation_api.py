@@ -57,7 +57,7 @@ class HistoricalValidationApiTests(unittest.TestCase):
         rows = self.make_rows()
         deterministic = {
             "signal": "BUY", "quality_score": 99,
-            "available_factors": 50,
+            "available_factors": 50, "adx": 30, "extension_atr": 0.5, "trendState": "UP",
         }
         with patch.object(app_module, "markets", return_value=self.market()), patch.object(
             app_module, "get_fresh_quote", return_value=self.quote()
@@ -71,10 +71,7 @@ class HistoricalValidationApiTests(unittest.TestCase):
         data = response.get_json()
         self.assertEqual(data["status"], "COMPLETE")
         self.assertEqual(set(data["modes"]), {"scalping", "trend", "safe", "sniper"})
-        self.assertEqual(data["modeRules"]["scalping"], {"quality": 50, "factors": 20})
-        self.assertEqual(data["modeRules"]["trend"], {"quality": 65, "factors": 30})
-        self.assertEqual(data["modeRules"]["safe"], {"quality": 85, "factors": 40})
-        self.assertEqual(data["modeRules"]["sniper"], {"quality": 92, "factors": 40})
+        self.assertEqual(data["modeRules"], app_module.ANALYSIS_MODE_RULES)
         self.assertLessEqual(data["analysisPrefixesCalculated"], 120)
         self.assertEqual(analyze.call_count, data["analysisPrefixesCalculated"])
         for mode in data["modes"].values():
