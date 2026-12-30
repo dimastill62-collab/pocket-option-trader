@@ -55,6 +55,41 @@ SHORT_HISTORY_DEEP_INTERVAL_SECONDS = 60
 # Outcome statistics are explicitly process-local and bounded; restarts reset them.
 OUTCOME_TRACKER = SignalOutcomeTracker()
 
+ANALYSIS_MODE_RULES = {
+    "scalping": {"quality": 50, "factors": 20},
+    "trend": {"quality": 65, "factors": 30},
+    "safe": {"quality": 85, "factors": 40},
+    "sniper": {"quality": 92, "factors": 40},
+}
+
+
+def apply_analysis_mode(signal, mode):
+    """Apply the selected UI mode consistently to scanner results."""
+    mode = str(mode or "scalping").strip().lower()
+    if mode not in ANALYSIS_MODE_RULES:
+        raise ValueError("Неизвестный режим анализа.")
+    result = dict(signal)
+    rule = ANALYSIS_MODE_RULES[mode]
+    quality = int(result.get("quality_score") or result.get("strength") or 0)
+    available = int(result.get("available_factors") or 0)
+    result["mode"] = mode
+    result["mode_rules"] = dict(rule)
+    if result.get("signal") in ("BUY", "SELL") and (
+        quality < rule["quality"] or available < rule["factors"]
+    ):
+        result["signal"] = "WAIT"
+        reason = (
+            "Фильтр режима " + mode + ": качество " + str(quality) +
+            "/100 (нужно " + str(rule["quality"]) + ") · факторов " +
+            str(available) + "/50 (нужно " + str(rule["factors"]) +
+            "). Недостаточно подтверждений — WAIT."
+        )
+        result["reasons"] = list(result.get("reasons") or []) + [reason]
+        result["mode_guard_reason"] = reason
+    else:
+        result["mode_guard_reason"] = None
+    return result
+
 
 def _get_cached_candles(key, now):
     with CACHE_LOCK:
@@ -1280,6 +1315,9 @@ def scan_api():
         interval = request.args.get("interval", "1m")
         if interval not in TIMEFRAMES:
             raise ValueError("Неподдерживаемый таймфрейм.")
+        mode = str(request.args.get("mode", "scalping")).strip().lower()
+        if mode not in ANALYSIS_MODE_RULES:
+            raise ValueError("Неизвестный режим анализа.")
         items = markets()
         category = str(request.args.get("category", "ALL")).strip().upper()
         allowed_categories = {"ALL", "FOREX", "OTC", "CRYPTO", "STOCKS", "INDICES", "COMMODITIES"}
@@ -1319,10 +1357,10 @@ def scan_api():
                         "Устаревшие котировки: последняя закрытая свеча старше " +
                         str(int(age)) + " сек."
                     )
-                signal = analyze_rows(closed_rows)
+                signal = apply_analysis_mode(analyze_rows(closed_rows), mode)
                 app.logger.info(
-                    "NOVA scan asset=%s interval=%s signal=%s votes=%s/%s available=%s candles=%s age_s=%s",
-                    item["symbol"], interval, signal.get("signal"),
+                    "NOVA scan asset=%s interval=%s mode=%s signal=%s votes=%s/%s available=%s candles=%s age_s=%s",
+                    item["symbol"], interval, mode, signal.get("signal"),
                     signal.get("buy_votes"), signal.get("sell_votes"),
                     signal.get("available_factors"), len(closed_rows), int(age)
                 )
@@ -1402,7 +1440,9 @@ def scan_api():
             "signals": sum(x["signal"] in ("BUY", "SELL") for x in results),
             "score_distribution": score_distribution,
             "wait_examples": wait_examples, "no_data_examples": no_data_examples,
-            "interval": interval, "freshness_checked": True,
+            "interval": interval, "mode": mode,
+            "mode_rules": dict(ANALYSIS_MODE_RULES[mode]),
+            "freshness_checked": True,
             "offset": offset, "next_offset": offset + len(subset),
             "has_more": offset + len(subset) < len(items),
             "results": results, "provider": "Pocket Option WebSocket", "marketListSource": "Pocket Option broker asset catalogue"
