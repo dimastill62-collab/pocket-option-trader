@@ -47,8 +47,8 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
         ]
         rows[3]["time"] += 0.5
         suffix = app.contiguous_candle_suffix(rows, 60)
-        self.assertEqual(len(suffix), 2)
-        self.assertEqual(suffix[0]["time"], rows[3]["time"])
+        self.assertEqual(len(suffix), 1)
+        self.assertEqual(suffix[0]["time"], rows[4]["time"])
 
     def test_closed_candle_age_preserves_fractional_timestamp(self):
         rows = [{"time": 1_700_000_000.5}]
