@@ -488,8 +488,8 @@ function renderSignal(d){
  $("sourceLabel").textContent="POCKET OPTION WEBSOCKET";
  $("updatedAt").textContent=new Date().toLocaleTimeString();
  $("signalWord").textContent=d.signal==="BUY"?"ВВЕРХ":d.signal==="SELL"?"ВНИЗ":"НЕТ СИГНАЛА";
- $("signalCaption").textContent=d.modeGuardReason|| (d.signal==="BUY"?"Направление цены вверх":d.signal==="SELL"?"Направление цены вниз":"Нет подтверждённого направления");
- $("signalState").textContent=d.signal==="BUY"?"UP":d.signal==="SELL"?"DOWN":"NO SIGNAL";
+ $("signalCaption").textContent=d.historyReady===false?((Array.isArray(d.reasons)&&d.reasons.length)?d.reasons[0]:"Недостаточно непрерывной истории Pocket Option для анализа."):(d.modeGuardReason|| (d.signal==="BUY"?"Направление цены вверх":d.signal==="SELL"?"Направление цены вниз":"Нет подтверждённого направления"));
+ $("signalState").textContent=d.historyReady===false?"HISTORY WAIT":d.signal==="BUY"?"UP":d.signal==="SELL"?"DOWN":"NO SIGNAL";
  $("signalArrow").textContent=d.signal==="BUY"?"↑":d.signal==="SELL"?"↓":"—";
  $("signalOrb").className="signal-orb "+d.signal.toLowerCase();
  $("confidence").textContent=(d.strength??0)+" / 100";
