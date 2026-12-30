@@ -997,47 +997,45 @@ class PocketOptionWebSocketClient:
                 )
                 break
 
-            for row in page_rows or []:
-                try:
-                    stamp = int(row.get("time"))
-                    if stamp <= end_time:
-                        collected[stamp] = row
-                except (AttributeError, TypeError, ValueError):
-                    continue
-
-            if len(collected) >= count:
-                break
-            if not collected:
-                break
-
-            oldest = min(collected)
+            fallback_page_step = max(60, period) if period < 60 else period
+            page_window_start = end_time - page_span_seconds - fallback_page_step
             page_stamps = []
             for row in page_rows or []:
                 try:
-                    page_stamps.append(int(float(row.get("time"))))
+                    stamp = int(float(row.get("time")))
                 except (AttributeError, TypeError, ValueError, OverflowError):
                     continue
+                # The broker client may return the merged history cache, not
+                # just this page. Only use rows inside the requested page window
+                # when advancing the cursor; otherwise an old cached candle can
+                # jump the next request hours backward and leave a large gap.
+                if page_window_start <= stamp <= end_time:
+                    collected[stamp] = row
+                    page_stamps.append(stamp)
             page_stamps = sorted(set(page_stamps))
+            if not page_stamps:
+                break
+            if len(collected) >= count:
+                break
             page_gaps = [
                 later - earlier
                 for earlier, later in zip(page_stamps, page_stamps[1:])
                 if later > earlier
             ]
-            fallback_page_step = max(60, period) if period < 60 else period
             page_step_seconds = (
                 max(period, min(page_gaps)) if page_gaps else fallback_page_step
             )
-            if previous_oldest is not None and oldest >= previous_oldest:
+            page_oldest = page_stamps[0]
+            if previous_oldest is not None and page_oldest >= previous_oldest:
                 logger.warning(
                     "PO deep history made no backward progress: asset=%s period=%s page=%s rows=%s",
                     asset, period, page_number + 1, len(collected)
                 )
                 break
-            previous_oldest = oldest
-            # Include the full oldest candle in the next page. For sub-minute
-            # broker history the parser stores ticks in M1 buckets, so the page
-            # step must use the returned candle granularity rather than period=1.
-            next_end_time = oldest + page_step_seconds
+            previous_oldest = page_oldest
+            # Include the full oldest candle in the next page so boundary
+            # ticks are not lost between adjacent broker history windows.
+            next_end_time = page_oldest + page_step_seconds
             if next_end_time >= end_time:
                 break
             end_time = next_end_time
