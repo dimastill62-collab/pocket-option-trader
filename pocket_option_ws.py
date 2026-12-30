@@ -442,11 +442,18 @@ class PocketOptionWebSocketClient:
                         t = float(stamp or time.time())
                         if t > 10**12:
                             t /= 1000
+                        # Pocket Option's JSON updateStream timestamps can be
+                        # offset by the broker server timezone (+/- 2 hours).
+                        # Normalize to the candidate nearest this server's clock,
+                        # matching the raw StreamUpdate decoder below.
+                        now = time.time()
+                        if math.isfinite(t) and t > 0:
+                            t = min((t, t + 7200.0, t - 7200.0),
+                                    key=lambda candidate: abs(candidate - now))
                         # Reject malformed broker ticks at ingestion, not only
-                        # when a consumer later asks for the latest quote. Otherwise
-                        # a future/Infinity timestamp can poison the symbol buffer.
+                        # when a consumer later asks for the latest quote.
                         if (math.isfinite(p) and math.isfinite(t)
-                                and p > 0 and t > 0 and t <= time.time() + 2):
+                                and p > 0 and t > 0 and t <= now + 2):
                             key = self.normalize_symbol(symbol)
                             if not hasattr(self, "last_quote_by_symbol"):
                                 self.last_quote_by_symbol = OrderedDict()
