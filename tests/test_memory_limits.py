@@ -181,6 +181,26 @@ class BoundedMemoryTests(unittest.TestCase):
         self.assertEqual([stamp for stamp, _ in stored], sorted(stamp for stamp, _ in stored))
         self.assertLessEqual(len(client._ticks), client.TICK_BUFFER_MAX_SYMBOLS)
 
+    def test_history_dict_tick_parser_creates_ordered_real_tick_buffer(self):
+        client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
+        client.lock = threading.RLock()
+        client._ticks = OrderedDict()
+        client.history = OrderedDict()
+        client.history_waiters = {}
+        now = int(__import__("time").time())
+        points = [
+            {"asset": "EURUSD", "time": now - 20 + index, "price": 1.08 + index / 100000}
+            for index in range(10)
+        ]
+
+        client._store_history({"asset": "EURUSD", "period": 1, "data": points})
+
+        self.assertIn("EURUSD", client._ticks)
+        stored = list(client._ticks["EURUSD"])
+        self.assertEqual(len(stored), 10)
+        self.assertEqual([stamp for stamp, _ in stored], sorted(stamp for stamp, _ in stored))
+        self.assertAlmostEqual(stored[-1][1], points[-1]["price"])
+
     def test_history_cache_respects_key_and_candle_caps(self):
         client = PocketOptionWebSocketClient.__new__(PocketOptionWebSocketClient)
         client.lock = threading.RLock()
