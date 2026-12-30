@@ -23,10 +23,11 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertEqual(classify_validation(503, {"status": "NO_FRESH_QUOTE"}), "issue")
 
     def test_feed_wait_requires_an_accepted_real_quote(self):
-        self.assertFalse(market_feed_ready(200, {"status": "connected", "marketFeedReady": False, "freshQuoteSymbols": 0}))
+        self.assertFalse(market_feed_ready(200, {"status": "waiting", "marketFeedReady": False, "freshQuoteSymbols": 0}))
+        self.assertTrue(market_feed_ready(200, {"status": "ready", "marketFeedReady": True}))
+        self.assertTrue(market_feed_ready(200, {"status": "ready", "freshQuoteSymbols": 1}))
         self.assertTrue(market_feed_ready(200, {"status": "connected", "marketFeedReady": True}))
-        self.assertTrue(market_feed_ready(200, {"status": "connected", "freshQuoteSymbols": 1}))
-        self.assertFalse(market_feed_ready(503, {"status": "connected", "marketFeedReady": True}))
+        self.assertFalse(market_feed_ready(503, {"status": "ready", "marketFeedReady": True}))
 
     def test_only_transient_http_errors_are_retried(self):
         self.assertTrue(retryable_http_error(503, {"status": "NO_FRESH_QUOTE"}))
