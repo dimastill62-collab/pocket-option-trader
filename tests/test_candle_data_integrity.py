@@ -132,7 +132,7 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
             with patch.object(app_module, "get_client", return_value=client):
                 rows = app_module.get_candles("EURUSD", "10s", 1600, deep=True)
 
-        self.assertEqual(calls, [(1, 24, 35, True)])
+        self.assertEqual(calls, [(1, 270, 35, True)])
         self.assertGreaterEqual(len(rows), 122)
         self.assertTrue(all(row["volume"] == 0 for row in rows))
 
@@ -177,8 +177,8 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
             app_module.get_candles("EURUSD", "15s", 1600, deep=True)
 
         self.assertEqual(calls, [
-            (1, 24, 35, True),
-            (1, 34, 35, True),
+            (1, 270, 35, True),
+            (1, 403, 35, True),
         ])
 
     def test_multi_page_history_is_requested_for_aggregated_validation_timeframes(self):
