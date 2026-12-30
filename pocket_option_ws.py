@@ -24,8 +24,18 @@ HISTORY_PAGE_TARGET_ROWS = 150
 HISTORY_MAX_PAGES = 100
 
 
-def history_page_budget(count):
+def history_page_budget(count, period=60):
     count = max(1, int(count))
+    period = max(1, int(period))
+    if period < 60:
+        # Fast-history tick payloads are folded into roughly 12 minute buckets
+        # per 15-minute request window. Budget pages from the requested minute
+        # coverage instead of pretending each raw tick is a separate candle.
+        estimated_rows_per_page = 12
+        return min(
+            HISTORY_MAX_PAGES,
+            max(1, (count + estimated_rows_per_page - 1) // estimated_rows_per_page + 2),
+        )
     return min(HISTORY_MAX_PAGES, max(1, (count + HISTORY_PAGE_TARGET_ROWS - 1) // HISTORY_PAGE_TARGET_ROWS + 2))
 
 
@@ -989,7 +999,7 @@ class PocketOptionWebSocketClient:
         count = int(count)
         effective_timeout = float(timeout)
         if deep and count > 150:
-            page_budget = history_page_budget(count)
+            page_budget = history_page_budget(count, period)
             effective_timeout = max(effective_timeout, min(105.0, 15.0 + page_budget * 1.5))
         return self._submit(
             self._candles(symbol, period, count, effective_timeout, deep=deep),
@@ -1033,7 +1043,7 @@ class PocketOptionWebSocketClient:
         count = int(count)
         deadline = time.monotonic() + float(timeout)
         page_span_seconds = max(period * 200, 900)
-        max_pages = history_page_budget(count)
+        max_pages = history_page_budget(count, period)
         end_time = (int(time.time()) // period) * period
         collected = {}
         previous_oldest = None
