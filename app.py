@@ -16,6 +16,34 @@ from disk_maintenance import disk_usage_snapshot, maintain_disk
 
 app = Flask(__name__)
 
+_DISK_GUARD_LOCK = threading.Lock()
+_LAST_DISK_GUARD_RUN = 0.0
+
+
+@app.before_request
+def periodic_disk_guard():
+    """Check disk pressure at most once per 5 minutes per process."""
+    global _LAST_DISK_GUARD_RUN
+    now = time.time()
+    if now - _LAST_DISK_GUARD_RUN < 300:
+        return None
+    with _DISK_GUARD_LOCK:
+        if now - _LAST_DISK_GUARD_RUN < 300:
+            return None
+        _LAST_DISK_GUARD_RUN = now
+        try:
+            result = maintain_disk()
+            disk = result["disk"]
+            if disk["warning"]:
+                app.logger.warning(
+                    "Disk usage warning: %.1f%% used; safe temp cleanup removed %s files.",
+                    disk["used_percent"], result["cleanup"]["removed_files"]
+                )
+        except Exception as exc:
+            app.logger.warning("Disk guard failed safely: %s", type(exc).__name__)
+    return None
+
+
 # Pocket Option integration: read-only market data and directional signals only.
 TIMEFRAMES = {
     "3s": 3, "5s": 5, "10s": 10, "15s": 15, "30s": 30,
