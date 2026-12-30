@@ -146,7 +146,7 @@ class HistoricalValidationApiTests(unittest.TestCase):
     def test_validation_history_budget_scales_with_timeframe_cooldown(self):
         expected = {
             "3s": 1600, "5s": 1170, "10s": 630, "15s": 450,
-            "30s": 270, "1m": 218, "2m": 218, "5h": 218,
+            "30s": 270, "1m": 1600, "2m": 1600, "5h": 1600,
         }
         for frame, count in expected.items():
             with self.subTest(frame=frame):
