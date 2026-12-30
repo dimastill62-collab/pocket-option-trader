@@ -607,10 +607,17 @@ class PocketOptionWebSocketClient:
             parsed = [row for row in (self._parse_candle(value) for value in candidates) if row]
             ticks = []
             for value in candidates:
-                if not isinstance(value, (list, tuple)) or len(value) != 2:
-                    continue
                 try:
-                    stamp, price = float(value[0]), float(value[1])
+                    if isinstance(value, dict):
+                        stamp_value = value.get("time", value.get("timestamp"))
+                        price_value = value.get("price")
+                        if stamp_value is None or price_value is None:
+                            continue
+                        stamp, price = float(stamp_value), float(price_value)
+                    elif isinstance(value, (list, tuple)) and len(value) == 2:
+                        stamp, price = float(value[0]), float(value[1])
+                    else:
+                        continue
                     if stamp > 10**12:
                         stamp /= 1000.0
                     # Historical fast-history ticks use the broker's local
