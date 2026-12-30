@@ -950,7 +950,7 @@ def stream_api():
                             chart_rows = sorted(
                                 (normalize_candle(row) for row in rows),
                                 key=lambda row: row["time"]
-                            )[-100:]
+                            )[-240:]
                             chart_payload = {
                                 "symbol": symbol, "interval": interval,
                                 "candles": chart_rows,
@@ -984,7 +984,7 @@ def stream_api():
                 )
                 live_row = rows[-1] if rows else None
                 live_price = latest_quote["price"]
-                chart_rows = rows[-100:]
+                chart_rows = rows[-240:]
 
                 signature = (
                     len(rows),
@@ -1097,7 +1097,7 @@ def analyze_api():
                 "outcomes": OUTCOME_TRACKER.summary(symbol, interval),
             }
         result.update({
-            "symbol": symbol, "interval": interval, "candles": rows[-100:],
+            "symbol": symbol, "interval": interval, "candles": rows[-240:],
             "provider": "Pocket Option WebSocket",
             "assetType": market_info.get("assetType", "OTC"),
             "marketSource": market_info.get("marketSource", "Pocket Option"),
