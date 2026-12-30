@@ -139,13 +139,28 @@ def get_client():
             raise RuntimeError("Подключение Pocket Option не подтверждено: " + str(exc)[:220]) from None
 
 def get_fresh_quote(symbol, max_age=30):
-    """Refresh the selected symbol subscription and return only a fresh broker tick."""
+    """Use the shared live feed first; switch the broker chart only when stale."""
     client = get_client()
-    if hasattr(client, "ticks"):
-        client.ticks(symbol, limit=1)
     if not hasattr(client, "latest_tick"):
         return None
-    return client.latest_tick(symbol, max_age=max_age)
+    # updateStream already carries a multi-asset live feed. Reuse a quote
+    # younger than the scanner's freshness limit instead of needlessly
+    # changing the broker's selected chart on every scan page.
+    quote = client.latest_tick(symbol, max_age=max_age)
+    if quote is not None:
+        return quote
+    if hasattr(client, "ticks"):
+        client.ticks(symbol, limit=1)
+    quote = client.latest_tick(symbol, max_age=max_age)
+    if quote is None and hasattr(client, "ticks_for"):
+        buffered = client.ticks_for(symbol, limit=1)
+        stamp = buffered[-1][0] if buffered else None
+        age = round(max(0.0, time.time() - float(stamp)), 2) if stamp else None
+        app.logger.warning(
+            "PO quote unavailable after subscription: symbol=%s buffered=%s last_age_s=%s",
+            symbol, len(buffered), age
+        )
+    return quote
 
 
 def normalize_assets(raw):
