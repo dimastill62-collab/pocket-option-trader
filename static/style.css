@@ -1431,3 +1431,8 @@ footer{max-width:1500px;margin:0 auto;color:#555}
 .asset-favourite{border:0;background:transparent;color:#66768b;font-size:15px;padding:2px;cursor:pointer}
 .asset-favourite.active{color:#f2c66d}
 @media(max-width:720px){.asset-list{max-height:440px}.asset-row.reference-asset-row{min-height:54px}}
+
+/* Chart navigation: keep the help hint compact without displacing the candle count. */
+.chart-footer .chart-gesture-hint{margin-left:auto;opacity:.72;font-size:7px;letter-spacing:.2px}
+.chart-footer #candleCount{margin-left:0}
+@media(max-width:600px){.chart-footer .chart-gesture-hint{display:none}}
