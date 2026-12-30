@@ -93,6 +93,7 @@ class PocketOptionWebSocketClient:
         # symbols. Per-symbol tick depth remains 5,000; only inactive symbols
         # are evicted when the cache reaches its cap.
         self._ticks = OrderedDict()
+        self._history_time_offsets = OrderedDict()
         self.history = OrderedDict()
         self.history_waiters = {}
         self.request_index = 0
@@ -606,6 +607,52 @@ class PocketOptionWebSocketClient:
         for source_name, candidates in candidate_sets:
             parsed = [row for row in (self._parse_candle(value) for value in candidates) if row]
             ticks = []
+            now = time.time()
+            raw_tick_stamps = []
+            for value in candidates:
+                try:
+                    if isinstance(value, dict):
+                        stamp_value = value.get("time", value.get("timestamp"))
+                        price_value = value.get("price")
+                        if stamp_value is None or price_value is None:
+                            continue
+                        raw_stamp = float(stamp_value)
+                    elif isinstance(value, (list, tuple)) and len(value) == 2:
+                        raw_stamp = float(value[0])
+                    else:
+                        continue
+                    if raw_stamp > 10**12:
+                        raw_stamp /= 1000.0
+                    if math.isfinite(raw_stamp) and raw_stamp > 0:
+                        raw_tick_stamps.append(raw_stamp)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+
+            # Fast-history pages can carry broker-local timestamps (+2h).
+            # Infer that offset once from the newest page and keep it stable
+            # across older pages; choosing the nearest offset per tick makes
+            # pages older than one hour flip back into the future.
+            history_offset = 0.0
+            if symbol and raw_tick_stamps:
+                offsets = getattr(self, "_history_time_offsets", None)
+                if offsets is None:
+                    offsets = OrderedDict()
+                    self._history_time_offsets = offsets
+                with self.lock:
+                    history_offset = offsets.get(symbol)
+                    if history_offset is None:
+                        newest_raw = max(raw_tick_stamps)
+                        history_offset = (
+                            -7200.0
+                            if newest_raw > now + 2 and newest_raw - 7200.0 <= now + 2
+                            else 0.0
+                        )
+                        offsets[symbol] = history_offset
+                    if hasattr(offsets, "move_to_end"):
+                        offsets.move_to_end(symbol)
+                    while len(offsets) > self.MAX_TICK_BUFFER_SYMBOLS:
+                        offsets.popitem(last=False)
+
             for value in candidates:
                 try:
                     if isinstance(value, dict):
@@ -620,13 +667,7 @@ class PocketOptionWebSocketClient:
                         continue
                     if stamp > 10**12:
                         stamp /= 1000.0
-                    # Historical fast-history ticks use the broker's local
-                    # timezone clock in some responses (+/- 2h), just like
-                    # updateStream. Normalize before rejecting future points.
-                    now = time.time()
-                    if math.isfinite(stamp) and stamp > 0:
-                        stamp = min((stamp, stamp + 7200.0, stamp - 7200.0),
-                                    key=lambda candidate: abs(candidate - now))
+                    stamp += history_offset
                     if (not math.isfinite(stamp) or not math.isfinite(price)
                             or stamp <= 0 or stamp > now + 2 or price <= 0):
                         continue
