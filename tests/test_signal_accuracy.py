@@ -219,6 +219,37 @@ class WalkForwardTests(unittest.TestCase):
         walk_forward_validate(rows, signal, min_history=120)
         self.assertTrue(all(length < len(rows) for length in seen_lengths))
 
+    def test_quality_must_be_within_zero_to_one_hundred(self):
+        rows = self.make_rows(240)
+        for score in (-0.1, 100.1):
+            with self.subTest(score=score):
+                result = walk_forward_validate(
+                    rows, lambda prefix, value=score: {
+                        "signal": "BUY", "quality_score": value, "available_factors": 50
+                    }, min_trades=1, min_win_rate=0,
+                )
+                self.assertEqual(result["sample_count"], 0)
+
+    def test_fractional_factor_count_is_rejected_not_truncated(self):
+        rows = self.make_rows(240)
+        result = walk_forward_validate(
+            rows, lambda prefix: {
+                "signal": "BUY", "quality_score": 99, "available_factors": 49.9
+            }, min_trades=1, min_win_rate=0, min_factors=40,
+        )
+        self.assertEqual(result["sample_count"], 0)
+
+    def test_fractional_timestamp_deltas_are_not_rounded_into_valid_candles(self):
+        rows = self.make_rows(240)
+        rows[180]["time"] += 0.5
+        result = walk_forward_validate(
+            rows, lambda prefix: {
+                "signal": "BUY", "quality_score": 99, "available_factors": 50
+            }, min_trades=1, min_win_rate=0,
+        )
+        # The altered timestamp breaks continuity; no synthetic rounded match.
+        self.assertLess(result["sample_count"], 30)
+
 
 if __name__ == "__main__":
     unittest.main()
