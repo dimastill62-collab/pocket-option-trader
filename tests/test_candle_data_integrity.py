@@ -136,6 +136,51 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
         self.assertGreaterEqual(len(rows), 122)
         self.assertTrue(all(row["volume"] == 0 for row in rows))
 
+    def test_short_history_backfill_throttle_is_independent_per_timeframe(self):
+        now = int(time.time())
+        initial_ticks = [
+            (now - 4000 + index * 20, 1.1000 + index / 1000000)
+            for index in range(130)
+        ]
+        # Deliberately only 15 minutes of contiguous real ticks: enough to
+        # prove that both 10s and 15s requests independently attempt backfill,
+        # but not enough to satisfy either 122-candle validation requirement.
+        historical_ticks = [
+            (now - 900 + index, 1.0900 + index / 1000000)
+            for index in range(900)
+        ]
+        calls = []
+
+        class FakeClient:
+            deep_loaded = False
+
+            def ticks(self, symbol, limit=1000):
+                return initial_ticks[-limit:]
+
+            def ticks_for(self, symbol, limit=1000):
+                rows = historical_ticks if self.deep_loaded else initial_ticks
+                return rows[-limit:]
+
+            def candles(self, symbol, period=60, count=240, timeout=25, deep=False):
+                calls.append((period, count, timeout, deep))
+                if period == 1 and deep:
+                    self.deep_loaded = True
+                return []
+
+            def candles_for(self, symbol, period=60, limit=1000):
+                return []
+
+        client = FakeClient()
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]), \\
+             patch.object(app_module, "get_client", return_value=client):
+            app_module.get_candles("EURUSD", "10s", 1600, deep=True)
+            app_module.get_candles("EURUSD", "15s", 1600, deep=True)
+
+        self.assertEqual(calls, [
+            (1, 24, 35, True),
+            (1, 34, 35, True),
+        ])
+
     def test_multi_page_history_is_requested_for_aggregated_validation_timeframes(self):
         frames = ("1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
         for frame in frames:
