@@ -210,7 +210,7 @@ class BoundedMemoryTests(unittest.TestCase):
         client._history_time_offsets = OrderedDict()
         client.history = OrderedDict()
         client.history_waiters = {}
-        expected_end = int(__import__("time").time())
+        expected_end = 1_700_000_000
 
         # Indexed history pages are anchored to their requested UTC end time.
         # The broker encodes this account's historical ticks two hours behind.
