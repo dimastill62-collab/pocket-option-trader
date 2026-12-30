@@ -601,7 +601,10 @@ def get_candles(symbol, interval, count=240, deep=False):
         # If the caller needs analysis history and the current tick window is
         # too short, backfill real broker tick history through paginated 1s
         # history. This is throttled per symbol and never interpolates prices.
-        required_short_bars = min(int(count), 122)
+        # Fetch the full bounded validation window, not merely the 123-candle
+        # minimum. With the 55% chronological OOS split and 60-second cooldown,
+        # a 122-bar cap can never produce the required 30 resolved trades.
+        required_short_bars = min(max(1, int(count)), 1600)
         contiguous_before = contiguous_candle_suffix(result, seconds)
         if deep and len(contiguous_before) < required_short_bars:
             request_deep_history = False
