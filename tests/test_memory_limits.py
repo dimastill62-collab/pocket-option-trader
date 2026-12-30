@@ -10,6 +10,7 @@ class BoundedMemoryTests(unittest.TestCase):
     def setUp(self):
         app_module.CANDLE_CACHE.clear()
         app_module.SHORT_HISTORY_REQUESTS.clear()
+        app_module.SHORT_HISTORY_DEEP_REQUESTS.clear()
 
     def test_candle_cache_is_lru_bounded(self):
         for index in range(app_module.CANDLE_CACHE_MAX_ITEMS + 20):
@@ -35,6 +36,7 @@ class BoundedMemoryTests(unittest.TestCase):
         self.assertEqual(payload["limits"]["candleCacheItems"], 32)
         self.assertEqual(payload["limits"]["tickBufferSymbols"], 12)
         self.assertEqual(payload["limits"]["historyBufferKeys"], 8)
+        self.assertEqual(payload["limits"]["tickPointsPerSymbol"], 8000)
         self.assertNotIn("POCKET_OPTION_SSID", str(payload))
         self.assertNotIn("POCKET_OPTION_UID", str(payload))
 
@@ -112,7 +114,7 @@ class BoundedMemoryTests(unittest.TestCase):
         self.assertIn("NEW", app_module.SHORT_HISTORY_REQUESTS)
 
     def test_websocket_lru_trim_keeps_only_recent_buffers(self):
-        buffers = OrderedDict((("ASSET" + str(i), deque(maxlen=5000))) for i in range(40))
+        buffers = OrderedDict((("ASSET" + str(i), deque(maxlen=PocketOptionWebSocketClient.TICK_BUFFER_MAX_PER_SYMBOL))) for i in range(40))
         _trim_lru(buffers, 32)
         self.assertEqual(len(buffers), 32)
         self.assertNotIn("ASSET0", buffers)
