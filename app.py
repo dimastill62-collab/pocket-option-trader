@@ -1295,7 +1295,7 @@ def scan_api():
             "interval": interval, "freshness_checked": True,
             "offset": offset, "next_offset": offset + len(subset),
             "has_more": offset + len(subset) < len(items),
-            "results": results, "provider": "Pocket Option WebSocket", "marketListSource": "TradingView Forex + Pocket Option OTC"
+            "results": results, "provider": "Pocket Option WebSocket", "marketListSource": "Pocket Option broker asset catalogue"
         })
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 503
