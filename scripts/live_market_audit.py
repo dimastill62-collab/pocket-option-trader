@@ -113,7 +113,7 @@ def choose_samples(symbols):
 
 def main():
     report = {
-        "audit_version": "2.4",
+        "audit_version": "2.5",
         "validation_policy": {
             "max_oos_validation_samples": 240,
             "minimum_resolved_trades": 30,
