@@ -424,10 +424,10 @@ window.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCa
 loadMarkets();
 
 const MODE_COPY={
- scalping:"Скальпинг: быстрый анализ от 5 секунд. Минимальный фильтр качества 50/100 и 20 доступных факторов.",
- trend:"Тренд: поиск устойчивого направления от 5 секунд. Требуется качество 65/100 и минимум 30 доступных факторов.",
- safe:"Безопасный: консервативный фильтр на любом интервале от 5 секунд. Требуется качество 85/100 и минимум 40 факторов; иначе WAIT. Безрисковой торговли не существует.",
- sniper:"Снайпер: точечный анализ от 5 секунд. Требуется качество 92/100 и минимум 40 доступных факторов; иначе WAIT."
+ scalping:"Скальпинг: быстрый анализ от 3 секунд. Минимальный фильтр качества 50/100 и 20 доступных факторов.",
+ trend:"Тренд: поиск устойчивого направления от 3 секунд. Требуется качество 65/100 и минимум 30 доступных факторов.",
+ safe:"Безопасный: консервативный фильтр на любом интервале от 3 секунд. Требуется качество 85/100 и минимум 40 факторов; иначе WAIT. Безрисковой торговли не существует.",
+ sniper:"Снайпер: точечный анализ от 3 секунд. Требуется качество 92/100 и минимум 40 доступных факторов; иначе WAIT."
 };
 let activeMode="scalping";
 function setMode(mode){
@@ -439,7 +439,7 @@ function setMode(mode){
   button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));
  });
  $("modeDescription").textContent=MODE_COPY[mode];
- // Preserve the selected timeframe: every mode supports all intervals from 5s to 5h.
+ // Preserve the selected timeframe: every mode supports all intervals from 3s to 5h.
  if(currentSignal)renderSignal(currentSignal);
  const targets={scalping:"terminal",trend:"terminal",safe:"terminal",sniper:"terminal"};
  const target=$(targets[mode]||"terminal");
