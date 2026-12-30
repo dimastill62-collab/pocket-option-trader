@@ -438,10 +438,17 @@ let scannerRunning=false, scannerOffset=0, scannerTotals={buy:0,sell:0,wait:0,no
 function signalLabel(s){return s==="BUY"?"ВВЕРХ":s==="SELL"?"ВНИЗ":s==="NO_DATA"?"НЕТ ДАННЫХ":"ОЖИДАНИЕ";}
 function signalClass(s){return s==="BUY"?"buy":s==="SELL"?"sell":"wait";}
 function navToView(id){
- const target=$(id);if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
- document.querySelectorAll(".vision-tab").forEach(b=>b.classList.toggle("active",b.dataset.view===id));
+ const target=id==="terminal"?document.querySelector(".workspace"):$(id);
+ if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
+ document.querySelectorAll(".vision-tab,.reference-nav button").forEach(b=>{
+  const active=b.dataset.view===id;
+  b.classList.toggle("active",active);
+  if(b.matches(".vision-tab"))b.setAttribute("aria-current",active?"page":"false");
+ });
 }
-document.querySelectorAll(".vision-tab").forEach(b=>b.addEventListener("click",()=>navToView(b.dataset.view==="validationPanel"?"validationPanel":b.dataset.view)));
+document.querySelectorAll(".vision-tab,.reference-nav button[data-view]").forEach(b=>
+ b.addEventListener("click",()=>navToView(b.dataset.view))
+);
 async function runMtf(){
  if(!selectedSymbol){$("mtfSummary").textContent="Сначала выберите актив.";return;}
  const frames=[...$("mtfFrames").selectedOptions].map(x=>x.value);
@@ -581,5 +588,19 @@ document.querySelectorAll("[data-bot]").forEach(button=>{
   document.getElementById("terminal")?.scrollIntoView({behavior:"smooth",block:"start"});
   document.querySelectorAll("[data-bot]").forEach(item=>item.classList.remove("chosen"));
   button.classList.add("chosen");
+ });
+});
+
+/* Keep the bot chooser and the analysis mode in sync, and make the header nav functional. */
+document.querySelectorAll("[data-bot]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  document.querySelectorAll("[data-bot]").forEach(item=>{
+   const selected=item===button;
+   item.classList.toggle("chosen",selected);
+   item.setAttribute("aria-pressed",String(selected));
+  });
+  const modeButton=document.querySelector('.mode-tab[data-mode="'+button.dataset.bot+'"]');
+  if(modeButton)modeButton.click();
+  navToView("terminal");
  });
 });
