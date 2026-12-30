@@ -97,9 +97,10 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
 
     def test_deep_short_validation_backfills_real_broker_ticks_when_window_is_too_short(self):
         now = int(time.time())
+        # More than 122 raw buckets, but gaps leave a short contiguous suffix.
         initial_ticks = [
-            (now - 1000 + index, 1.1000 + index / 1000000)
-            for index in range(1000)
+            (now - 2600 + index * 20, 1.1000 + index / 1000000)
+            for index in range(130)
         ]
         historical_ticks = [
             (now - 8000 + index, 1.0900 + index / 1000000)
