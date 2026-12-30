@@ -118,8 +118,10 @@ class HistoricalValidationApiTests(unittest.TestCase):
 
     def test_validation_requests_paginated_history_for_aggregated_timeframes(self):
         frames = {
-            "2m": 120, "3m": 180, "10m": 600, "15m": 900,
-            "20m": 1200, "30m": 1800, "1h": 3600,
+            "1m": 60, "2m": 120, "3m": 180, "5m": 300,
+            "10m": 600, "15m": 900, "20m": 1200, "30m": 1800,
+            "1h": 3600, "2h": 7200, "3h": 10800,
+            "4h": 14400, "5h": 18000,
         }
         deterministic = {
             "signal": "BUY", "quality_score": 99,
