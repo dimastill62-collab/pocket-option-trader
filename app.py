@@ -59,7 +59,7 @@ ANALYSIS_MODE_RULES = {
     # These are entry filters, not claims about win probability. Every mode still
     # uses the same causal 50-factor engine and must pass independent OOS validation.
     "scalping": {"quality": 50, "factors": 20, "min_adx": 0, "trend_alignment": False, "max_extension_atr": 2.5},
-    "trend": {"quality": 65, "factors": 30, "min_adx": 18, "trend_alignment": True, "max_extension_atr": 3.0},
+    "trend": {"quality": 65, "factors": 30, "min_adx": 18, "trend_alignment": True, "max_extension_atr": 2.25},
     "safe": {"quality": 85, "factors": 40, "min_adx": 22, "trend_alignment": True, "max_extension_atr": 2.0},
     "sniper": {"quality": 92, "factors": 40, "min_adx": 25, "trend_alignment": True, "max_extension_atr": 1.5},
 }
