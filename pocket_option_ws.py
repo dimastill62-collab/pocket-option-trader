@@ -998,7 +998,7 @@ class PocketOptionWebSocketClient:
     def candles(self, symbol, period=60, count=240, timeout=25, deep=False):
         count = int(count)
         effective_timeout = float(timeout)
-        if deep and count > 150:
+        if deep and count > 0:
             page_budget = history_page_budget(count, period)
             effective_timeout = max(effective_timeout, min(105.0, 15.0 + page_budget * 1.5))
         return self._submit(
@@ -1123,7 +1123,7 @@ class PocketOptionWebSocketClient:
         asset = self.normalize_symbol(symbol)
         period = int(period)
         count = int(count)
-        if deep and count > 150:
+        if deep and count > 0:
             return await self._candles_paginated(asset, period, count, timeout)
 
         now = (int(time.time()) // period) * period
