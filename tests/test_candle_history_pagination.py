@@ -36,8 +36,8 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
         expected_span = 15 * 200
         self.assertEqual(len(anchors), 3)
         self.assertEqual(anchors[0], (first_end, expected_span))
-        self.assertEqual(anchors[1][0], first_end - 149 * 15)
-        self.assertEqual(anchors[2][0], first_end - 298 * 15)
+        self.assertEqual(anchors[1][0], first_end - 148 * 15)
+        self.assertEqual(anchors[2][0], first_end - 296 * 15)
         self.assertEqual(len(rows), 350)
         stamps = [row["time"] for row in rows]
         self.assertEqual(stamps, sorted(set(stamps)))
@@ -73,7 +73,7 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[-1]["time"], 1129)
         self.assertEqual([row["time"] for row in rows], sorted({row["time"] for row in rows}))
 
-    async def test_period_one_tick_history_anchors_at_oldest_minute_candle(self):
+    async def test_period_one_tick_history_overlaps_oldest_minute_candle(self):
         client = object.__new__(PocketOptionWebSocketClient)
         client.is_connected = lambda: True
         anchors = []
@@ -92,14 +92,14 @@ class CandleHistoryPaginationTests(unittest.IsolatedAsyncioTestCase):
 
         client._request_history_page = minute_page
         with patch("pocket_option_ws.time.time", return_value=100000):
-            rows = await client._candles_paginated("EURUSD", 1, 29, 120)
+            rows = await client._candles_paginated("EURUSD", 1, 28, 120)
 
         first_page_end = (100000 // 60) * 60
         self.assertEqual(len(anchors), 2)
         self.assertEqual(anchors[0], (100000, 900))
-        self.assertEqual(anchors[1][0], first_page_end - 14 * 60)
+        self.assertEqual(anchors[1][0], first_page_end - 13 * 60)
         stamps = [row["time"] for row in rows]
-        self.assertEqual(len(stamps), 29)
+        self.assertEqual(len(stamps), 28)
         self.assertEqual(stamps, sorted(set(stamps)))
         self.assertTrue(all(b - a == 60 for a, b in zip(stamps, stamps[1:])))
 
