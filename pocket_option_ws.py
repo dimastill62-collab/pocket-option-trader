@@ -4,6 +4,7 @@ This connector is deliberately DEMO/read-only: no order methods are implemented.
 """
 import asyncio
 import json
+import struct
 import logging
 import math
 import os
@@ -82,6 +83,7 @@ class PocketOptionWebSocketClient:
         self.last_error = None
         self.pending_binary = None
         self.assets = []
+        self.asset_id_to_symbol = {}
         # Retain full-resolution buffers for a bounded set of recently used
         # symbols. Per-symbol tick depth remains 5,000; only inactive symbols
         # are evicted when the cache reaches its cap.
@@ -246,8 +248,8 @@ class PocketOptionWebSocketClient:
                 elif msg.type == aiohttp.WSMsgType.BINARY:
                     self.last_message_at = time.time()
                     pending = self.pending_binary
-                    logger.warning("PO WS received binary attachment: bytes=%s pending_event=%s", len(msg.data), pending.get("event") if pending else "none")
                     if pending is not None:
+                        logger.warning("PO WS received binary attachment: bytes=%s pending_event=%s", len(msg.data), pending.get("event"))
                         try:
                             raw = json.loads(msg.data.decode("utf-8"))
                             pending["parts"].append(raw)
@@ -257,6 +259,39 @@ class PocketOptionWebSocketClient:
                                 await self._event(pending["event"], payload)
                         except (UnicodeDecodeError, ValueError, TypeError):
                             self.pending_binary = None
+                    elif len(msg.data) >= 36:
+                        # Pocket Option sends live prices as raw 39-byte StreamUpdate
+                        # frames, not as Socket.IO JSON updateStream events.
+                        try:
+                            asset_id, price, stamp, volume, change, bid, ask, spread = struct.unpack_from("<IdIfffff", msg.data)
+                            symbol = self.asset_id_to_symbol.get(int(asset_id))
+                            now = time.time()
+                            if stamp:
+                                # Broker timestamps can be offset by two hours. Pick
+                                # the candidate nearest local epoch; never accept stale/future data.
+                                candidates = (float(stamp), float(stamp) + 7200.0, float(stamp) - 7200.0)
+                                stamp = min(candidates, key=lambda value: abs(value - now))
+                            if symbol and math.isfinite(price) and price > 0 and abs(now - stamp) <= 86400:
+                                key = self.normalize_symbol(symbol)
+                                with self.lock:
+                                    buf = self._ticks.get(key)
+                                    if buf is None:
+                                        buf = deque(maxlen=self.TICK_BUFFER_MAX_PER_SYMBOL)
+                                        self._ticks[key] = buf
+                                    buf.append((stamp, price))
+                                    _touch_lru(self._ticks, key)
+                                    _trim_lru(self._ticks, self.TICK_BUFFER_MAX_SYMBOLS)
+                                    self.last_quote_by_symbol[key] = stamp
+                                    _touch_lru(self.last_quote_by_symbol, key)
+                                    _trim_lru(self.last_quote_by_symbol, self.TICK_BUFFER_MAX_SYMBOLS)
+                                    self.last_quote_at = stamp
+                                self.connected = True
+                                self.feed_ready = True
+                        except (struct.error, ValueError, TypeError, OverflowError):
+                            logger.debug("PO raw binary market frame ignored")
+                    elif len(msg.data) == 19:
+                        # Chafor signal/candle-close frame; not a price tick.
+                        logger.debug("PO Chafor binary event received")
                 elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
                     logger.warning("PO WS transport ended: message_type=%s close_code=%s exception_type=%s", msg.type, getattr(self.ws, "close_code", None), type(msg.data).__name__ if msg.type == aiohttp.WSMsgType.ERROR else "none")
                     break
@@ -298,6 +333,21 @@ class PocketOptionWebSocketClient:
                     rows = list(data.values())
             with self.lock:
                 self.assets = rows
+                id_map = {}
+                for item in rows:
+                    try:
+                        if isinstance(item, dict):
+                            asset_id = item.get("id", item.get("asset_id"))
+                            symbol = item.get("symbol") or item.get("asset") or item.get("code") or item.get("ticker") or item.get("name")
+                        elif isinstance(item, (list, tuple)) and len(item) >= 3:
+                            asset_id, symbol = item[0], item[1]
+                        else:
+                            continue
+                        if asset_id is not None and symbol:
+                            id_map[int(asset_id)] = str(symbol)
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                self.asset_id_to_symbol = id_map
             if rows and not self.last_error:
                 self.feed_ready = True
                 self.connected = True
