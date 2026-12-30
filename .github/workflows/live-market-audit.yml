@@ -7,6 +7,8 @@ on:
       - "scripts/live_market_audit.py"
       - "app.py"
       - "pocket_option_ws.py"
+      - "signal_accuracy.py"
+      - "nova_auto_agent.py"
       - ".github/workflows/live-market-audit.yml"
   workflow_dispatch:
 
@@ -15,19 +17,19 @@ permissions:
 
 concurrency:
   group: nova-pocketoption-live-audit
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   live-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Wait for Render auto-deploy to settle
-        run: sleep 75
+        run: sleep 20
       - name: Run read-only Pocket Option audit (Forex + OTC samples × all 18 timeframes)
         env:
           NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
