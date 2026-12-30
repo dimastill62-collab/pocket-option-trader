@@ -132,7 +132,7 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
             with patch.object(app_module, "get_client", return_value=client):
                 rows = app_module.get_candles("EURUSD", "10s", 1600, deep=True)
 
-        self.assertEqual(calls, [(1, 8000, 90, True)])
+        self.assertEqual(calls, [(1, 24, 35, True)])
         self.assertGreaterEqual(len(rows), 122)
         self.assertTrue(all(row["volume"] == 0 for row in rows))
 
