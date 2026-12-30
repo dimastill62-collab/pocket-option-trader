@@ -98,6 +98,12 @@ class PocketOptionWebSocketClient:
         # Pocket Option streams the chart symbol, not arbitrary concurrent
         # scanner symbols. Serialize chart switches and wait for a real tick.
         self._quote_subscription_lock = threading.Lock()
+        # Pocket Option has a chart stream plus a small watchlist stream pool.
+        # Rotate one watchlist subscription with the scanner and track the chart
+        # target explicitly; a historical "subscribed once" cache is not proof
+        # that the broker is still streaming that symbol.
+        self._active_chart_key = None
+        self._watchlist_symbol = None
         self._submit(self._connect(), timeout=35)
 
     def _run_loop(self):
@@ -765,18 +771,40 @@ class PocketOptionWebSocketClient:
     async def _subscribe(self, symbol, period, force=False):
         asset = self.normalize_symbol(symbol)
         key = (asset, int(period))
-        if key in self.subscriptions and not force:
-            _touch_lru(self.subscriptions, key)
-            return
-        # changeSymbol points the broker chart at this asset and starts its
-        # live tick stream. subfor is market-sentiment subscription, not quotes.
-        await self.ws.send_str("42" + json.dumps(
-            ["changeSymbol", {"asset": asset, "period": int(period)}],
-            separators=(",", ":")
-        ))
+        if self.ws is None or self.ws.closed:
+            raise PocketOptionWebSocketError("WebSocket Pocket Option закрыт.")
+
+        # The current Pocket Option SDK initializes a live asset with
+        # subscribeSymbol(asset) AND changeSymbol({asset, period}). The former
+        # is the real-time asset subscription; subfor is only market sentiment.
+        # Keep one rotating watchlist slot so a full-market scan does not exceed
+        # the broker's observed concurrent stream limit.
+        if self._watchlist_symbol != asset:
+            previous_asset = self._watchlist_symbol
+            if previous_asset:
+                await self.ws.send_str("42" + json.dumps(
+                    ["unSubscribeSymbol", previous_asset], separators=(",", ":")
+                ))
+            await self.ws.send_str("42" + json.dumps(
+                ["subscribeSymbol", asset], separators=(",", ":")
+            ))
+            self._watchlist_symbol = asset
+
+        # A cached historical subscription does not mean this is still the
+        # broker's selected chart. Re-point whenever symbol/period changes.
+        if force or self._active_chart_key != key:
+            await self.ws.send_str("42" + json.dumps(
+                ["changeSymbol", {"asset": asset, "period": int(period)}],
+                separators=(",", ":")
+            ))
+            self._active_chart_key = key
+
         previous_request = self.subscription_sent_at.get(key, 0)
         if not previous_request or time.time() - previous_request >= 60:
-            logger.info("PO market subscription requested: symbol=%s period=%s", asset, int(period))
+            logger.info(
+                "PO market subscription requested: symbol=%s period=%s watchlist=%s",
+                asset, int(period), self._watchlist_symbol == asset
+            )
         self.subscriptions.pop(key, None)
         self.subscriptions[key] = None
         _trim_lru(self.subscriptions, 96)
