@@ -87,7 +87,7 @@ def get_client():
         credential = os.environ.get("POCKET_OPTION_SSID", "").strip()
         uid = os.environ.get("POCKET_OPTION_UID", "").strip()
         lang = os.environ.get("POCKET_OPTION_LANG", "ru").strip() or "ru"
-        current_url = os.environ.get("POCKET_OPTION_CURRENT_URL", "cabinet").strip() or "cabinet"
+        current_url = os.environ.get("POCKET_OPTION_CURRENT_URL", "").strip() or None
         ws_url = os.environ.get("POCKET_OPTION_WS_URL", "").strip() or None
         if not credential:
             raise RuntimeError(
