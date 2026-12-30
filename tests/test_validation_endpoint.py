@@ -63,5 +63,27 @@ class ValidationEndpointTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
 
 
+class AnalysisModeGateTests(unittest.TestCase):
+    def test_scanner_mode_gate_keeps_or_blocks_signal_by_mode(self):
+        candidate = {
+            "signal": "BUY", "quality_score": 80, "strength": 80,
+            "available_factors": 42, "reasons": ["base consensus"],
+        }
+        scalping = app_module.apply_analysis_mode(candidate, "scalping")
+        trend = app_module.apply_analysis_mode(candidate, "trend")
+        safe = app_module.apply_analysis_mode(candidate, "safe")
+        sniper = app_module.apply_analysis_mode(candidate, "sniper")
+        self.assertEqual(scalping["signal"], "BUY")
+        self.assertEqual(trend["signal"], "BUY")
+        self.assertEqual(safe["signal"], "WAIT")
+        self.assertEqual(sniper["signal"], "WAIT")
+        self.assertIn("Фильтр режима safe", safe["mode_guard_reason"])
+        self.assertEqual(candidate["signal"], "BUY")
+
+    def test_scanner_mode_gate_rejects_unknown_mode(self):
+        with self.assertRaises(ValueError):
+            app_module.apply_analysis_mode({"signal": "BUY"}, "turbo")
+
+
 if __name__ == "__main__":
     unittest.main()
