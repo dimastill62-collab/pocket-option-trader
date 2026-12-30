@@ -13,6 +13,7 @@ class WebSocketReconnectTests(unittest.IsolatedAsyncioTestCase):
         client.authenticated = False
         client.catalog_ready = False
         client.feed_ready = False
+        client.last_error = "Pocket Option Socket.IO DISCONNECT (41)."
         client.ws = None
         client.session = None
         client.pending_binary = None
@@ -25,6 +26,7 @@ class WebSocketReconnectTests(unittest.IsolatedAsyncioTestCase):
         client = self.make_client()
 
         async def connect():
+            self.assertIsNone(client.last_error)
             client.connected = True
             client.authenticated = True
             client.catalog_ready = True
