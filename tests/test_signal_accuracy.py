@@ -100,8 +100,9 @@ class WalkForwardTests(unittest.TestCase):
         self.assertGreaterEqual(result["sampling_step_bars"], result["cooldown_bars"])
         self.assertEqual(result["validation_bars"], int(len(rows) - max(119, int(len(rows) * 0.55)) - 1))
 
-    def test_validation_supports_all_seventeen_project_timeframes(self):
-        self.assertEqual(len(TIMEFRAME_SECONDS), 17)
+    def test_validation_supports_all_eighteen_project_timeframes(self):
+        self.assertEqual(len(TIMEFRAME_SECONDS), 18)
+        self.assertEqual(TIMEFRAME_SECONDS["3s"], 3)
         self.assertEqual(TIMEFRAME_SECONDS["5s"], 5)
         self.assertEqual(TIMEFRAME_SECONDS["5h"], 18000)
 
