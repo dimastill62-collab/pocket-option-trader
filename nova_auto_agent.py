@@ -400,12 +400,27 @@ class DemoAutoAgent:
             volume_votes = [None] * 8
 
         # Trend structure / price action.
-        high52, low52 = rolling_high(highs, 52), rolling_low(lows, 52)
-        tenkan = (rolling_high(highs, 9) + rolling_low(lows, 9)) / 2.0
-        kijun = (rolling_high(highs, 26) + rolling_low(lows, 26)) / 2.0
-        span_a = (tenkan + kijun) / 2.0
-        span_b = (high52 + low52) / 2.0
-        cloud_top, cloud_bottom = max(span_a, span_b), min(span_a, span_b)
+        # Compare price with the cloud aligned to the current candle: Senkou
+        # spans plotted at candle t were calculated 26 candles earlier.
+        # Using today's Tenkan/Kijun values directly would compare price with
+        # the projected future cloud instead of the cloud visible at t.
+        ichimoku_vote = 0
+        cloud_source_index = n - 27
+        if cloud_source_index >= 51:
+            tenkan_high = max(highs[cloud_source_index - 8:cloud_source_index + 1])
+            tenkan_low = min(lows[cloud_source_index - 8:cloud_source_index + 1])
+            kijun_high = max(highs[cloud_source_index - 25:cloud_source_index + 1])
+            kijun_low = min(lows[cloud_source_index - 25:cloud_source_index + 1])
+            span_b_high = max(highs[cloud_source_index - 51:cloud_source_index + 1])
+            span_b_low = min(lows[cloud_source_index - 51:cloud_source_index + 1])
+            span_a = ((tenkan_high + tenkan_low) / 2.0 +
+                      (kijun_high + kijun_low) / 2.0) / 2.0
+            span_b = (span_b_high + span_b_low) / 2.0
+            cloud_top, cloud_bottom = max(span_a, span_b), min(span_a, span_b)
+            if closes[-1] > cloud_top and tenkan_high + tenkan_low > kijun_high + kijun_low:
+                ichimoku_vote = 1
+            elif closes[-1] < cloud_bottom and tenkan_high + tenkan_low < kijun_high + kijun_low:
+                ichimoku_vote = -1
 
         # Parabolic SAR with standard 0.02 step / 0.20 maximum acceleration.
         bull = closes[1] >= closes[0]
@@ -509,8 +524,7 @@ class DemoAutoAgent:
             direction(macd_hist[-1], 0.0),                                 # 8 MACD
             direction(pdi, mdi) if adx >= 18.0 else 0,                    # 9 ADX / DI
             direction(aroon_up, aroon_down),                              # 10 Aroon
-            1 if closes[-1] > cloud_top and tenkan > kijun else
-                -1 if closes[-1] < cloud_bottom and tenkan < kijun else 0, # 11 Ichimoku
+            ichimoku_vote,                                                # 11 Ichimoku (26-bar displacement)
             psar_vote,                                                     # 12 Parabolic SAR
             direction(rsi14, 50.0) if 30.0 < rsi14 < 70.0 else 0,        # 13 RSI
             direction(stoch_k, stoch_d),                                   # 14 Stochastic
@@ -545,7 +559,7 @@ class DemoAutoAgent:
             1 if bullish_fvg else -1 if bearish_fvg else 0,                # 50 Fair Value Gap
         ]
 
-        factor_names = ["SMA (20/50)","EMA (9/21)","WMA (20/50)","Hull Moving Average","VWMA","DEMA","TEMA","MACD histogram","ADX / DI","Aroon","Ichimoku Cloud","Parabolic SAR","RSI (14)","Stochastic","Stochastic RSI","CCI","Williams %R","ROC (10)","Momentum (10)","MFI","Ultimate Oscillator","TRIX","PPO","Awesome Oscillator","Bollinger %B","ATR impulse","Keltner Channel","Donchian Channel","StdDev expansion","Chaikin Volatility","Historical Volatility","Bollinger Bandwidth","OBV","VWAP","Accumulation / Distribution","Chaikin Money Flow","Force Index","Ease of Movement","Volume Oscillator","Volume ROC","Fibonacci 61.8%","Pivot Points","Support / Resistance","Fractals","ZigZag","Supertrend","Heikin-Ashi","Engulfing","Pin Bar","Fair Value Gap"]
+        factor_names = ["SMA (20/50)","EMA (9/21)","WMA (20/50)","Hull Moving Average","VWMA","DEMA","TEMA","MACD histogram","ADX / DI","Aroon","Ichimoku Cloud (displaced)","Parabolic SAR","RSI (14)","Stochastic","Stochastic RSI","CCI","Williams %R","ROC (10)","Momentum (10)","MFI","Ultimate Oscillator","TRIX","PPO","Awesome Oscillator","Bollinger %B","ATR impulse","Keltner Channel","Donchian Channel","StdDev expansion","Chaikin Volatility","Historical Volatility","Bollinger Bandwidth","OBV","VWAP","Accumulation / Distribution","Chaikin Money Flow","Force Index","Ease of Movement","Volume Oscillator","Volume ROC","Fibonacci 61.8%","Pivot Points","Support / Resistance","Fractals","ZigZag swing proxy","Supertrend","Heikin-Ashi","Engulfing","Pin Bar","Fair Value Gap"]
         factor_details = [
             {"id": index + 1, "name": name,
              "vote": "BUY" if vote == 1 else "SELL" if vote == -1 else "NEUTRAL" if vote == 0 else "UNAVAILABLE"}
