@@ -115,6 +115,15 @@ class AnalysisModeGateTests(unittest.TestCase):
         self.assertIn("Фильтр режима safe", safe["mode_guard_reason"])
         self.assertEqual(candidate["signal"], "BUY")
 
+    def test_explicit_zero_quality_does_not_fall_back_to_strength(self):
+        candidate = {
+            "signal": "BUY", "quality_score": 0, "strength": 99,
+            "available_factors": 50, "reasons": [],
+        }
+        result = app_module.apply_analysis_mode(candidate, "scalping")
+        self.assertEqual(result["signal"], "WAIT")
+        self.assertIn("качество 0/100", result["mode_guard_reason"])
+
     def test_scanner_mode_gate_rejects_unknown_mode(self):
         with self.assertRaises(ValueError):
             app_module.apply_analysis_mode({"signal": "BUY"}, "turbo")
