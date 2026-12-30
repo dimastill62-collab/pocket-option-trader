@@ -711,10 +711,13 @@ class PocketOptionWebSocketClient:
             for row in parsed:
                 by_timestamp[row["time"]] = row
         candles = sorted(by_timestamp.values(), key=lambda row: row["time"])
+        tick_stamps = [stamp for stamp, _ in ticks]
+        unique_tick_times = len({int(round(stamp * 1000.0)) for stamp in tick_stamps})
+        tick_span_seconds = max(tick_stamps) - min(tick_stamps) if len(tick_stamps) > 1 else 0.0
         logger.warning(
-            "PO history decoded: type=%s keys_or_shape=%s parsed_by_source=%s parsed_unique=%s tick_points=%s index=%s symbol=%s period=%s",
+            "PO history decoded: type=%s keys_or_shape=%s parsed_by_source=%s parsed_unique=%s tick_points=%s unique_tick_times=%s tick_span_seconds=%.1f index=%s symbol=%s period=%s",
             type(data).__name__, shape, parsed_counts, len(candles), tick_count,
-            idx, str(symbol)[:40], period
+            unique_tick_times, tick_span_seconds, idx, str(symbol)[:40], period
         )
         if not candles:
             logger.warning("PO history sample structure: %s", sample_shapes)
