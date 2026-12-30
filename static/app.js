@@ -611,34 +611,57 @@ function setAssetFilter(kind,value){
 document.querySelectorAll(".asset-filter").forEach(b=>b.addEventListener("click",()=>setAssetFilter("market",b.dataset.market)));
 document.querySelectorAll(".asset-category").forEach(b=>b.addEventListener("click",()=>setAssetFilter("category",b.dataset.category)));
 const originalRenderAssets=renderAssets;
+function assetBadge(x){
+ const type=String(x.assetType||"").toUpperCase();
+ if(type==="OTC")return "OTC";
+ if(type==="FOREX")return "FX";
+ if(type==="CRYPTO")return "CRYPTO";
+ if(type==="INDICES")return "INDEX";
+ if(type==="COMMODITIES")return "COMMODITY";
+ return type==="STOCKS"?"STOCK":"MARKET";
+}
+function assetIcon(x){
+ const t=(String(x.symbol||"")+" "+String(x.name||"")).toUpperCase();
+ if(/BTC|BITCOIN/.test(t))return "₿";
+ if(/ETH|ETHEREUM/.test(t))return "◆";
+ if(/GOLD|XAU/.test(t))return "🟡";
+ if(/SILVER|XAG/.test(t))return "⚪";
+ if(/OIL|WTI|BRENT/.test(t))return "🛢️";
+ if(/AAPL|APPLE/.test(t))return "◉";
+ if(/TSLA|TESLA/.test(t))return "⚡";
+ if(/EUR|USD|GBP|JPY|CHF|AUD|CAD|NZD/.test(t))return "🌐";
+ return "◈";
+}
 renderAssets=function(){
  renderQuickAssets();
  const refSelect=$("referenceAsset");
  if(refSelect){
-  const current=selectedSymbol;
-  refSelect.innerHTML="";
-  assets.forEach(x=>{
-   const option=document.createElement("option");
-   option.value=x.symbol;
-   option.textContent=x.name+" · "+x.symbol+(x.assetType==="OTC"?" OTC":"");
-   refSelect.appendChild(option);
-  });
+  const current=selectedSymbol;refSelect.innerHTML="";
+  assets.forEach(x=>{const option=document.createElement("option");option.value=x.symbol;option.textContent=x.name+" · "+x.symbol+(x.assetType==="OTC"?" OTC":"");refSelect.appendChild(option)});
   refSelect.value=current;
  }
  const q=$("assetSearch").value.trim().toLowerCase();
- const filtered=assets.filter(x=>assetMatchesMarket(x)&&assetMatchesCategory(x)&&(x.name+" "+x.symbol).toLowerCase().includes(q));
+ const filtered=assets.filter(x=>assetMatchesMarket(x)&&assetMatchesCategory(x)&&(x.name+" "+x.symbol+" "+x.assetType).toLowerCase().includes(q));
  $("visibleCount").textContent=filtered.length+" / "+assets.length;
  $("assetList").innerHTML="";
  if(!filtered.length){$("assetList").innerHTML='<div class="list-placeholder">Нет инструментов в этой категории.</div>';return;}
  filtered.forEach(x=>{
-  const row=document.createElement("div");row.className="asset-row"+(x.symbol===selectedSymbol?" selected":"");
-  const name=document.createElement("div"),strong=document.createElement("strong"),sub=document.createElement("small");
-  strong.textContent=x.name;sub.textContent=x.symbol;name.append(strong,sub);
-  const type=document.createElement("span");type.className="asset-type";type.textContent=x.assetType||"FOREX";
-  const status=document.createElement("span");status.className="asset-status";status.textContent="● LISTED";
-  const star=document.createElement("button");star.type="button";star.className="asset-favourite"+(favouriteSymbols.has(x.symbol)?" active":"");star.textContent=favouriteSymbols.has(x.symbol)?"★":"☆";star.title=favouriteSymbols.has(x.symbol)?"Убрать из избранного":"Добавить в избранное";star.setAttribute("aria-label",star.title);
+  const row=document.createElement("div");row.className="asset-row reference-asset-row"+(x.symbol===selectedSymbol?" selected":"");
+  const identity=document.createElement("div");identity.className="asset-identity";
+  const icon=document.createElement("span");icon.className="asset-flag";icon.textContent=assetIcon(x);
+  const name=document.createElement("div");name.className="asset-name-wrap";
+  const strong=document.createElement("strong");strong.textContent=x.name;
+  const sub=document.createElement("small");sub.textContent=x.symbol;
+  const badge=document.createElement("em");badge.className="asset-mini-badge";badge.textContent=assetBadge(x);
+  name.append(strong,sub);identity.append(icon,name,badge);
+  const payout=document.createElement("span");payout.className="asset-payout";
+  payout.textContent=x.payout===null||x.payout===undefined?"—":String(x.payout)+"%";
+  const market=document.createElement("span");market.className="asset-status";
+  market.textContent=x.assetType==="OTC"?"OTC":"BROKER";
+  const star=document.createElement("button");star.type="button";star.className="asset-favourite"+(favouriteSymbols.has(x.symbol)?" active":"");
+  star.textContent=favouriteSymbols.has(x.symbol)?"★":"☆";star.title=favouriteSymbols.has(x.symbol)?"Убрать из избранного":"Добавить в избранное";star.setAttribute("aria-label",star.title);
   star.addEventListener("click",e=>{e.stopPropagation();if(favouriteSymbols.has(x.symbol))favouriteSymbols.delete(x.symbol);else favouriteSymbols.add(x.symbol);saveFavourites();renderAssets();});
-  row.append(name,type,status,star);
+  row.append(identity,payout,market,star);
   row.addEventListener("click",()=>selectAsset(x.symbol));
   $("assetList").appendChild(row);
  });
