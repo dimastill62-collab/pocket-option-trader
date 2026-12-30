@@ -254,6 +254,23 @@ function renderSignalOutcomes(o){
  counts.textContent=String(o?.wins??0)+" / "+String(o?.losses??0)+" / "+String(o?.flats??0)+" / "+String(o?.gaps??0);
  pending.textContent=String(o?.pending??0);
 }
+function updateSniperEntryTimer(){
+ const value=$("sniperEntryTimer"),hint=$("sniperEntryHint"),box=$("sniperEntryBox");
+ if(!value||!hint||!box)return;
+ const d=currentSignal;
+ if(activeMode!=="sniper"){value.textContent="—";hint.textContent="Выберите режим «Снайпер»";box.classList.remove("ready");box.classList.add("wait");return;}
+ if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason){value.textContent="—";hint.textContent="Нет подтверждённого сигнала · WAIT";box.classList.remove("ready");box.classList.add("wait");return;}
+ const quoteTs=Number(d.quoteTimestamp||0),now=Date.now()/1000;
+ if(!quoteTs||now-quoteTs>30||quoteTs-now>5){value.textContent="—";hint.textContent="Котировка устарела · ждём свежий тик";box.classList.remove("ready");box.classList.add("wait");return;}
+ const raw=$("interval")?.value||"1m";
+ const match=raw.match(/^(\\d+)(s|m|h)$/);
+ if(!match){value.textContent="—";hint.textContent="Не удалось определить таймфрейм";return;}
+ const amount=Number(match[1]),unit=match[2],seconds=amount*(unit==="s"?1:unit==="m"?60:3600);
+ const remaining=Math.max(0,Math.ceil((Math.floor(now/seconds)+1)*seconds-now));
+ value.textContent=remaining+" сек";
+ hint.textContent="Ориентир до открытия следующей свечи · "+d.signal+"; дождитесь повторного подтверждения";
+ box.classList.add("ready");box.classList.remove("wait");
+}
 function renderSignal(d){
  d={...d};
  if(d._unfilteredSignal)d.signal=d._unfilteredSignal;
@@ -297,7 +314,7 @@ function renderSignal(d){
 
  $("confidenceBar").style.width=(d.strength??0)+"%";
 
- $("chartEmpty").hidden=true;drawChart(lastCandles);
+ $("chartEmpty").hidden=true;drawChart(lastCandles);updateSniperEntryTimer();
 }
 async function loadDashboard(){
  if(!selectedSymbol)return;
@@ -399,6 +416,7 @@ let activeMode="scalping";
 function setMode(mode){
  if(!MODE_COPY[mode])return;
  activeMode=mode;document.body.dataset.mode=mode;
+ updateSniperEntryTimer();
  document.querySelectorAll(".mode-tab").forEach(button=>{
   const active=button.dataset.mode===mode;
   button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));
@@ -604,3 +622,5 @@ document.querySelectorAll("[data-bot]").forEach(button=>{
   navToView("terminal");
  });
 });
+
+setInterval(updateSniperEntryTimer,250);
