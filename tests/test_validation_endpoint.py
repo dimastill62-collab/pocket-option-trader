@@ -20,7 +20,7 @@ class ValidationEndpointTests(unittest.TestCase):
     def test_validate_returns_all_four_modes_with_out_of_sample_results(self):
         rows = self.make_rows()
         fake_analysis = {
-            "signal": "BUY", "quality_score": 99, "available_factors": 50,
+            "signal": "BUY", "quality_score": 99, "available_factors": 50, "adx": 30, "extension_atr": 0.5, "trendState": "UP",
             "buy_votes": 40, "sell_votes": 0, "price": rows[-1]["close"],
         }
         with patch.object(app_module, "markets", return_value=[{
@@ -102,7 +102,8 @@ class AnalysisModeGateTests(unittest.TestCase):
     def test_scanner_mode_gate_keeps_or_blocks_signal_by_mode(self):
         candidate = {
             "signal": "BUY", "quality_score": 80, "strength": 80,
-            "available_factors": 42, "reasons": ["base consensus"],
+            "available_factors": 42, "adx": 30, "extension_atr": 0.5, "trendState": "UP",
+            "reasons": ["base consensus"],
         }
         scalping = app_module.apply_analysis_mode(candidate, "scalping")
         trend = app_module.apply_analysis_mode(candidate, "trend")
@@ -118,7 +119,7 @@ class AnalysisModeGateTests(unittest.TestCase):
     def test_explicit_zero_quality_does_not_fall_back_to_strength(self):
         candidate = {
             "signal": "BUY", "quality_score": 0, "strength": 99,
-            "available_factors": 50, "reasons": [],
+            "available_factors": 50, "adx": 30, "extension_atr": 0.5, "trendState": "UP", "reasons": [],
         }
         result = app_module.apply_analysis_mode(candidate, "scalping")
         self.assertEqual(result["signal"], "WAIT")
