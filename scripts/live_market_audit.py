@@ -82,6 +82,7 @@ def choose_samples(symbols):
 
 def main():
     report = {
+        "audit_version": "2.1",
         "started_at": datetime.now(timezone.utc).isoformat(),
         "base_url": BASE_URL,
         "mode": "read-only; no orders placed",
