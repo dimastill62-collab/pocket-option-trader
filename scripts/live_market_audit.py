@@ -26,6 +26,19 @@ INTERVALS = (
 )
 REQUEST_TIMEOUT = 180
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
+HISTORY_GAP_STATUSES = {"INSUFFICIENT_HISTORY", "STALE_HISTORY"}
+
+
+def classify_validation(http_status, payload):
+    """Separate unavailable historical coverage from actual API/data failures."""
+    if http_status != 200 or not isinstance(payload, dict):
+        return "issue"
+    status = payload.get("status")
+    if status == "COMPLETE":
+        return "complete"
+    if status in HISTORY_GAP_STATUSES:
+        return "history_gap"
+    return "issue"
 
 
 def get_json(path, timeout=REQUEST_TIMEOUT):
@@ -78,6 +91,7 @@ def main():
         "sample_assets": [],
         "validations": [],
         "issues": [],
+        "history_gaps": [],
         "performance_gate_misses": [],
     }
 
@@ -156,11 +170,21 @@ def main():
             report["validations"].append(row)
             completed += 1
 
-            if code != 200 or row["status"] != "COMPLETE":
+            classification = classify_validation(code, payload)
+            if classification == "issue":
                 report["issues"].append(
                     symbol + " " + interval + ": validation status " +
                     str(row["status"]) + " (HTTP " + str(code) + ")."
                 )
+            elif classification == "history_gap":
+                report["history_gaps"].append({
+                    "symbol": symbol,
+                    "interval": interval,
+                    "status": row["status"],
+                    "closed_candles": row["closed_candles"],
+                    "required_candles": payload.get("requiredCandles"),
+                    "message": payload.get("message"),
+                })
             for mode_name in ("scalping", "trend", "safe", "sniper"):
                 mode = modes.get(mode_name, {})
                 mode_status = mode.get("status", "MISSING")
@@ -197,6 +221,7 @@ def main():
         "AUDIT_SUMMARY " + json.dumps({
             "validations": len(report["validations"]),
             "runtime_issues": len(report["issues"]),
+            "historical_coverage_gaps": len(report["history_gaps"]),
             "performance_gate_misses": len(report["performance_gate_misses"]),
         }, ensure_ascii=False),
         flush=True,
