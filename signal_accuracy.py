@@ -43,9 +43,9 @@ def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
     try:
         segment_start = index
         while segment_start > 0:
-            current_time = int(float(rows[segment_start]["time"]))
-            previous_time = int(float(rows[segment_start - 1]["time"]))
-            if current_time - previous_time != timeframe_seconds:
+            current_time = float(rows[segment_start]["time"])
+            previous_time = float(rows[segment_start - 1]["time"])
+            if not math.isclose(current_time - previous_time, timeframe_seconds, rel_tol=0.0, abs_tol=1e-3):
                 break
             segment_start -= 1
         prefix = rows[segment_start:index + 1]
@@ -54,18 +54,21 @@ def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
         decision = signal_fn(prefix) or {}
         side = str(decision.get("signal", "WAIT")).upper()
         score = float(decision.get("quality_score") or 0)
-        factors = int(decision.get("available_factors") or 0)
-        # NaN bypasses ordinary less-than comparisons, and infinity can make a
-        # malformed signal appear to satisfy any quality threshold. Reject both.
-        # The engine has exactly 50 factors; out-of-range counts are invalid too.
+        raw_factors = decision.get("available_factors", 0)
+        factors = float(raw_factors or 0)
+        # Reject non-finite/out-of-range scores and non-integral factor counts.
+        # A fractional count must not be silently truncated into a valid gate.
         if (side not in ("BUY", "SELL") or not math.isfinite(score) or
-                score < min_score or factors < min_factors or
-                factors < 0 or factors > 50):
+                score < 0 or score > 100 or score < min_score or
+                not math.isfinite(factors) or not factors.is_integer() or
+                factors < min_factors or factors < 0 or factors > 50):
             return None
         if required_side and side != str(required_side).upper():
             return None
         decision_candle, expiry_candle = rows[index], rows[index + 1]
-        if int(float(expiry_candle["time"])) - int(float(decision_candle["time"])) != timeframe_seconds:
+        if not math.isclose(
+                float(expiry_candle["time"]) - float(decision_candle["time"]),
+                timeframe_seconds, rel_tol=0.0, abs_tol=1e-3):
             return None
         entry = float(expiry_candle["open"])
         exit_price = float(expiry_candle["close"])
@@ -121,7 +124,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
             empty["status"] = "INVALID_DATA"
             empty["data_error"] = "Malformed or non-finite OHLC candle."
             return empty
-        stamp = int(float(row["time"]))
+        stamp = float(row["time"])
         if previous_stamp is not None and stamp <= previous_stamp:
             empty["status"] = "INVALID_DATA"
             empty["data_error"] = "Candles are not strictly chronological and unique."
