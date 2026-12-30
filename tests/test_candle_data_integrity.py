@@ -94,5 +94,37 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
                 app_module.get_candles("EURUSD", "5s", 240)
 
 
+    def test_multi_page_history_is_requested_for_aggregated_validation_timeframes(self):
+        frames = ("2m", "3m", "10m", "15m", "20m", "30m", "1h")
+        for frame in frames:
+            with self.subTest(frame=frame):
+                app_module.CANDLE_CACHE.clear()
+                calls = []
+
+                class FakeClient:
+                    def candles(self, symbol, period=60, count=240, timeout=25, deep=False):
+                        calls.append((period, count, deep))
+                        # The broker's ordinary history response is limited to
+                        # 150 candles. Paginated requests return the requested
+                        # real history window in this deterministic test double.
+                        returned = count if deep else min(count, 150)
+                        end = int(time.time()) // period * period
+                        return [{
+                            "time": end - (returned - index) * period,
+                            "open": 1.1000, "high": 1.1010,
+                            "low": 1.0990, "close": 1.1005,
+                            "volume": 0,
+                        } for index in range(returned)]
+
+                with patch.object(
+                    app_module, "markets", return_value=[{"symbol": "EURUSD"}]
+                ), patch.object(app_module, "get_client", return_value=FakeClient()):
+                    rows = app_module.get_candles("EURUSD", frame, 240)
+
+                self.assertTrue(calls)
+                self.assertTrue(calls[0][2], frame + " must request paginated history")
+                self.assertGreaterEqual(len(rows), 30, frame)
+
+
 if __name__ == "__main__":
     unittest.main()
