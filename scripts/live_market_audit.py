@@ -29,25 +29,31 @@ REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 
 
 def get_json(path, timeout=REQUEST_TIMEOUT):
-    request = urllib.request.Request(
-        BASE_URL + path,
-        headers={
-            "Accept": "application/json",
-            "User-Agent": "NOVA-PocketOption-Live-Audit/2.0",
-        },
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-            return response.status, payload
-    except urllib.error.HTTPError as exc:
+    for attempt in range(2):
+        request = urllib.request.Request(
+            BASE_URL + path,
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "NOVA-PocketOption-Live-Audit/2.0",
+            },
+        )
         try:
-            payload = json.loads(exc.read().decode("utf-8"))
-        except Exception:
-            payload = {"error": "HTTP " + str(exc.code)}
-        return exc.code, payload
-    except Exception as exc:
-        return 0, {"error": type(exc).__name__ + ": " + str(exc)[:240]}
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+                return response.status, payload
+        except urllib.error.HTTPError as exc:
+            try:
+                payload = json.loads(exc.read().decode("utf-8"))
+            except Exception:
+                payload = {"error": "HTTP " + str(exc.code)}
+            if exc.code in (502, 503, 504) and attempt == 0:
+                print("RETRY transient HTTP " + str(exc.code) + " for " + path, flush=True)
+                time.sleep(3)
+                continue
+            return exc.code, payload
+        except Exception as exc:
+            return 0, {"error": type(exc).__name__ + ": " + str(exc)[:240]}
+    return 0, {"error": "Request failed after retry"}
 
 
 def choose_samples(symbols):
