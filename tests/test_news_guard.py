@@ -139,5 +139,49 @@ class NewsGuardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
 
 
+class QuoteFreshnessGuardTests(unittest.TestCase):
+    class FakeClient:
+        def __init__(self, quote):
+            self.quote = quote
+            self.refreshes = 0
+
+        def latest_tick(self, symbol, max_age=30):
+            return dict(self.quote) if self.quote is not None else None
+
+        def ticks(self, symbol, limit=1):
+            self.refreshes += 1
+            return []
+
+    def test_server_boundary_accepts_only_fresh_finite_positive_quotes(self):
+        now = 2_000_000_000
+        cases = [
+            ({"time": now - 3, "price": 1.1}, True),
+            ({"time": now + 3, "price": 1.1}, False),
+            ({"time": now - 31, "price": 1.1}, False),
+            ({"time": now, "price": float("nan")}, False),
+            ({"time": now, "price": -1}, False),
+            ({"time": float("inf"), "price": 1.1}, False),
+        ]
+        for quote, expected in cases:
+            with self.subTest(quote=quote):
+                client = self.FakeClient(quote)
+                with patch.object(app_module, "get_client", return_value=client), \\
+                     patch.object(app_module.time, "time", return_value=now):
+                    result = app_module.get_fresh_quote("EURUSD", max_age=30)
+                self.assertEqual(result is not None, expected)
+                if expected:
+                    self.assertEqual(result["ageSeconds"], 3.0)
+                    self.assertFalse(result["stale"])
+
+    def test_invalid_first_quote_is_refreshed_but_never_returned(self):
+        now = 2_000_000_000
+        client = self.FakeClient({"time": now + 10, "price": 1.1})
+        with patch.object(app_module, "get_client", return_value=client), \\
+             patch.object(app_module.time, "time", return_value=now):
+            result = app_module.get_fresh_quote("EURUSD", max_age=30)
+        self.assertIsNone(result)
+        self.assertEqual(client.refreshes, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
