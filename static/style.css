@@ -1881,3 +1881,8 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .sniper-entry-box.ready span{color:#b9f1ce;font-size:10px;font-weight:800;letter-spacing:.65px}
 .sniper-entry-box.ready small{color:#c3d6ca}
 .sniper-entry-box.ready strong{color:#d8ffe5}
+
+/* Sniper entry: distinguish live observation from a short-lived confirmed reversal. */
+.sniper-entry-box.wait{border-color:#6a5732;background:linear-gradient(110deg,#201d17,#191d27);opacity:1}
+.sniper-entry-box.ready{border-color:#35d69a;background:linear-gradient(110deg,#10271f,#15252b);box-shadow:0 0 22px rgba(53,214,154,.12)}
+.sniper-entry-box.ready strong,.sniper-entry-box.ready #sniperEntryAction{color:#8df0c4}
