@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from flask import Flask, jsonify, render_template, request, Response
 
 from signal_outcomes import SignalOutcomeTracker
-from signal_accuracy import walk_forward_validate
+from signal_accuracy import walk_forward_validate, attach_payout_metrics
 from disk_maintenance import disk_usage_snapshot, maintain_disk
 
 app = Flask(__name__)
@@ -1335,6 +1335,14 @@ def validate_api():
                 closed, mode_signal, min_history=120, min_trades=30,
                 min_win_rate=85.0, min_score=0, min_factors=0, timeframe=interval,
             )
+        try:
+            broker_payout = get_client().payout(symbol)
+        except Exception:
+            broker_payout = None
+        modes = {
+            mode: attach_payout_metrics(result, broker_payout)
+            for mode, result in modes.items()
+        }
         return jsonify({
             "status": "COMPLETE" if all(x["status"] in ("PASS", "WEAK", "INSUFFICIENT_SAMPLE") for x in modes.values()) else "INVALID_DATA",
             "symbol": symbol, "assetType": market_info.get("assetType"),
@@ -1344,7 +1352,7 @@ def validate_api():
             "closedCandles": len(closed), "lastCandleAgeSeconds": round(last_age),
             "analysisPrefixesCalculated": len(signal_cache),
             "modeRules": mode_rules, "modes": modes,
-            "note": "Историческая проверка, не гарантия будущего результата. Вход — OPEN следующей непрерывной брокерской свечи, выход — её CLOSE. Пропуски свечей не оцениваются. Результаты не включают задержку клика, выплату и проскальзывание.",
+            "note": "Историческая проверка, не гарантия будущего результата. Вход — OPEN следующей непрерывной брокерской свечи, выход — её CLOSE. Пропуски свечей не оцениваются. Добавлены точка безубыточности и ожидаемый результат на сделку по фактической выплате брокера, если она доступна; задержка клика и проскальзывание не моделируются.",
         })
     except Exception as exc:
         # The broker can legitimately return a small initial history page while
