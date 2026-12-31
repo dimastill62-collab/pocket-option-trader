@@ -1893,3 +1893,5 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .ticket-amount-field input:focus{border-color:#3e9b7a}
 .ticket-amount-note{display:block;color:#718198;font-size:8px;line-height:1.55;margin:7px 0 0}
 .ticket-amount-note+.ticket-amount-note{margin-top:3px}
+
+.scan-analyst-note{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;margin:14px 0;border:1px solid #263b40;border-radius:9px;background:linear-gradient(110deg,#10221f,#111a25);font-size:11px;line-height:1.55}.scan-analyst-note b{flex:0 0 auto;color:#65ddb0;font:10px var(--mono);letter-spacing:.8px}.scan-analyst-note span{color:#aab8c8}.scan-analyst-note+ .scan-stats{margin-top:12px}@media(max-width:640px){.scan-analyst-note{flex-direction:column;gap:5px}}
