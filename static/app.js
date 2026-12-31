@@ -534,13 +534,20 @@ function updateSniperEntryTimer(){
 function updateSignalLaunchModal(){
  const overlay=$("signalLaunchOverlay");if(!overlay||overlay.hidden)return;
  const title=$("signalLaunchTitle"),text=$("signalLaunchText"),timer=$("signalLaunchTimer"),label=$("signalLaunchTimerLabel"),direction=$("signalLaunchDirection"),price=$("signalLaunchPrice"),icon=$("signalLaunchIcon");
- const d=currentSignal;
- if(!d){title.textContent="Проверяем условия входа";text.textContent="Получаем свежие данные брокера и проверяем подтверждения.";timer.textContent="…";label.textContent="анализ в процессе";direction.textContent="НАПРАВЛЕНИЕ: ОЖИДАНИЕ";price.textContent="ЦЕНА: —";return;}
- const valid=activeMode==="sniper"&&["BUY","SELL"].includes(d.signal)&&!d.modeGuardReason&&d.historyReady===true&&Number.isFinite(Number(d.quoteTimestamp))&&(Date.now()/1000-Number(d.quoteTimestamp)<=30);
- if(!valid){const stale=Number.isFinite(Number(d.quoteTimestamp))&&(Date.now()/1000-Number(d.quoteTimestamp)>30);title.textContent=stale?"Сигнал отменён":"Вход пока не подтверждён";icon.textContent=stale?"×":"!";text.textContent=stale?"Котировка устарела. Предыдущий сигнал больше не действителен. Дождитесь нового анализа.":(d.modeGuardReason||"Сейчас нет подтверждённого снайперского сигнала. Не открывайте сделку по одному таймеру.");timer.textContent=stale?"CANCELLED":"WAIT";label.textContent=stale?"сигнал аннулирован":"ждём подтверждений";direction.textContent="НАПРАВЛЕНИЕ: НЕТ";price.textContent="ЦЕНА: "+(d.price!=null?fmt(d.price):"—");return;}
- title.textContent="Снайперский вход заряжен";icon.textContent="◎";text.textContent="Сигнал "+(d.signal==="BUY"?"ВВЕРХ":"ВНИЗ")+" прошёл фильтры. Проверьте, что направление сохраняется перед входом.";
- const raw=$("interval")?.value||"1m",unit=raw.slice(-1),amount=Number(raw.slice(0,-1)),seconds=amount*(unit==="s"?1:unit==="m"?60:3600),remaining=Math.max(0,Math.ceil((Math.floor(Date.now()/1000/seconds)+1)*seconds-Date.now()/1000));
- timer.textContent=remaining>0?remaining+"с":"СЕЙЧАС";label.textContent="до открытия следующей свечи";direction.textContent="НАПРАВЛЕНИЕ: "+(d.signal==="BUY"?"ВВЕРХ":"ВНИЗ");price.textContent="ОРИЕНТИР: "+fmt(d.price);
+ const d=currentSignal,state=sniperEntryState;
+ if(!d){title.textContent="Проверяем условия входа";text.textContent="Получаем свежие данные Pocket Option и проверяем направление.";timer.textContent="…";label.textContent="анализ в процессе";direction.textContent="НАПРАВЛЕНИЕ: ОЖИДАНИЕ";price.textContent="ЦЕНА: —";return;}
+ const valid=["sniper","scalping","safe"].includes(activeMode)&&["BUY","SELL"].includes(d.signal)&&!d.modeGuardReason&&d.historyReady===true&&Number.isFinite(Number(d.quoteTimestamp))&&(Date.now()/1000-Number(d.quoteTimestamp)<=30);
+ if(!valid){title.textContent="Вход пока не подтверждён";icon.textContent="!";text.textContent=d.modeGuardReason||"Нет свежего подтверждённого направления. Не открывайте сделку.";timer.textContent="WAIT";label.textContent="ждём подтверждений";direction.textContent="НАПРАВЛЕНИЕ: НЕТ";price.textContent="ЦЕНА: "+(d.price!=null?fmt(d.price):"—");return;}
+ const side=d.signal==="BUY"?"ВВЕРХ":"ВНИЗ";
+ direction.textContent="НАПРАВЛЕНИЕ: "+side;
+ price.textContent="ЛУЧШАЯ НАБЛЮДАЕМАЯ ЦЕНА: "+(state?fmt(state.bestPrice):"—");
+ if(state?.phase==="ready"){
+  title.textContent="Точка входа подтверждена";icon.textContent="◎";text.textContent="После наблюдения за свежими котировками цена отступила от локального экстремума. Проверьте рынок вручную — сигнал не является командой на автоматическую сделку.";timer.textContent="ГОТОВО";label.textContent="подтверждение действует 5 секунд";
+ }else if(state?.phase==="expired"){
+  title.textContent="Точка входа не подтверждена";icon.textContent="×";text.textContent="Окно ожидания завершено или подтверждение устарело. Запустите новый анализ.";timer.textContent="WAIT";label.textContent="старый сигнал использовать нельзя";
+ }else{
+  title.textContent="Снайперский вход заряжен";icon.textContent="◎";text.textContent=(d.signal==="BUY"?"Ищем локальную нижнюю точку для входа вверх.":"Ищем локальную верхнюю точку для входа вниз.")+" Наблюдаем реальные тики Pocket Option до 60 секунд; требуется подтверждение разворота.";timer.textContent=state?Math.max(0,Math.ceil(state.deadline-Date.now()/1000))+"с":"…";label.textContent="ожидание лучшей точки входа";
+ }
 }
 function launchSignalAnalysis(){
  const overlay=$("signalLaunchOverlay");if(!overlay)return;overlay.hidden=false;updateSignalLaunchModal();
