@@ -563,6 +563,26 @@ function updateSignalLaunchModal(){
  }
  finish(true,"ПОДТВЕРЖДАЮ · ТОЛЬКО РУЧНОЙ АНАЛИЗ");
 }
+function invalidateLiveSignal(reason){
+ currentSignal={signal:"WAIT",historyReady:false,quoteTimestamp:0,price:null,reasons:[reason||"Нет свежей котировки Pocket Option."]};
+ sniperEntryState=null;chartState.livePrice=null;
+ $("signalOrb").className="signal-orb wait";
+ $("signalArrow").textContent="—";
+ $("signalWord").textContent="ОЖИДАНИЕ · WAIT";
+ $("signalCaption").textContent=reason||"Нет свежей котировки Pocket Option.";
+ $("signalState").textContent="WAIT · FEED";
+ $("confidence").textContent="—";$("confidenceBar").style.width="0%";
+ if(lastCandles.length){
+  $("lastPrice").textContent=fmt(lastCandles[lastCandles.length-1].close);
+  $("priceChange").textContent="LAST BROKER CANDLE · NOT LIVE";
+  $("sourceLabel").textContent="POCKET OPTION HISTORY";
+ }else{
+  $("lastPrice").textContent="—";
+  $("priceChange").textContent="NO LIVE QUOTE";
+  $("sourceLabel").textContent="POCKET OPTION WAIT";
+ }
+ updateSniperEntryTimer();updateSignalLaunchModal();
+}
 function launchSignalAnalysis(){
  const overlay=$("signalLaunchOverlay");if(!overlay)return;overlay.hidden=false;updateSignalLaunchModal();
  if(liveSource){liveSource.close();liveSource=null;}liveKey=null;loadDashboard();
@@ -673,7 +693,7 @@ async function loadDashboard(){
    setConnection(true,"Pocket Option · свежий тик получен","connected");
    $("updatedAt").textContent=new Date().toLocaleTimeString();
    $("sourceLabel").textContent="POCKET OPTION LIVE WEBSOCKET";
-  }catch(e){$("updatedAt").textContent="Feed parse error"}
+  }catch(e){invalidateLiveSignal(e&&e.message?e.message:"Не удалось проверить котировку Pocket Option");$("updatedAt").textContent="Feed wait";setConnection(true,"Котировка не подтверждена · WAIT","waiting");}
  };
  source.addEventListener("chart_data",event=>{
   if(liveSource!==source)return;
@@ -697,6 +717,7 @@ async function loadDashboard(){
   if(liveSource!==source)return;
   try{
    const d=JSON.parse(event.data);
+   invalidateLiveSignal(d.error||"Нет свежего тика Pocket Option · WAIT");
    if(!lastCandles.length){
     $("chartEmpty").hidden=false;
     $("chartEmpty").querySelector("b").textContent="Ожидаем котировки Pocket Option";
@@ -719,6 +740,7 @@ async function loadDashboard(){
   if(liveSource!==source)return;
   try{
    const d=JSON.parse(event.data);
+   invalidateLiveSignal(d.error||"Поток Pocket Option остановлен · WAIT");
    $("chartEmpty").hidden=false;
    $("chartEmpty").querySelector("b").textContent="Поток остановлен";
    $("chartEmpty").querySelector("small").textContent=d.error||"Ошибка Pocket Option feed";
@@ -728,6 +750,7 @@ async function loadDashboard(){
  });
  source.onerror=()=>{
   if(liveSource!==source)return;
+  invalidateLiveSignal("Поток котировок прерван. Старый сигнал снят; ждём новое подтверждение Pocket Option.");
   $("updatedAt").textContent="Reconnecting…";
   $("signalState").textContent="RECONNECTING";
   setConnection(false,"Восстанавливаем поток котировок · брокерский WS на сервере");
