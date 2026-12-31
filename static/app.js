@@ -553,6 +553,19 @@ function launchSignalAnalysis(){
  const overlay=$("signalLaunchOverlay");if(!overlay)return;overlay.hidden=false;updateSignalLaunchModal();
  if(liveSource){liveSource.close();liveSource=null;}liveKey=null;loadDashboard();
 }
+function renderNewsGuard(news){
+ const host=$("newsGuardStatus");if(!host)return;
+ const item=news||{status:"UNKNOWN",reason:"Статус календаря не получен."};
+ const labels={CLEAR:"NEWS GUARD · ЧИСТО",BLOCKED:"NEWS GUARD · ПАУЗА",UNKNOWN:"NEWS GUARD · НЕИЗВЕСТНО",NOT_APPLICABLE:"NEWS GUARD · НЕ ПРИМЕНИМО"};
+ host.dataset.status=item.status||"UNKNOWN";
+ host.className="news-guard-status "+String(item.status||"UNKNOWN").toLowerCase();
+ host.replaceChildren();
+ const title=document.createElement("b");title.textContent=labels[item.status]||labels.UNKNOWN;
+ const reason=document.createElement("span");reason.textContent=item.reason||"Нет пояснения от календаря.";
+ const source=document.createElement("small");source.textContent="Пауза ±5 минут · только Forex · источник: ShowMyTrades";
+ const link=document.createElement("a");link.href=item.source||"https://showmytrades.com/docs/api/economic-calendar";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Документация";
+ source.append(" · ",link);host.append(title,reason,source);
+}
 function renderSignal(d){
  d={...d};
  // Keep the broker's raw indicator direction so mode changes can re-evaluate it,
@@ -843,7 +856,8 @@ function renderScanRows(){
  scannerRows.slice(0,40).forEach(x=>{
   const tr=document.createElement("tr");
   const freshness=x.quote_status==="LIVE"?"LIVE · тик "+Number(x.quote_age_seconds||0).toFixed(1)+"с":x.quote_status==="STALE"?"СТАРАЯ ЦЕНА · "+Math.round(Number(x.quote_age_seconds||0))+"с":(x.error||"Нет котировки Pocket Option");
-  const reason=(x.reasons||[]).slice(0,2).join(" · ")||"Нет подтверждённых причин";
+  const news=x.news_guard;const newsText=news?("News Guard "+news.status+": "+(news.reason||"")):"";
+  const reason=[...(x.reasons||[]).slice(0,2),newsText].filter(Boolean).join(" · ")||"Нет подтверждённых причин";
   const price=Number.isFinite(Number(x.price))&&x.price!==null?Number(x.price).toPrecision(8):"—";
   const values=[x.symbol+" · "+(x.name||""),price,signalLabel(x.signal),x.strength?String(x.strength)+"/100":"—",(x.buy_votes??"—")+" / "+(x.sell_votes??"—"),[reason,freshness,Number.isFinite(Number(x.candle_age_seconds))?"Свеча "+Math.round(Number(x.candle_age_seconds))+"с":""].filter(Boolean).join(" · ")];
   values.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===2)td.className=signalClass(x.signal);tr.appendChild(td);});
