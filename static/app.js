@@ -644,6 +644,26 @@ function renderSignal(d){
   d.signal="WAIT";
   d.modeGuardReason="Фильтр режима "+activeMode+": "+failures.join("; ")+". Сигнал заблокирован — WAIT.";
  }
+ // If analysis is valid but no entry passes the selected mode, show a clearly
+ // marked directional bias instead of an empty panel. Keep d.signal unchanged
+ // (WAIT) so entry timers, confirmations and all execution guards remain closed.
+ let displaySignal=d.signal, preliminary=false;
+ const quoteAge=Date.now()/1000-Number(d.quoteTimestamp);
+ const newsStatus=String(d.newsGuard?.status||"UNKNOWN").toUpperCase();
+ if(displaySignal==="WAIT"&&d.historyReady===true&&Number.isFinite(quoteAge)&&quoteAge>=-5&&quoteAge<=30&&["CLEAR","NOT_APPLICABLE"].includes(newsStatus)){
+  const buyVotes=Number(d.buy_votes??d.buyVotes??0),sellVotes=Number(d.sell_votes??d.sellVotes??0);
+  if(Number.isFinite(buyVotes)&&Number.isFinite(sellVotes)&&buyVotes!==sellVotes){
+   displaySignal=buyVotes>sellVotes?"BUY":"SELL";preliminary=true;
+  }else{
+   const trend=String(d.trendState||"").toUpperCase();
+   if(trend==="UP"||trend==="DOWN"){displaySignal=trend==="UP"?"BUY":"SELL";preliminary=true;}
+   else{
+    const fast=Number(d.ema9),slow=Number(d.ema21);
+    if(Number.isFinite(fast)&&Number.isFinite(slow)&&fast!==slow){displaySignal=fast>slow?"BUY":"SELL";preliminary=true;}
+   }
+  }
+ }
+ d.displaySignal=displaySignal;d.preliminaryDirection=preliminary;
  currentSignal=d;
  lastCandles=Array.isArray(d.candles)?d.candles:[];
  renderProDetails(d);
@@ -661,11 +681,11 @@ function renderSignal(d){
  $("priceChange").textContent="POCKET OPTION QUOTE";
  $("sourceLabel").textContent="POCKET OPTION WEBSOCKET";
  $("updatedAt").textContent=new Date().toLocaleTimeString();
- $("signalWord").textContent=d.signal==="BUY"?"ВВЕРХ":d.signal==="SELL"?"ВНИЗ":"НЕТ СИГНАЛА";
- $("signalCaption").textContent=d.historyReady===false?((Array.isArray(d.reasons)&&d.reasons.length)?d.reasons[0]:"Недостаточно непрерывной истории Pocket Option для анализа."):(d.modeGuardReason|| (d.signal==="BUY"?"Направление цены вверх":d.signal==="SELL"?"Направление цены вниз":"Нет подтверждённого направления"));
- $("signalState").textContent=d.historyReady===false?"HISTORY WAIT":d.signal==="BUY"?"UP":d.signal==="SELL"?"DOWN":"NO SIGNAL";
- $("signalArrow").textContent=d.signal==="BUY"?"↑":d.signal==="SELL"?"↓":"—";
- $("signalOrb").className="signal-orb "+d.signal.toLowerCase();
+ $("signalWord").textContent=displaySignal==="BUY"?"ВВЕРХ":displaySignal==="SELL"?"ВНИЗ":"НЕТ СИГНАЛА";
+ $("signalCaption").textContent=d.historyReady===false?((Array.isArray(d.reasons)&&d.reasons.length)?d.reasons[0]:"Недостаточно непрерывной истории Pocket Option для анализа."):preliminary?"ПРЕДВАРИТЕЛЬНОЕ НАПРАВЛЕНИЕ · "+(displaySignal==="BUY"?"BUY":"SELL")+". Фильтры режима не подтвердили вход — это не сигнал для сделки.":(d.modeGuardReason|| (d.signal==="BUY"?"Направление цены вверх":d.signal==="SELL"?"Направление цены вниз":"Нет подтверждённого направления"));
+ $("signalState").textContent=d.historyReady===false?"HISTORY WAIT":preliminary?"WEAK · "+(displaySignal==="BUY"?"UP":"DOWN"):d.signal==="BUY"?"UP":d.signal==="SELL"?"DOWN":"NO SIGNAL";
+ $("signalArrow").textContent=displaySignal==="BUY"?"↑":displaySignal==="SELL"?"↓":"—";
+ $("signalOrb").className="signal-orb "+(preliminary?"weak":d.signal.toLowerCase());
  $("confidence").textContent=(d.strength??0)+" / 100";
  const refScore=$("referenceAiScore"),refBar=$("referenceAiBar");
  if(refScore)refScore.textContent=(d.strength??0)+"%";
