@@ -11,6 +11,10 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
             "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h",
         ))
 
+    def test_validation_sweep_uses_bounded_two_request_concurrency(self):
+        from scripts.live_market_audit import VALIDATION_WORKERS
+        self.assertEqual(VALIDATION_WORKERS, 2)
+
     def test_complete_validation_is_complete(self):
         self.assertEqual(classify_validation(200, {"status": "COMPLETE"}), "complete")
 
