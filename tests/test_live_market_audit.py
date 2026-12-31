@@ -1,6 +1,7 @@
 import unittest
+import urllib.error
 
-from scripts.live_market_audit import INTERVALS, classify_market_probe, classify_validation, market_feed_ready, retryable_http_error
+from scripts.live_market_audit import INTERVALS, classify_market_probe, classify_validation, market_feed_ready, retryable_http_error, retryable_network_error
 
 
 class LiveMarketAuditClassificationTests(unittest.TestCase):
@@ -50,6 +51,14 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
             "no_fresh_quote",
         )
         self.assertEqual(classify_market_probe(500, {"error": "server"}), "issue")
+
+
+    def test_transient_transport_errors_are_retried(self):
+        self.assertTrue(retryable_network_error(TimeoutError("read timed out")))
+        self.assertTrue(retryable_network_error(ConnectionResetError("connection reset")))
+        self.assertTrue(retryable_network_error(urllib.error.URLError(TimeoutError("timed out"))))
+        self.assertFalse(retryable_network_error(ValueError("invalid payload")))
+        self.assertFalse(retryable_network_error(urllib.error.URLError("name not known")))
 
     def test_only_transient_http_errors_are_retried(self):
         self.assertFalse(retryable_http_error(503, {"status": "NO_FRESH_QUOTE"}))
