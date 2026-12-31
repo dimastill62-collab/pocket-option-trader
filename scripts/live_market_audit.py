@@ -19,7 +19,7 @@ BASE_URL = os.environ.get(
     "NOVA_BASE_URL",
     "https://pocket-option-ai-l7xh.onrender.com",
 ).rstrip("/")
-INTERVALS = ("3s", "5s", "10s", "15s", "30s")
+INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
 REQUEST_TIMEOUT = 25
 PROBE_TIMEOUT = 6
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
@@ -109,8 +109,8 @@ def choose_samples(symbols):
 
 def main():
     report = {
-        "audit_version": "2.6",
-        "audit_scope": "short timeframes only; five supported sub-minute intervals on Forex and OTC samples",
+        "audit_version": "2.7",
+        "audit_scope": "all 18 supported timeframes from 3 seconds through 5 hours on representative Forex and OTC samples",
         "validation_policy": {
             "max_oos_validation_samples": 240,
             "minimum_resolved_trades": 30,
@@ -220,7 +220,7 @@ def main():
     total = len(market_probes) + len(validation_checks)
     report["coverage_plan"] = {
         "all_forex_otc_assets_live_probe": "1m /api/analyze",
-        "validation_scope": "3s, 5s, 10s, 15s, 30s only; heavy long-timeframe deep-history calls are excluded from this focused audit",
+        "validation_scope": "all 18 supported timeframes from 3s through 5h; every mode is evaluated on representative Forex and OTC assets",
         "excluded_catalog_assets": len(symbols) - len(market_probes),
         "representative_assets_short_timeframes": [x.get("symbol") for x in selected],
         "market_probe_checks": len(market_probes),
