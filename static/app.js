@@ -842,13 +842,13 @@ function signalClass(s){return s==="BUY"?"buy":s==="SELL"?"sell":"wait";}
 function navToView(id){
  const target=id==="terminal"?document.querySelector(".workspace"):$(id);
  if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
- document.querySelectorAll(".vision-tab,.reference-nav button").forEach(b=>{
+ document.querySelectorAll(".vision-tab,.reference-nav button,.sidebar .side-link[data-view]").forEach(b=>{
   const active=b.dataset.view===id;
   b.classList.toggle("active",active);
   if(b.matches(".vision-tab"))b.setAttribute("aria-current",active?"page":"false");
  });
 }
-document.querySelectorAll(".vision-tab,.reference-nav button[data-view]").forEach(b=>
+document.querySelectorAll(".vision-tab,.reference-nav button[data-view],.sidebar .side-link[data-view]").forEach(b=>
  b.addEventListener("click",()=>navToView(b.dataset.view))
 );
 function renderScanRows(){
