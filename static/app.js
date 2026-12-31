@@ -353,10 +353,7 @@ function wireReferenceControls(){
   const target=button.dataset.deskTab;
   tabs.forEach(x=>x.classList.toggle("active",x===button));
   if(target==="assets"){
-   const drawer=$("assetDirectory");
-   if(drawer&&!drawer.classList.contains("asset-drawer-open")){
-    $("assetPanelToggle")?.click();
-   }
+   navToView("terminal");
    return;
   }
   if(target==="multi"){
