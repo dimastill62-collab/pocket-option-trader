@@ -359,6 +359,14 @@ function wireReferenceControls(){
  renderSignalHistory();
 }
 
+function calculateCci(rows,period=20){
+ if(!Array.isArray(rows)||rows.length<period)return null;
+ const typical=rows.slice(-period).map(c=>(Number(c.high)+Number(c.low)+Number(c.close))/3);
+ if(typical.some(v=>!Number.isFinite(v)))return null;
+ const mean=typical.reduce((a,b)=>a+b,0)/period;
+ const deviation=typical.reduce((a,b)=>a+Math.abs(b-mean),0)/period;
+ return deviation>0?(typical[typical.length-1]-mean)/(.015*deviation):0;
+}
 function renderMarketMetrics(d){
  const trend=$("metricTrend"),rsi=$("metricRsi"),atr=$("metricAtr"),vol=$("metricVolatility");
  const candles=$("metricCandles"),stamp=$("metricCandleTime");
@@ -368,6 +376,11 @@ function renderMarketMetrics(d){
  rsi.textContent=Number.isFinite(Number(d.rsi))?Number(d.rsi).toFixed(1):"—";
  atr.textContent=Number.isFinite(Number(d.atr14))?fmt(d.atr14):"—";
  vol.textContent=Number.isFinite(Number(d.atrPercent))?Number(d.atrPercent).toFixed(3)+"%":"—";
+ const macd=Number(d.macd),macdSignal=Number(d.macdSignal);
+ $("metricMacd").textContent=Number.isFinite(macd)&&Number.isFinite(macdSignal)?fmt(macd)+" / "+fmt(macdSignal):"—";
+ $("metricAdx").textContent=Number.isFinite(Number(d.adx))?Number(d.adx).toFixed(1):"—";
+ const cci=calculateCci(lastCandles,20);
+ $("metricCci").textContent=cci===null?"—":cci.toFixed(1);
  candles.textContent=Number.isFinite(Number(d.candleCount))?String(d.candleCount):"—";
  stamp.textContent=d.candleTime?new Date(Number(d.candleTime)*1000).toLocaleTimeString():"—";
 }
@@ -675,8 +688,22 @@ document.querySelectorAll(".reference-signal-modes button").forEach(button=>butt
  document.querySelectorAll(".reference-signal-modes button").forEach(x=>x.classList.toggle("active",x===button));
 }));
 document.querySelectorAll(".reference-indicators button[data-indicator]").forEach(button=>button.addEventListener("click",()=>{
- const existing=document.querySelector('.indicator-toggle[data-indicator="'+button.dataset.indicator+'"]');if(existing)existing.click();
- button.classList.toggle("active",existing?.classList.contains("active")||false);
+ const key=button.dataset.indicator;
+ const existing=document.querySelector('.indicator-toggle[data-indicator="'+key+'"]');
+ if(existing){
+  existing.click();
+  button.classList.toggle("active",existing.classList.contains("active"));
+  return;
+ }
+ const metricMap={rsi:"metricRsi",macd:"metricCardMacd",adx:"metricCardAdx",cci:"metricCardCci"};
+ const target=$(metricMap[key]);
+ if(target){
+  target.scrollIntoView({behavior:"smooth",block:"center"});
+  target.classList.remove("metric-focus");
+  void target.offsetWidth;
+  target.classList.add("metric-focus");
+  button.classList.add("active");
+ }
 }));
 // The dedicated launch handler below performs one refresh and opens the signal guide.
 
