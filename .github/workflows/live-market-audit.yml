@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nova-pocketoption-live-audit-v2
+  group: nova-pocketoption-live-audit-v3
   cancel-in-progress: false
 
 jobs:
