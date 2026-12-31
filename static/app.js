@@ -327,8 +327,9 @@ function openIndicatorSettings(){
  }
  modal.hidden=false;
 }
+function newsAllowsSignal(d){return ["CLEAR","NOT_APPLICABLE"].includes(String(d?.newsGuard?.status||"UNKNOWN").toUpperCase());}
 function saveSignalHistory(d){
- if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true)return;
+ if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true||!newsAllowsSignal(d))return;
  const key=[selectedSymbol,$("interval")?.value,activeMode,d.signal,d.candleTime||Math.floor(Number(d.quoteTimestamp||Date.now()/1000)/Math.max(1,Number(d.intervalSeconds)||60))].join("|");
  let items=[];try{items=JSON.parse(localStorage.getItem("poSignalHistory")||"[]");}catch(e){}
  if(items.some(x=>x.key===key))return;
@@ -557,7 +558,7 @@ function updateSignalLaunchModal(){
  const d=currentSignal,state=sniperEntryState;
  if(!d){title.textContent="Проверяем рынок";icon.textContent="…";text.textContent="Получаем свежую котировку Pocket Option, проверяем закрытые свечи и фильтр новостей.";timer.textContent="…";label.textContent="проверка данных брокера";direction.textContent="НАПРАВЛЕНИЕ: ОЖИДАНИЕ";price.textContent="ЦЕНА: —";finish(false,"ОЖИДАНИЕ РЕЗУЛЬТАТА");return;}
  const quoteAge=Date.now()/1000-Number(d.quoteTimestamp);const fresh=Number.isFinite(Number(d.quoteTimestamp))&&quoteAge>=-5&&quoteAge<=30;
- const valid=["BUY","SELL"].includes(d.signal)&&!d.modeGuardReason&&d.historyReady===true&&fresh;
+ const valid=["BUY","SELL"].includes(d.signal)&&!d.modeGuardReason&&d.historyReady===true&&fresh&&newsAllowsSignal(d);
  direction.textContent="НАПРАВЛЕНИЕ: "+(d.signal==="BUY"?"ВВЕРХ":d.signal==="SELL"?"ВНИЗ":"ОЖИДАНИЕ");
  price.textContent="ЦЕНА POCKET OPTION: "+(d.price!=null?fmt(d.price):"—");
  if(!valid){
@@ -620,6 +621,9 @@ function renderSignal(d){
  if(d._unfilteredSignal)d.signal=d._unfilteredSignal;
  else d._unfilteredSignal=d.signal;
  d.modeGuardReason=null;
+ if(!newsAllowsSignal(d)&&d.signal!=="WAIT"){
+  d.signal="WAIT";d.modeGuardReason="NEWS GUARD не разрешил сигнал: статус календаря не CLEAR/NOT_APPLICABLE.";
+ }
  const modeRules={
   scalping:{quality:50,factors:20,minAdx:0,trendAlignment:false,maxExtensionAtr:2.5},
   trend:{quality:65,factors:30,minAdx:18,trendAlignment:true,maxExtensionAtr:2.25},
