@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=53">
+  <link rel="stylesheet" href="/static/style.css?v=54">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -183,7 +183,7 @@
             <div class="reference-expiries">
               <button type="button" data-expiry="3 секунды">3с</button><button type="button" data-expiry="5 секунд">5с</button><button type="button" data-expiry="10 секунд">10с</button><button type="button" data-expiry="15 секунд">15с</button><button type="button" data-expiry="30 секунд">30с</button><button type="button" class="active" data-expiry="1 минута">1м</button><button type="button" data-expiry="3 минуты">3м</button><button type="button" data-expiry="5 минут">5м</button><button type="button" data-expiry="30 минут">30м</button><button type="button" data-expiry="1 час">1ч</button><button type="button" data-expiry="4 часа">4ч</button>
             </div>
-            <div class="reference-stake"><div class="ticket-field ticket-amount-field"><label for="ticketAmount">СУММА (СПРАВОЧНО)</label><input id="ticketAmount" type="number" min="1" max="100000" step="1" value="30" inputmode="decimal" aria-describedby="ticketAmountNote"></div><small class="ticket-amount-note" id="ticketAmountNote">Не отправляется брокеру. Только параметр вашей аналитической сессии.</small><small class="ticket-amount-note">Экспирация не меняет таймфрейм графика и не гарантирует результат.</small></div>
+            <small class="ticket-amount-note" id="ticketAmountNote">Не отправляется брокеру. Только параметр вашей аналитической сессии.</small><small class="ticket-amount-note">Экспирация не меняет таймфрейм графика и не гарантирует результат.</small></div>
             <div class="reference-engine"><span class="reference-engine-dot"></span><span><b>NOVA ANALYST</b><small>Единый локальный движок · 50 факторов</small></span><em>LOCAL</em></div>
             <div class="reference-desk-label">РЕЖИМ АНАЛИЗА</div>
             <div class="reference-signal-modes"><button class="active" data-mode="scalping" type="button">Скальпинг</button><button data-mode="trend" type="button">Тренд</button><button data-mode="safe" type="button">Безопасный</button><button data-mode="sniper" type="button">Снайпер</button></div>
@@ -265,7 +265,7 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=55"></script>
+  <script src="/static/app.js?v=56"></script>
   
 
   <div class="signal-launch-overlay" id="signalLaunchOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="signalLaunchTitle"><div class="signal-launch-card"><button class="signal-launch-close" id="signalLaunchClose" type="button" aria-label="Закрыть">×</button><div class="signal-launch-icon" id="signalLaunchIcon">◎</div><div class="signal-launch-kicker">POCKET OPTION AI · LIVE ANALYSIS</div><h2 id="signalLaunchTitle">Проверяем условия входа</h2><p id="signalLaunchText">Получаем свежую котировку и проверяем подтверждения.</p><div class="signal-launch-countdown"><strong id="signalLaunchTimer">—</strong><span id="signalLaunchTimerLabel">ожидание лучшей точки входа</span></div><div class="signal-launch-meta"><span id="signalLaunchDirection">НАПРАВЛЕНИЕ: ОЖИДАНИЕ</span><span id="signalLaunchPrice">ЦЕНА: —</span></div><small class="signal-launch-footnote" id="signalLaunchFootnote">Окно ожидания — до 60 секунд. Подтверждение использует три последовательных свежих тика после локального экстремума; это вспомогательная эвристика, а не гарантия выгодной сделки.</small></div></div>
