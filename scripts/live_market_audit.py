@@ -6,6 +6,7 @@ instrument across every supported timeframe and records all four walk-forward
 mode results returned by /api/validate.
 """
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 import sys
 import time
@@ -22,6 +23,7 @@ BASE_URL = os.environ.get(
 INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
 REQUEST_TIMEOUT = 75
 PROBE_TIMEOUT = 15
+VALIDATION_WORKERS = 2  # Keep pressure low on the free Render instance.
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 HISTORY_GAP_STATUSES = {"INSUFFICIENT_HISTORY", "STALE_HISTORY"}
 
@@ -295,7 +297,7 @@ def main():
         if completed % 10 == 0:
             checkpoint()
 
-    for market, interval in validation_checks:
+    def validate_one(market, interval):
         symbol = str(market.get("symbol", ""))
         query = urllib.parse.urlencode({"symbol": symbol, "interval": interval})
         code, payload = get_json("/api/validate?" + query, timeout=REQUEST_TIMEOUT)
@@ -313,59 +315,73 @@ def main():
             "modes": modes,
             "error": payload.get("error") if isinstance(payload, dict) else "Invalid JSON response",
         }
-        report["validations"].append(row)
-        completed += 1
-
         classification = classify_validation(code, payload)
-        if classification == "issue":
-            report["issues"].append(
-                symbol + " " + interval + ": validation status " +
-                str(row["status"]) + " (HTTP " + str(code) + ")."
-            )
-        elif classification == "history_gap":
-            report["history_gaps"].append({
-                "symbol": symbol,
-                "interval": interval,
-                "status": row["status"],
-                "closed_candles": row["closed_candles"],
-                "required_candles": payload.get("requiredCandles"),
-                "message": payload.get("message"),
-            })
+        misses, insufficient = [], []
         for mode_name in ("scalping", "trend", "safe", "sniper"):
             mode = modes.get(mode_name, {})
             mode_status = mode.get("status", "MISSING")
             if mode_status == "WEAK":
-                report["performance_gate_misses"].append({
-                    "symbol": symbol,
-                    "interval": interval,
-                    "mode": mode_name,
-                    "status": mode_status,
-                    "win_rate": mode.get("win_rate"),
+                misses.append({
+                    "symbol": symbol, "interval": interval, "mode": mode_name,
+                    "status": mode_status, "win_rate": mode.get("win_rate"),
                     "resolved_trades": mode.get("resolved_trades"),
                     "minimum_resolved_trades": mode.get("minimum_resolved_trades"),
                 })
             elif mode_status == "INSUFFICIENT_SAMPLE":
-                report["insufficient_samples"].append({
-                    "symbol": symbol,
-                    "interval": interval,
-                    "mode": mode_name,
+                insufficient.append({
+                    "symbol": symbol, "interval": interval, "mode": mode_name,
                     "resolved_trades": mode.get("resolved_trades"),
                     "minimum_resolved_trades": mode.get("minimum_resolved_trades"),
                 })
+        return market, interval, row, classification, misses, insufficient
 
-        print(
-            "[" + str(completed) + "/" + str(total) + "] VALIDATE " +
-            symbol + " " + interval + " status=" + str(row["status"]) +
-            " candles=" + str(row["closed_candles"]) +
-            " modes=" + ",".join(
-                name + ":" + str(modes.get(name, {}).get("status", "MISSING"))
-                for name in ("scalping", "trend", "safe", "sniper")
-            ),
-            flush=True,
-        )
-        time.sleep(0.35)
-        if completed % 10 == 0:
-            checkpoint()
+    # Two concurrent validation requests reduce the long sequential sweep while
+    # staying below the four-thread Gunicorn limit of the free Render service.
+    with ThreadPoolExecutor(max_workers=VALIDATION_WORKERS) as pool:
+        futures = [
+            pool.submit(validate_one, market, interval)
+            for market, interval in validation_checks
+        ]
+        for future in as_completed(futures):
+            market, interval, row, classification, misses, insufficient = future.result()
+            symbol = row["symbol"]
+            report["validations"].append(row)
+            report["performance_gate_misses"].extend(misses)
+            report["insufficient_samples"].extend(insufficient)
+            completed += 1
+
+            if classification == "issue":
+                report["issues"].append(
+                    symbol + " " + interval + ": validation status " +
+                    str(row["status"]) + " (HTTP " + str(row["http_status"]) + ")."
+                )
+            elif classification == "history_gap":
+                report["history_gaps"].append({
+                    "symbol": symbol, "interval": interval, "status": row["status"],
+                    "closed_candles": row["closed_candles"],
+                    "required_candles": None,
+                    "message": row["error"],
+                })
+
+            print(
+                "[" + str(completed) + "/" + str(total) + "] VALIDATE " +
+                symbol + " " + interval + " status=" + str(row["status"]) +
+                " candles=" + str(row["closed_candles"]) +
+                " modes=" + ",".join(
+                    name + ":" + str(row["modes"].get(name, {}).get("status", "MISSING"))
+                    for name in ("scalping", "trend", "safe", "sniper")
+                ),
+                flush=True,
+            )
+            if completed % 10 == 0:
+                checkpoint()
+
+    # Keep report ordering deterministic even though requests finish out of order.
+    interval_order = {name: index for index, name in enumerate(INTERVALS)}
+    symbol_order = {str(item.get("symbol", "")): index for index, item in enumerate(selected)}
+    report["validations"].sort(
+        key=lambda item: (symbol_order.get(item["symbol"], 999), interval_order.get(item["interval"], 999))
+    )
 
     report["finished_at"] = datetime.now(timezone.utc).isoformat()
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
