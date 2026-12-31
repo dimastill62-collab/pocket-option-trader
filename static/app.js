@@ -438,7 +438,9 @@ function renderValidation(data){
   if(d.insufficient_contiguous_history)reasons.push("история "+d.insufficient_contiguous_history);
   if(d.noncontiguous_expiry_candle)reasons.push("разрыв свечей "+d.noncontiguous_expiry_candle);
   if(d.cooldown_suppressed)reasons.push("пауза "+d.cooldown_suppressed);
-  diagnostics.textContent="Причины отбора: "+(reasons.join(" · ")||"нет отказов")+" · принято "+(d.accepted_outcomes??item.sample_count??0);
+  const waitReasons=Object.entries(d.wait_reasons||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const waitText=waitReasons.map(([reason,count])=>reason+" ×"+count).join(" | ");
+  diagnostics.textContent="Причины отбора: "+(reasons.join(" · ")||"нет отказов")+" · принято "+(d.accepted_outcomes??item.sample_count??0)+(waitText?" · WAIT: "+waitText:"");
   row.append(name,result,status,payout,diagnostics);grid.appendChild(row);
  });
  host.appendChild(grid);
