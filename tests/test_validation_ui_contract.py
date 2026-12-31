@@ -9,7 +9,7 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn("item.breakeven_win_rate", source)
         self.assertIn("item.expected_return_per_resolved_trade_pct", source)
         self.assertIn("Выплата брокера недоступна", source)
-        self.assertIn("Ожидание/исход", source)
+        self.assertIn("ожидание/исход", source)
 
     def test_validation_ui_keeps_all_four_analysis_modes(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
