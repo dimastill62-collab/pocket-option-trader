@@ -46,6 +46,16 @@ class PayoutResolutionTests(unittest.TestCase):
         self.assertLess(stream.index('payload["payout"] = payout_value'), stream.index("if len(closed_rows) >= 50"))
         self.assertNotIn('payload["payout"] = None', stream)
 
+    def test_live_stream_caches_broker_history_for_ten_seconds(self):
+        from pathlib import Path
+        source = (Path(__file__).parents[1] / "app.py").read_text(encoding="utf-8")
+        stream = source[source.index('@app.get("/api/stream")'):source.index('@app.get("/api/analyze")')]
+        self.assertIn("cached_rows = []", stream)
+        self.assertIn("last_history_refresh = 0.0", stream)
+        self.assertIn("history_clock - last_history_refresh >= 10", stream)
+        self.assertIn("rows = cached_rows", stream)
+        self.assertIn("client.latest_tick(symbol, max_age=30)", stream)
+
     def test_returns_unavailable_when_both_sources_are_missing(self):
         class Client:
             def payout(self, symbol):
