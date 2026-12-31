@@ -17,6 +17,11 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertIn('"required_candles": payload.get("requiredCandles")', source)
         self.assertIn('"required_candles": row["required_candles"]', source)
 
+    def test_new_commits_do_not_cancel_a_running_live_audit(self):
+        from pathlib import Path
+        workflow = (Path(__file__).parents[1] / ".github" / "workflows" / "live-market-audit.yml").read_text(encoding="utf-8")
+        self.assertIn("cancel-in-progress: false", workflow)
+
     def test_validation_sweep_uses_bounded_two_request_concurrency(self):
         from scripts.live_market_audit import VALIDATION_WORKERS
         self.assertEqual(VALIDATION_WORKERS, 2)
