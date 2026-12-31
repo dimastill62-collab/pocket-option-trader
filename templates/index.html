@@ -177,7 +177,7 @@
 
         <aside class="right-column">
           <div class="panel reference-desk">
-            <div class="reference-desk-tabs"><button class="active" type="button">Активы</button><button type="button">Мои сигналы <i>NEW</i></button></div>
+            <div class="reference-desk-tabs"><button class="active" type="button" data-desk-tab="assets">Активы</button><button type="button" data-desk-tab="multi">Мультианализ</button></div>
             <div class="reference-desk-label">ВРЕМЯ ЭКСПИРАЦИИ</div>
             <div class="reference-expiries">
               <button type="button" data-expiry="5 секунд">5</button><button type="button" data-expiry="15 секунд">15</button><button type="button" data-expiry="30 секунд">30</button><button type="button" class="active" data-expiry="1 минута">1м</button><button type="button" data-expiry="3 минуты">3</button><button type="button" data-expiry="5 минут">5</button><button type="button" data-expiry="10 минут">10</button><button type="button" data-expiry="30 минут">30</button>
@@ -262,7 +262,7 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=53"></script>
+  <script src="/static/app.js?v=54"></script>
   
 
   <div class="signal-launch-overlay" id="signalLaunchOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="signalLaunchTitle"><div class="signal-launch-card"><button class="signal-launch-close" id="signalLaunchClose" type="button" aria-label="Закрыть">×</button><div class="signal-launch-icon" id="signalLaunchIcon">◎</div><div class="signal-launch-kicker">POCKET OPTION AI · LIVE ANALYSIS</div><h2 id="signalLaunchTitle">Проверяем условия входа</h2><p id="signalLaunchText">Получаем свежую котировку и проверяем подтверждения.</p><div class="signal-launch-countdown"><strong id="signalLaunchTimer">—</strong><span id="signalLaunchTimerLabel">ожидание лучшей точки входа</span></div><div class="signal-launch-meta"><span id="signalLaunchDirection">НАПРАВЛЕНИЕ: ОЖИДАНИЕ</span><span id="signalLaunchPrice">ЦЕНА: —</span></div><small class="signal-launch-footnote" id="signalLaunchFootnote">Окно ожидания — до 60 секунд. Подтверждение использует три последовательных свежих тика после локального экстремума; это вспомогательная эвристика, а не гарантия выгодной сделки.</small></div></div>
