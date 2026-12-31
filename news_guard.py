@@ -172,7 +172,11 @@ def get_news_status(symbol, asset_type, now=None):
         title = str(event.get("title") or "Важное событие")[:100]
         confidence = str(event.get("confidence") or "unknown").lower()
         status = str(event.get("status") or "scheduled").lower()
-        qualifier = "время предварительное" if status in {"tentative", "moved"} else "время события"
+        qualifier = (
+            "время предварительное" if status == "tentative"
+            else "событие перенесено" if status == "moved"
+            else "время события"
+        )
         if confidence == "sources_disagree":
             qualifier += ", источники расходятся"
         return {
