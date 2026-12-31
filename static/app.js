@@ -563,7 +563,7 @@ function renderNewsGuard(news){
  const title=document.createElement("b");title.textContent=labels[item.status]||labels.UNKNOWN;
  const reason=document.createElement("span");reason.textContent=item.reason||"Нет пояснения от календаря.";
  const source=document.createElement("small");source.textContent="Пауза ±5 минут · только Forex · расписание может быть неполным или измениться";
- const link=document.createElement("a");link.href=item.source||"https://showmytrades.com/docs/api/economic-calendar";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Economic calendar by ShowMyTrades";
+ const link=document.createElement("a");link.href=item.source||"https://showmytrades.com/tools/economic-calendar";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Economic calendar by ShowMyTrades";
  source.append(" · ",link);host.append(title,reason,source);
 }
 function renderSignal(d){
@@ -1038,7 +1038,7 @@ function wireEmailAuth(){
  };
  const updateUser=(user)=>{
   signedInEmail=user?.authenticated?user.email:"";
-  open.textContent=signedInEmail?signedInEmail:"Войти";
+  open.textContent=signedInEmail?"Аккаунт":"Войти";
   open.title=signedInEmail?"Вы вошли как "+signedInEmail:"Войти или создать аккаунт";
   logout.hidden=!signedInEmail;
   switcher.hidden=!!signedInEmail;
