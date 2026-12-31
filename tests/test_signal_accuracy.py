@@ -155,6 +155,19 @@ class WalkForwardTests(unittest.TestCase):
             for a, b in zip(prefix, prefix[1:])
         ))
 
+    def test_validation_sample_caps_bound_compute_without_changing_cooldown(self):
+        rows = self.make_rows(1600)
+
+        def consistent_buy(prefix):
+            return {"signal": "BUY", "quality_score": 90, "available_factors": 50}
+
+        result = walk_forward_validate(rows, consistent_buy, timeframe="1m")
+        self.assertLessEqual(result["historical_validation_samples"], 30)
+        self.assertLessEqual(result["validation_samples"], 100)
+        self.assertEqual(result["max_historical_samples"], 30)
+        self.assertEqual(result["max_oos_samples"], 100)
+        self.assertGreaterEqual(result["sampling_step_bars"], result["cooldown_bars"])
+
     def test_malformed_or_nonfinite_candle_rejects_validation(self):
         rows = self.make_rows(240)
         rows[150]["high"] = float("inf")
