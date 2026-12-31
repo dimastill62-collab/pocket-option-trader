@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=50">
+  <link rel="stylesheet" href="/static/style.css?v=51">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -19,7 +19,10 @@
         <span>POCKET OPTION AI<small>MARKET INTELLIGENCE TERMINAL</small></span>
       </a>
       <div class="side-label">WORKSPACE</div>
-      <a class="side-link active" href="#terminal"><span>◫</span> Терминал</a>
+      <a class="side-link active" href="#terminal" data-view="terminal" title="Терминал"><span>◫</span> Терминал</a>
+      <a class="side-link" href="#proDetails" data-view="proDetails" title="AI-анализ"><span>✦</span> AI-анализ</a>
+      <a class="side-link" href="#scannerPanel" data-view="scannerPanel" title="Мультианализ"><span>⌕</span> Мультианализ</a>
+      <a class="side-link" href="#validationPanel" data-view="validationPanel" title="Статистика"><span>▤</span> Статистика</a>
       <div class="side-spacer"></div>
       <div class="connection-card">
         <div class="connection-head"><span class="pulse" id="connectionDot"></span><b id="connectionText">Подключение</b></div>
