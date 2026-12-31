@@ -441,6 +441,28 @@ function renderSignalOutcomes(o){
  counts.textContent=String(o?.wins??0)+" / "+String(o?.losses??0)+" / "+String(o?.flats??0)+" / "+String(o?.gaps??0);
  pending.textContent=String(o?.pending??0);
 }
+function updateQuoteFreshness(){
+ const d=currentSignal;
+ if(!d)return;
+ const stamp=Number(d.quoteTimestamp),age=Date.now()/1000-stamp;
+ const label=$("updatedAt");
+ if(!Number.isFinite(stamp)||age>30||age< -5){
+  if(label)label.textContent="Тик устарел · "+(Number.isFinite(age)?Math.max(0,age).toFixed(1):"—")+" сек";
+  if(!d._staleBlocked){
+   d._staleBlocked=true;
+   $("signalWord").textContent="НЕТ СВЕЖЕЙ КОТИРОВКИ";
+   $("signalCaption").textContent="Тик Pocket Option старше 30 секунд. Сигнал заблокирован — WAIT.";
+   $("signalState").textContent="STALE · WAIT";
+   $("signalArrow").textContent="—";
+   $("signalOrb").className="signal-orb wait";
+   $("confidence").textContent="—";
+   $("confidenceBar").style.width="0%";
+   setConnection(true,"Котировка выбранного актива устарела · ждём новый тик","waiting");
+  }
+  return;
+ }
+ if(label)label.textContent="Тик брокера · "+Math.max(0,age).toFixed(1)+" сек назад";
+}
 function updateSniperEntryTimer(){
  const value=$("sniperEntryTimer"),hint=$("sniperEntryHint"),box=$("sniperEntryBox");
  const action=$("sniperEntryAction"),price=$("sniperEntryPrice");
@@ -666,7 +688,7 @@ $("analyzeButton").addEventListener("click",loadDashboard);
  $("signalLaunchOverlay")?.addEventListener("click",e=>{if(e.target===$("signalLaunchOverlay"))$("signalLaunchOverlay").hidden=true;});
 
  $("referenceGenerate")?.addEventListener("click",launchSignalAnalysis);
- setInterval(()=>{updateSniperEntryTimer();updateSignalLaunchModal();},1000);
+ setInterval(()=>{updateQuoteFreshness();updateSniperEntryTimer();updateSignalLaunchModal();},1000);
 $("validateButton").addEventListener("click",runHistoricalValidation);
 
 
@@ -897,5 +919,5 @@ document.querySelectorAll("[data-bot]").forEach(button=>{
  });
 });
 
-setInterval(updateSniperEntryTimer,1000);
+setInterval(()=>{updateQuoteFreshness();updateSniperEntryTimer();},1000);
 wireReferenceControls();
