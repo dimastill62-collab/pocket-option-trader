@@ -1852,6 +1852,8 @@ def scan_api():
             "has_more": offset + len(subset) < len(items),
             "results": results, "provider": "Pocket Option WebSocket", "marketListSource": "Pocket Option broker asset catalogue"
         })
+    except ValueError as exc:
+        return jsonify({"error": str(exc)[:350]}), 400
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 503
 
