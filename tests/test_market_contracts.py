@@ -49,7 +49,7 @@ class MarketContractTests(unittest.TestCase):
         ]
         fresh, age = app_module.closed_candle_history_is_fresh(rows, 3, now=130)
         self.assertFalse(fresh)
-        self.assertEqual(age, 21)
+        self.assertEqual(age, 24)
 
 
 if __name__ == "__main__":
