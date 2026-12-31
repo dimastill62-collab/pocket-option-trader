@@ -4,7 +4,10 @@ A signal is evaluated only against the next fully closed broker candle:
 entry = that candle's real open, exit = its real close. No synthetic prices,
 payout assumptions, or order execution are involved.
 """
+import json
 import math
+import os
+import tempfile
 import threading
 import time
 from collections import OrderedDict, deque
@@ -18,11 +21,72 @@ class SignalOutcomeTracker:
     # before at least 30 resolved directional outcomes.
     MIN_DIRECTIONAL_SAMPLE = 30
 
-    def __init__(self):
+    def __init__(self, file_path=None):
         self._lock = threading.RLock()
         self._pending = OrderedDict()
         self._completed = deque(maxlen=self.MAX_COMPLETED)
         self._seen = OrderedDict()
+        self.file_path = file_path
+        self.storage = "process_memory_only"
+        if self.file_path:
+            self.storage = "local_ephemeral_file"
+            self._load_state()
+
+    def _load_state(self):
+        try:
+            with open(self.file_path, "r", encoding="utf-8") as stream:
+                payload = json.load(stream)
+            if not isinstance(payload, dict):
+                raise ValueError("invalid state")
+            pending = payload.get("pending", [])
+            completed = payload.get("completed", [])
+            seen = payload.get("seen", [])
+            if not all(isinstance(row, dict) for row in pending + completed):
+                raise ValueError("invalid rows")
+            if not all(isinstance(row, list) and len(row) == 2 for row in seen):
+                raise ValueError("invalid seen keys")
+            self._pending = OrderedDict()
+            for row in pending[-self.MAX_PENDING:]:
+                key = (str(row["symbol"]), str(row["timeframe"]), int(row["signalCandleTime"]))
+                self._pending[key] = row
+            self._completed = deque(completed[-self.MAX_COMPLETED:], maxlen=self.MAX_COMPLETED)
+            self._seen = OrderedDict()
+            for key, stamp in seen[-self.MAX_SEEN:]:
+                self._seen[(str(key[0]), str(key[1]), int(key[2]))] = float(stamp)
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            # Keep the process usable, but never overwrite an unreadable snapshot.
+            self.storage = "local_ephemeral_file_unreadable"
+            self._persistence_error = type(exc).__name__
+
+    def _save_state(self):
+        if not self.file_path or getattr(self, "_persistence_error", None):
+            return
+        directory = os.path.dirname(os.path.abspath(self.file_path))
+        temp_path = None
+        try:
+            os.makedirs(directory, exist_ok=True)
+            payload = {
+                "pending": list(self._pending.values()),
+                "completed": list(self._completed),
+                "seen": [[list(key), stamp] for key, stamp in self._seen.items()],
+            }
+            fd, temp_path = tempfile.mkstemp(prefix=".signal-outcomes-", suffix=".tmp", dir=directory)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(payload, stream, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp_path, self.file_path)
+        except (OSError, TypeError, ValueError) as exc:
+            self.storage = "local_ephemeral_file_write_error"
+            self._persistence_error = type(exc).__name__
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.unlink(temp_path)
+                except OSError:
+                    pass
 
     @staticmethod
     def _valid_candle(row):
@@ -124,6 +188,7 @@ class SignalOutcomeTracker:
                         self._pending.popitem(last=False)
                     while len(self._seen) > self.MAX_SEEN:
                         self._seen.popitem(last=False)
+            self._save_state()
             return self._summary_locked(symbol, timeframe)
 
     def summary(self, symbol=None, timeframe=None, limit=20):
@@ -166,5 +231,5 @@ class SignalOutcomeTracker:
             "minimumSample": self.MIN_DIRECTIONAL_SAMPLE,
             "recent": recent[:max(0, min(int(limit), 100))],
             "sampleWindow": "last_up_to_2000_resolved_outcomes",
-            "storage": "process_memory_only",
+            "storage": self.storage,
         }
