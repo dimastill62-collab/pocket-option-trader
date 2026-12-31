@@ -23,6 +23,11 @@ _LAST_DISK_GUARD_RUN = 0.0
 @app.before_request
 def periodic_disk_guard():
     """Check disk pressure at most once per 5 minutes per process."""
+    # Keep the platform liveness endpoint independent of disk I/O. Render's
+    # health-check budget is only a few seconds and must remain responsive
+    # while historical validation or broker requests are using worker threads.
+    if request.path == "/healthz":
+        return None
     global _LAST_DISK_GUARD_RUN
     now = time.time()
     if now - _LAST_DISK_GUARD_RUN < 300:
