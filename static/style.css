@@ -2219,4 +2219,4 @@ body{background:#050505!important;color:#f0f2f5!important}
 .reference-stake input{width:88px;min-width:0;height:30px;padding:4px 8px;text-align:right;background:#070809;border:1px solid #303640;border-radius:5px;color:#f1f3f5;font:600 12px 'DM Mono',monospace}
 .reference-stake .ticket-amount-note{font-size:8px;line-height:1.35;color:#7f8792;margin:0}
 .reference-expiry-select{display:none!important}
-.ticket-panel .ticket-field:first-child,.ticket-panel .ticket-amount-field,.ticket-panel #ticketAmountNote{display:none!important}
+.ticket-panel .ticket-amount-field,.ticket-panel #ticketAmountNote{display:none!important}
