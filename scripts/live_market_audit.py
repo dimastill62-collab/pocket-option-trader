@@ -64,8 +64,17 @@ def classify_market_probe(http_status, payload):
         return "no_fresh_quote"
     return "issue"
 
+def retryable_network_error(error):
+    """Retry only transient transport failures; preserve immediate failure for other errors."""
+    if isinstance(error, (TimeoutError, ConnectionError, BrokenPipeError)):
+        return True
+    if isinstance(error, urllib.error.URLError):
+        return isinstance(error.reason, (TimeoutError, ConnectionError, BrokenPipeError))
+    return False
+
+
 def get_json(path, timeout=REQUEST_TIMEOUT):
-    for attempt in range(2):
+    for attempt in range(3):
         request = urllib.request.Request(
             BASE_URL + path,
             headers={
@@ -82,15 +91,18 @@ def get_json(path, timeout=REQUEST_TIMEOUT):
                 payload = json.loads(exc.read().decode("utf-8"))
             except Exception:
                 payload = {"error": "HTTP " + str(exc.code)}
-            if retryable_http_error(exc.code, payload) and attempt == 0:
-                print("RETRY transient HTTP " + str(exc.code) + " for " + path, flush=True)
-                time.sleep(3)
+            if retryable_http_error(exc.code, payload) and attempt < 2:
+                print("RETRY transient HTTP " + str(exc.code) + " for " + path +
+                      " attempt=" + str(attempt + 1), flush=True)
+                time.sleep(2 * (attempt + 1))
                 continue
             return exc.code, payload
         except Exception as exc:
-            # Socket/read timeouts are not retried: a second wait can consume
-            # most of the workflow's 60-minute budget across 170 sequential checks.
-            # Transient HTTP 502/504 responses above still receive one retry.
+            if retryable_network_error(exc) and attempt < 2:
+                print("RETRY transient network " + type(exc).__name__ + " for " + path +
+                      " attempt=" + str(attempt + 1), flush=True)
+                time.sleep(2 * (attempt + 1))
+                continue
             print("NETWORK/TIMEOUT " + type(exc).__name__ + " for " + path, flush=True)
             return 0, {"error": type(exc).__name__ + ": " + str(exc)[:240]}
     return 0, {"error": "Request failed after retry"}
