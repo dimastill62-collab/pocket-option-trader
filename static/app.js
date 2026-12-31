@@ -539,21 +539,29 @@ function updateSniperEntryTimer(){
 }
 function updateSignalLaunchModal(){
  const overlay=$("signalLaunchOverlay");if(!overlay||overlay.hidden)return;
- const title=$("signalLaunchTitle"),text=$("signalLaunchText"),timer=$("signalLaunchTimer"),label=$("signalLaunchTimerLabel"),direction=$("signalLaunchDirection"),price=$("signalLaunchPrice"),icon=$("signalLaunchIcon");
+ const title=$("signalLaunchTitle"),text=$("signalLaunchText"),timer=$("signalLaunchTimer"),label=$("signalLaunchTimerLabel"),direction=$("signalLaunchDirection"),price=$("signalLaunchPrice"),icon=$("signalLaunchIcon"),confirm=$("signalLaunchConfirm");
+ const finish=(enabled,caption)=>{if(confirm){confirm.disabled=!enabled;confirm.textContent=caption;}};
  const d=currentSignal,state=sniperEntryState;
- if(!d){title.textContent="Проверяем условия входа";text.textContent="Получаем свежие данные Pocket Option и проверяем направление.";timer.textContent="…";label.textContent="анализ в процессе";direction.textContent="НАПРАВЛЕНИЕ: ОЖИДАНИЕ";price.textContent="ЦЕНА: —";return;}
- const valid=["sniper","scalping","safe"].includes(activeMode)&&["BUY","SELL"].includes(d.signal)&&!d.modeGuardReason&&d.historyReady===true&&Number.isFinite(Number(d.quoteTimestamp))&&(Date.now()/1000-Number(d.quoteTimestamp)<=30);
- if(!valid){title.textContent="Вход пока не подтверждён";icon.textContent="!";text.textContent=d.modeGuardReason||"Нет свежего подтверждённого направления. Не открывайте сделку.";timer.textContent="WAIT";label.textContent="ждём подтверждений";direction.textContent="НАПРАВЛЕНИЕ: НЕТ";price.textContent="ЦЕНА: "+(d.price!=null?fmt(d.price):"—");return;}
- const side=d.signal==="BUY"?"ВВЕРХ":"ВНИЗ";
- direction.textContent="НАПРАВЛЕНИЕ: "+side;
- price.textContent="ЛУЧШАЯ НАБЛЮДАЕМАЯ ЦЕНА: "+(state?fmt(state.bestPrice):"—");
- if(state?.phase==="ready"){
-  title.textContent="Точка входа подтверждена";icon.textContent="◎";text.textContent="После наблюдения за свежими котировками цена отступила от локального экстремума. Проверьте рынок вручную — сигнал не является командой на автоматическую сделку.";timer.textContent="ГОТОВО";label.textContent="подтверждение действует 5 секунд";
- }else if(state?.phase==="expired"){
-  title.textContent="Точка входа не подтверждена";icon.textContent="×";text.textContent="Окно ожидания завершено или подтверждение устарело. Запустите новый анализ.";timer.textContent="WAIT";label.textContent="старый сигнал использовать нельзя";
- }else{
-  title.textContent="Снайперский вход заряжен";icon.textContent="◎";text.textContent=(d.signal==="BUY"?"Ищем локальную нижнюю точку для входа вверх.":"Ищем локальную верхнюю точку для входа вниз.")+" Наблюдаем реальные тики Pocket Option до 60 секунд; требуется подтверждение разворота.";timer.textContent=state?Math.max(0,Math.ceil(state.deadline-Date.now()/1000))+"с":"…";label.textContent="ожидание лучшей точки входа";
+ if(!d){title.textContent="Проверяем рынок";icon.textContent="…";text.textContent="Получаем свежую котировку Pocket Option, проверяем закрытые свечи и фильтр новостей.";timer.textContent="…";label.textContent="проверка данных брокера";direction.textContent="НАПРАВЛЕНИЕ: ОЖИДАНИЕ";price.textContent="ЦЕНА: —";finish(false,"ОЖИДАНИЕ РЕЗУЛЬТАТА");return;}
+ const fresh=Number.isFinite(Number(d.quoteTimestamp))&&(Date.now()/1000-Number(d.quoteTimestamp)<=30);
+ const valid=["BUY","SELL"].includes(d.signal)&&!d.modeGuardReason&&d.historyReady===true&&fresh;
+ direction.textContent="НАПРАВЛЕНИЕ: "+(d.signal==="BUY"?"ВВЕРХ":d.signal==="SELL"?"ВНИЗ":"ОЖИДАНИЕ");
+ price.textContent="ЦЕНА POCKET OPTION: "+(d.price!=null?fmt(d.price):"—");
+ if(!valid){
+  title.textContent="Сигнал не подтверждён";icon.textContent="!";text.textContent=d.modeGuardReason||(!fresh?"Котировка устарела. Дождитесь нового тика.":d.historyReady!==true?"Недостаточно закрытых свечей для проверки.":"Движок не нашёл подтверждённого направления. Не входите в рынок.");timer.textContent="WAIT";label.textContent="без подтверждения вход запрещён";finish(true,"ПОНЯТНО · ВЕРНУТЬСЯ К ГРАФИКУ");return;
  }
+ if(activeMode==="sniper"){
+  if(state?.phase==="ready"){
+   title.textContent="Точка входа подтверждена";icon.textContent="◎";text.textContent="Локальная точка входа прошла проверку тиками. Сверьте цену с терминалом брокера; это аналитическая подсказка, не команда на сделку.";timer.textContent="ГОТОВО";label.textContent="проверьте цену вручную";
+  }else if(state?.phase==="expired"){
+   title.textContent="Подтверждение устарело";icon.textContent="×";text.textContent="Окно наблюдения завершилось. Использовать прежний результат нельзя — запустите новую проверку.";timer.textContent="WAIT";label.textContent="требуется новый анализ";
+  }else{
+   title.textContent="Проверяем точку входа";icon.textContent="◎";text.textContent=(d.signal==="BUY"?"Ищем локальную нижнюю точку для входа вверх.":"Ищем локальную верхнюю точку для входа вниз.")+" Наблюдаем реальные тики Pocket Option до 60 секунд.";timer.textContent=state?Math.max(0,Math.ceil(state.deadline-Date.now()/1000))+"с":"…";label.textContent="ожидание подтверждения тиками";
+  }
+ }else{
+  title.textContent="Результат анализа готов";icon.textContent=d.signal==="BUY"?"↑":"↓";text.textContent="Получено направление "+(d.signal==="BUY"?"ВВЕРХ":"ВНИЗ")+". Сверьте актив, экспирацию и текущую цену в Pocket Option. Сайт не открывает сделки и не гарантирует исход.";timer.textContent=d.signal==="BUY"?"BUY":"SELL";label.textContent="сила сигнала: "+(d.strength??"—")+"/100 · не вероятность выигрыша";
+ }
+ finish(true,"ПОДТВЕРЖДАЮ · ТОЛЬКО РУЧНОЙ АНАЛИЗ");
 }
 function launchSignalAnalysis(){
  const overlay=$("signalLaunchOverlay");if(!overlay)return;overlay.hidden=false;updateSignalLaunchModal();
@@ -772,8 +780,9 @@ $("interval").addEventListener("change",loadDashboard);
  });
 })();
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
-$("analyzeButton").addEventListener("click",loadDashboard);
+$("analyzeButton").addEventListener("click",launchSignalAnalysis);
  $("signalLaunchClose")?.addEventListener("click",()=>{$("signalLaunchOverlay").hidden=true;});
+ $("signalLaunchConfirm")?.addEventListener("click",()=>{if(!$("signalLaunchConfirm").disabled)$("signalLaunchOverlay").hidden=true;});
  $("signalLaunchOverlay")?.addEventListener("click",e=>{if(e.target===$("signalLaunchOverlay"))$("signalLaunchOverlay").hidden=true;});
 
  $("referenceGenerate")?.addEventListener("click",launchSignalAnalysis);
