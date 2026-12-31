@@ -862,7 +862,11 @@ function updateScanStats(){
 async function runScanner(){
  if(scannerRunning||!assets.length)return;
  scannerRunning=true;scannerOffset=0;scannerRows=[];
+ // Freeze the scan configuration at start so changing a selector or strategy
+ // while a broker request is in flight cannot mix unlike results in one report.
  const category=$("scanCategory").value;
+ const interval=$("scanInterval").value;
+ const mode=activeMode;
  const categoryAssets=assets.filter(x=>category==="ALL"||String(x.assetType||"").toUpperCase()===category);
  scannerTotals={buy:0,sell:0,wait:0,no_data:0,scanned:0,total:categoryAssets.length};
  $("scanButton").disabled=true;$("scanStopButton").disabled=false;
@@ -872,7 +876,7 @@ async function runScanner(){
   let firstPage=true;
   while(scannerRunning&&(firstPage||scannerOffset<scannerTotals.total)){
    firstPage=false;
-   const d=await scanPage("/api/scan?"+new URLSearchParams({interval:$("scanInterval").value,category,mode:activeMode,offset:String(scannerOffset),limit:"1"}));
+   const d=await scanPage("/api/scan?"+new URLSearchParams({interval,category,mode,offset:String(scannerOffset),limit:"1"}));
    if(d.total!==undefined&&Number.isFinite(Number(d.total)))scannerTotals.total=Number(d.total);
    scannerTotals.scanned+=Number(d.scanned||0);
    scannerTotals.buy+=Number(d.buy||0);scannerTotals.sell+=Number(d.sell||0);
@@ -880,11 +884,11 @@ async function runScanner(){
    scannerRows.push(...(d.results||[]));scannerRows.sort((a,b)=>(b.strength||0)-(a.strength||0));
    scannerOffset=Number(d.next_offset??(scannerOffset+(d.scanned||0)));
    updateScanStats();renderScanRows();
-   $("scanMessage").textContent="Режим: "+(d.mode||activeMode)+" · проверено "+scannerTotals.scanned+" из "+scannerTotals.total+" · источник: Pocket Option WebSocket · "+(d.freshness_checked?"свежесть котировки проверяется":"свежесть не подтверждена")+".";
+   $("scanMessage").textContent="Режим: "+mode+" · "+interval+" · "+category+" · проверено "+scannerTotals.scanned+" из "+scannerTotals.total+" · источник: Pocket Option WebSocket · "+(d.freshness_checked?"свежесть котировки проверяется":"свежесть не подтверждена")+".";
    if(!d.has_more||!d.scanned)break;
   }
   $("scanProgress").textContent=scannerRunning?"ЗАВЕРШЁН":"ОСТАНОВЛЕН";
-  $("scanMessage").textContent=(scannerRunning?"Мультианализ категории завершён. ":"Сканирование остановлено пользователем. ")+"Обработано "+scannerTotals.scanned+"/"+scannerTotals.total+". Старые цены отображаются отдельно и не дают BUY/SELL.";
+  $("scanMessage").textContent=(scannerRunning?"Мультианализ категории завершён. ":"Сканирование остановлено пользователем. ")+"Параметры: "+mode+" · "+interval+" · "+category+". Обработано "+scannerTotals.scanned+"/"+scannerTotals.total+". Старые цены отображаются отдельно и не дают BUY/SELL.";
  }catch(e){$("scanMessage").textContent="Сканер остановлен из-за ошибки: "+e.message;}
  finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
 }
