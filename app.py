@@ -1116,6 +1116,12 @@ def stream_api():
                         "quoteAgeSeconds": latest_quote["ageSeconds"],
                         "updatedAt": datetime.now(timezone.utc).isoformat()
                     }
+                    # Payout is broker metadata, not a quote. Refresh at most once
+                    # per minute, even while candle history is still warming up.
+                    if now - payout_checked_at >= 60:
+                        payout_value = broker_payout_for_market(symbol, market_info)
+                        payout_checked_at = now
+                    payload["payout"] = payout_value
                     history_fresh, history_age = closed_candle_history_is_fresh(
                         closed_rows, seconds, now=now
                     )
@@ -1129,12 +1135,6 @@ def stream_api():
                         payload["lastCandleAgeSeconds"] = round(history_age)
                         payload["price"] = live_price
                         payload["candles"] = chart_rows
-                        # Payout is broker metadata, not a quote. Refresh at most once
-                        # per minute to avoid extra broker calls on every live tick.
-                        if now - payout_checked_at >= 60:
-                            payout_value = broker_payout_for_market(symbol, market_info)
-                            payout_checked_at = now
-                        payload["payout"] = payout_value
                         payload["outcomes"] = OUTCOME_TRACKER.observe(
                             symbol, interval, seconds,
                             payload.get("signal", "WAIT"), closed_rows, now=now
