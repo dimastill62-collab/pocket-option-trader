@@ -72,7 +72,7 @@ def auth_register():
     email = str(data.get("email") or "").strip().lower()
     password = str(data.get("password") or "")
     remote = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
-    if _auth_rate_limited("register:" + remote):
+    if _auth_rate_limited("register:" + remote) or _auth_rate_limited("register-email:" + email):
         return jsonify({"error": "Слишком много попыток. Подожди 15 минут."}), 429
     if not _AUTH_EMAIL_RE.fullmatch(email):
         return jsonify({"error": "Укажи корректный адрес электронной почты."}), 400
@@ -95,8 +95,10 @@ def auth_login():
     email = str(data.get("email") or "").strip().lower()
     password = str(data.get("password") or "")
     remote = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
-    if _auth_rate_limited("login:" + remote):
+    if _auth_rate_limited("login:" + remote) or _auth_rate_limited("login-email:" + email):
         return jsonify({"error": "Слишком много попыток. Подожди 15 минут."}), 429
+    if len(password) > 128:
+        return jsonify({"error": "Пароль не должен превышать 128 символов."}), 400
     with _AUTH_LOCK:
         record = _AUTH_USERS.get(email)
     if not record:
