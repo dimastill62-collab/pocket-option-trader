@@ -1681,3 +1681,81 @@ button:disabled{cursor:not-allowed;opacity:.55}
 
 /* Indicator metric focus: makes the terminal's right-desk controls lead to real broker-derived values. */
 .market-metric.metric-focus{outline:1px solid #65dcb0;box-shadow:0 0 0 3px #65dcb01a;transition:outline-color .2s,box-shadow .2s}
+
+
+/* Reference-video refinement: centered capsule navigation and paired phone previews. */
+.black-landing{min-height:640px;margin-left:-70px;margin-right:-70px;padding-left:clamp(22px,6vw,88px);padding-right:clamp(22px,6vw,88px);background:#030303}
+.black-nav{height:72px;position:relative;justify-content:center;gap:0;border-bottom-color:#171717}
+.black-logo{position:absolute;left:0;font-size:12px;letter-spacing:0}
+.black-logo-mark{width:22px;height:22px;border-radius:6px;font-size:11px}
+.black-nav-links{display:flex;align-items:center;gap:3px;padding:4px;border:1px solid #252525;border-radius:28px;background:#090909}
+.black-nav-links a{padding:9px 14px;border-radius:22px;color:#929292;font-size:9px;white-space:nowrap}
+.black-nav-links a:hover,.black-nav-links a:focus-visible{background:#eee;color:#080808}
+.black-nav-login{position:absolute;right:0;padding:9px 14px;font-size:9px}
+.black-hero-content{max-width:1120px;grid-template-columns:minmax(290px,.85fr) minmax(420px,1.15fr);gap:30px;padding:55px 0 35px;min-height:470px}
+.black-hero-copy h1{max-width:470px;font-size:clamp(39px,4.2vw,56px);line-height:1.04;letter-spacing:-2.1px}
+.black-hero-copy>p{max-width:390px;font-size:11px;line-height:1.8;color:#999}
+.black-primary-cta{border-radius:4px;padding:12px 16px;font-size:10px}
+.black-secondary-cta{font-size:9px}
+.black-hero-foot{margin-top:27px;font-size:7px;gap:15px}
+.black-hero-visual{min-height:430px;overflow:visible}
+.black-wave{position:absolute;width:470px;height:350px;right:0;top:35px;opacity:.34;filter:blur(.2px);background:repeating-radial-gradient(ellipse at 70% 50%,transparent 0 8px,rgba(170,170,170,.15) 9px 10px,transparent 11px 17px);mask-image:radial-gradient(ellipse at center,#000 20%,transparent 72%);transform:rotate(-17deg)}
+.black-phone-stage{position:relative;width:min(100%,520px);height:410px;display:flex;align-items:center;justify-content:center;perspective:1100px}
+.black-phone{position:absolute;border:1px solid #414141;border-radius:28px;background:linear-gradient(145deg,#171717,#080808);padding:8px;box-shadow:0 28px 70px #000,0 0 0 1px #ffffff08;overflow:hidden}
+.black-phone-back{width:205px;height:360px;left:20px;top:34px;transform:rotate(-7deg) translateY(8px);opacity:.88}
+.black-phone-front{width:245px;height:410px;right:38px;top:4px;z-index:2;transform:rotate(3deg)}
+.phone-speaker{position:absolute;z-index:3;top:9px;left:50%;width:48px;height:7px;border-radius:8px;background:#050505;transform:translateX(-50%);border:1px solid #242424}
+.phone-screen{height:100%;border-radius:21px;background:#090b0d;border:1px solid #252525;padding:22px 10px 10px;overflow:hidden}
+.phone-head{display:flex;justify-content:space-between;align-items:center;color:#ddd;font-size:7px;letter-spacing:.4px}
+.phone-head span{color:#8e8e8e;font-size:7px}
+.phone-market{display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding:8px 7px;background:#111;border:1px solid #242424;border-radius:5px;color:#8e8e8e;font-size:7px}
+.phone-market b{font:11px var(--mono);color:#eee}
+.phone-chart{position:relative;height:112px;margin-top:8px;background:#080808;border:1px solid #202020;border-radius:4px;overflow:hidden}
+.phone-chart-large{height:145px}
+.phone-chart-grid{position:absolute;inset:0;background-image:linear-gradient(#fff0 24%,#ffffff0d 25%,#fff0 26%),linear-gradient(90deg,#ffffff0b 1px,transparent 1px);background-size:100% 25%,20% 100%}
+.phone-chart svg{position:absolute;inset:0;width:100%;height:100%}
+.phone-mini-label{margin:13px 0 6px;color:#777;font:7px var(--mono);letter-spacing:1px}
+.phone-wait-card{padding:11px 9px;border:1px solid #252525;border-left:2px solid #888;border-radius:5px;background:#101010}
+.phone-wait-card span,.phone-wait-card b,.phone-wait-card small{display:block}
+.phone-wait-card span{font-size:6px;color:#777;letter-spacing:.7px}
+.phone-wait-card b{font:700 19px var(--mono);color:#ddd;margin:5px 0}
+.phone-wait-card small{font-size:7px;color:#888}
+.phone-bottom-line{display:flex;justify-content:space-around;margin-top:17px}
+.phone-bottom-line i{width:16px;height:3px;border-radius:3px;background:#333}
+.phone-signal-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 7px;border:1px solid #262626;border-radius:5px;background:#111}
+.phone-signal-row span{font-size:7px;color:#888}
+.phone-signal-row b{font:700 9px var(--mono);color:#ddd}
+.phone-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+.phone-actions span{padding:10px 4px;text-align:center;border-radius:4px;background:#151515;border:1px solid #333;color:#bbb;font:700 9px var(--mono)}
+.phone-disclaimer{margin-top:9px;text-align:center;color:#666;font-size:5px;letter-spacing:.5px}
+.phone-stage-caption{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#777;font:7px var(--mono);letter-spacing:1.4px}
+.phone-stage-caption i{display:inline-block;width:4px;height:4px;margin:0 7px 1px;border-radius:50%;background:#888}
+.black-hero-bottom{max-width:1120px;padding:15px 0;font-size:7px}
+.black-hero-bottom b{font-size:13px}
+@media(max-width:850px){
+ .black-landing{margin-left:-18px;margin-right:-18px;min-height:0}
+ .black-nav{justify-content:space-between}
+ .black-logo{position:static}
+ .black-nav-links{display:none}
+ .black-nav-login{position:static}
+ .black-hero-content{grid-template-columns:1fr;gap:10px;padding:45px 0 25px}
+ .black-hero-visual{min-height:390px}
+ .black-phone-stage{height:390px}
+ .black-phone-back{left:calc(50% - 190px)}
+ .black-phone-front{right:calc(50% - 190px)}
+}
+@media(max-width:560px){
+ .black-nav{height:58px}
+ .black-logo{font-size:10px}
+ .black-nav-login{font-size:8px;padding:8px 10px}
+ .black-hero-content{padding-top:36px}
+ .black-hero-copy h1{font-size:38px}
+ .black-hero-copy>p{font-size:10px}
+ .black-hero-actions{gap:14px;flex-wrap:wrap}
+ .black-hero-visual{min-height:335px}
+ .black-phone-stage{height:335px;transform:scale(.84);transform-origin:top center}
+ .black-phone-back{left:calc(50% - 175px);top:22px;width:180px;height:315px}
+ .black-phone-front{right:calc(50% - 170px);top:0;width:210px;height:350px}
+ .phone-screen{padding-top:20px}
+ .black-hero-bottom{gap:10px}
+}
