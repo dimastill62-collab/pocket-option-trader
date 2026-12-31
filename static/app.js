@@ -476,37 +476,58 @@ function updateQuoteFreshness(){
  }
  if(label)label.textContent="Тик брокера · "+Math.max(0,age).toFixed(1)+" сек назад";
 }
+let sniperEntryState=null;
 function updateSniperEntryTimer(){
  const value=$("sniperEntryTimer"),hint=$("sniperEntryHint"),box=$("sniperEntryBox");
- const action=$("sniperEntryAction"),price=$("sniperEntryPrice");
- if(!value||!hint||!box||!action||!price)return;
+ const action=$("sniperEntryAction"),priceLabel=$("sniperEntryPrice");
+ if(!value||!hint||!box||!action||!priceLabel)return;
  const d=currentSignal;
- const wait=(message)=>{value.textContent="—";action.textContent="ТОЧКА ВХОДА";hint.textContent=message;price.textContent="Цена входа: —";box.classList.remove("ready");box.classList.add("wait");};
- if(activeMode!=="sniper"){wait("Выберите режим «Снайпер»");return;}
+ const wait=(message)=>{
+  sniperEntryState=null;value.textContent="—";action.textContent="ТОЧКА ВХОДА";
+  hint.textContent=message;priceLabel.textContent="Цена входа: —";
+  box.classList.remove("ready");box.classList.add("wait");
+ };
+ if(!["sniper","scalping","safe"].includes(activeMode)){wait("Снайперская точка доступна в режимах «Снайпер», «Скальпинг» и «Безопасный».");return;}
  if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true){wait("Нет подтверждённого сигнала — WAIT");return;}
- const now=Date.now()/1000,quoteTs=Number(d.quoteTimestamp||0);
- if(!quoteTs||now-quoteTs>30||quoteTs-now>5){wait("Котировка устарела — ждём свежий тик");return;}
- const raw=$("interval")?.value||"1m",unit=raw.slice(-1),amount=Number(raw.slice(0,-1));
- if(!Number.isFinite(amount)||amount<=0||!["s","m","h"].includes(unit)){wait("Не удалось определить таймфрейм");return;}
- const seconds=amount*(unit==="s"?1:unit==="m"?60:3600);
- const candleOpen=(Math.floor(now/seconds)+1)*seconds;
- const remaining=Math.max(0,Math.ceil(candleOpen-now));
- const side=d.signal==="BUY"?"ВВЕРХ":"ВНИЗ";
- price.textContent="Ориентир цены: "+fmt(d.price);
- if(remaining>2){
-  action.textContent="СНАЙПЕРСКИЙ ВХОД ЗАРЯЖЕН · "+side;
-  hint.textContent="Вход планируется на открытии следующей свечи, только если сигнал сохранится.";
-  value.textContent=remaining+" сек";
+ const now=Date.now()/1000,quoteTs=Number(d.quoteTimestamp||0),currentPrice=Number(d.price);
+ if(!quoteTs||now-quoteTs>30||quoteTs-now>5||!Number.isFinite(currentPrice)){wait("Нет свежей котировки Pocket Option — ждём новый тик");return;}
+ const side=d.signal,modeKey=selectedSymbol+"|"+$("interval").value+"|"+activeMode+"|"+side;
+ if(!sniperEntryState||sniperEntryState.key!==modeKey){
+  sniperEntryState={key:modeKey,side,startedAt:now,deadline:now+60,lastQuoteTs:quoteTs,lastPrice:currentPrice,bestPrice:currentPrice,reversalTicks:0,readyAt:null,phase:"observing"};
+ }else if(quoteTs>sniperEntryState.lastQuoteTs){
+  const state=sniperEntryState,previous=state.lastPrice;
+  if(side==="BUY"){
+   if(currentPrice<=state.bestPrice){state.bestPrice=currentPrice;state.reversalTicks=0;}
+   else if(currentPrice>state.bestPrice&&currentPrice>previous)state.reversalTicks++;
+   else if(currentPrice<previous)state.reversalTicks=0;
+  }else{
+   if(currentPrice>=state.bestPrice){state.bestPrice=currentPrice;state.reversalTicks=0;}
+   else if(currentPrice<state.bestPrice&&currentPrice<previous)state.reversalTicks++;
+   else if(currentPrice>previous)state.reversalTicks=0;
+  }
+  state.lastPrice=currentPrice;state.lastQuoteTs=quoteTs;
+ }
+ const state=sniperEntryState,elapsed=Math.max(0,now-state.startedAt),remaining=Math.max(0,Math.ceil(state.deadline-now));
+ priceLabel.textContent="Лучшая наблюдаемая цена: "+fmt(state.bestPrice)+" · текущая: "+fmt(currentPrice);
+ if(state.phase==="observing"&&elapsed>=3&&state.reversalTicks>=3){
+  state.phase="ready";state.readyAt=now;
+ }
+ if(state.phase==="ready"&&now-state.readyAt>5)state.phase="expired";
+ if(state.phase==="observing"&&now>=state.deadline)state.phase="expired";
+ if(state.phase==="ready"){
+  action.textContent="ТОЧКА ВХОДА ПОДТВЕРЖДЕНА · "+(side==="BUY"?"ВВЕРХ":"ВНИЗ");
+  hint.textContent="Цена отступила от локального экстремума на трёх последовательных свежих тиках. Проверьте котировку и направление вручную.";
+  value.textContent="ГОТОВО · 5 СЕК";
   box.classList.add("ready");box.classList.remove("wait");
- }else if(remaining>0){
-  action.textContent="СНАЙПЕРСКИЙ ВХОД ЗАРЯЖЕН · "+side;
-  hint.textContent="До открытия свечи. Не входить, если направление сигнала изменилось.";
-  value.textContent=remaining+" сек";
-  box.classList.add("ready");box.classList.remove("wait");
+ }else if(state.phase==="expired"){
+  action.textContent="ТОЧКА ВХОДА НЕ ПОДТВЕРЖДЕНА";
+  hint.textContent="Окно ожидания завершено или подтверждение устарело. Не входите по старому сигналу — запустите новый анализ.";
+  value.textContent="WAIT";
+  box.classList.remove("ready");box.classList.add("wait");
  }else{
-  action.textContent="СНАЙПЕРСКИЙ ВХОД ЗАРЯЖЕН · "+side;
-  hint.textContent="Дождитесь обновления анализа и свежего тика; не используйте старый сигнал автоматически.";
-  value.textContent="СЕЙЧАС";
+  action.textContent="СНАЙПЕРСКИЙ ВХОД ЗАРЯЖЕН · "+(side==="BUY"?"ВВЕРХ":"ВНИЗ");
+  hint.textContent=(side==="BUY"?"Ищем локальную нижнюю точку":"Ищем локальную верхнюю точку")+" · ждём минимум 3 секунды и подтверждение разворота свежими тиками.";
+  value.textContent=remaining+" сек";
   box.classList.remove("ready");box.classList.add("wait");
  }
 }
