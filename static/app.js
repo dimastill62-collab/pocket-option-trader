@@ -556,10 +556,12 @@ function renderSignal(d){
   d.signal="WAIT";
   d.modeGuardReason="Фильтр режима "+activeMode+": "+failures.join("; ")+". Сигнал заблокирован — WAIT.";
  }
+ currentSignal=d;
+ lastCandles=Array.isArray(d.candles)?d.candles:[];
  renderProDetails(d);
  renderMarketMetrics(d);
  renderSignalOutcomes(d.outcomes);
- currentSignal=d;lastCandles=d.candles||[];saveSignalHistory(d);
+ saveSignalHistory(d);
  chartState.livePrice=d.price!=null&&Number.isFinite(Number(d.price))?Number(d.price):null;
  if(chartState.displayPrice===null)chartState.displayPrice=chartState.livePrice;
  const asset=assets.find(x=>x.symbol===selectedSymbol);
@@ -595,7 +597,7 @@ async function loadDashboard(){
  resetValidation();
  setConnection(true,"Проверяем свежую котировку выбранного актива","checking");
  $("lastPrice").textContent="—";$("confidence").textContent="—";$("confidenceBar").style.width="0%";
- ["metricTrend","metricRsi","metricAtr","metricVolatility","metricCandles","metricCandleTime"].forEach(id=>$(id).textContent="—");
+ ["metricTrend","metricRsi","metricAtr","metricVolatility","metricMacd","metricAdx","metricCci","metricCandles","metricCandleTime"].forEach(id=>$(id).textContent="—");
  renderSignalOutcomes(null);
  $("signalOrb").className="signal-orb wait";$("signalWord").textContent="ПОИСК СИГНАЛА";
  $("chartEmpty").hidden=false;
