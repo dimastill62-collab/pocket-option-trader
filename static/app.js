@@ -74,24 +74,48 @@ function setConnection(ok, detail, state){
   live.lastChild.textContent=connected?" FEED CONNECTED":status==="waiting"?" FEED WAITING":status==="checking"?" FEED CHECKING":" FEED OFFLINE";
  }
 }
+const favoriteSymbols=new Set((()=>{try{return JSON.parse(localStorage.getItem("poFavoriteAssets")||"[]")}catch(e){return []}})());
+let activeMarketFilter="all",activeCategoryFilter="ALL";
+function toggleFavorite(symbol){
+ if(favoriteSymbols.has(symbol))favoriteSymbols.delete(symbol);else favoriteSymbols.add(symbol);
+ try{localStorage.setItem("poFavoriteAssets",JSON.stringify([...favoriteSymbols]));}catch(e){}
+ renderAssets();
+}
 function renderAssets(){
  renderQuickAssets();
  const refSelect=$("referenceAsset");
  if(refSelect){const current=selectedSymbol;refSelect.innerHTML="";assets.forEach(x=>{const o=document.createElement("option");o.value=x.symbol;o.textContent=x.name+" · "+x.symbol+(x.assetType==="OTC"?" OTC":"");refSelect.appendChild(o)});refSelect.value=current;}
  const q=$("assetSearch").value.trim().toLowerCase();
- const filtered=assets.filter(x=>(x.name+" "+x.symbol).toLowerCase().includes(q));
+ const filtered=assets.filter(x=>{
+  const matchesQuery=(x.name+" "+x.symbol).toLowerCase().includes(q);
+  const matchesMarket=activeMarketFilter==="all"||(activeMarketFilter==="OTC"?x.assetType==="OTC":activeMarketFilter==="EXCHANGE"?x.assetType!=="OTC":favoriteSymbols.has(x.symbol));
+  const matchesCategory=activeCategoryFilter==="ALL"||x.assetType===activeCategoryFilter;
+  return matchesQuery&&matchesMarket&&matchesCategory;
+ });
  $("visibleCount").textContent=filtered.length+" / "+assets.length;
  $("assetList").innerHTML="";
- if(!filtered.length){$("assetList").innerHTML='<div class="list-placeholder">Активы не найдены.</div>';return}
+ if(!filtered.length){$("assetList").innerHTML='<div class="list-placeholder">Активы не найдены в выбранном фильтре.</div>';return}
  filtered.forEach(x=>{
   const row=document.createElement("div");row.className="asset-row"+(x.symbol===selectedSymbol?" selected":"");
   const name=document.createElement("div");const strong=document.createElement("strong");strong.textContent=x.name;
   const sub=document.createElement("small");sub.textContent=x.symbol;name.append(strong,sub);
   const type=document.createElement("span");type.className="asset-type";type.textContent=x.assetType||"FOREX";
   const status=document.createElement("span");status.className="asset-status";status.textContent="● LISTED";
-  row.append(name,type,status);row.addEventListener("click",()=>selectAsset(x.symbol));$("assetList").appendChild(row);
+  const favorite=document.createElement("button");favorite.type="button";favorite.className="asset-favorite"+(favoriteSymbols.has(x.symbol)?" active":"");favorite.textContent=favoriteSymbols.has(x.symbol)?"★":"☆";favorite.title=favoriteSymbols.has(x.symbol)?"Убрать из избранного":"Добавить в избранное";favorite.setAttribute("aria-label",favorite.title);
+  favorite.addEventListener("click",event=>{event.stopPropagation();toggleFavorite(x.symbol);});
+  row.append(name,type,status,favorite);row.addEventListener("click",()=>selectAsset(x.symbol));$("assetList").appendChild(row);
  });
 }
+document.querySelectorAll(".asset-filter").forEach(button=>button.addEventListener("click",()=>{
+ activeMarketFilter=button.dataset.market||"all";
+ document.querySelectorAll(".asset-filter").forEach(item=>item.classList.toggle("active",item===button));
+ renderAssets();
+}));
+document.querySelectorAll(".asset-category").forEach(button=>button.addEventListener("click",()=>{
+ activeCategoryFilter=button.dataset.category||"ALL";
+ document.querySelectorAll(".asset-category").forEach(item=>item.classList.toggle("active",item===button));
+ renderAssets();
+}));
 function selectAsset(symbol){
  selectedSymbol=symbol;renderAssets();loadDashboard();
 }
@@ -607,7 +631,7 @@ document.querySelectorAll(".reference-indicators button[data-indicator]").forEac
  const existing=document.querySelector('.indicator-toggle[data-indicator="'+button.dataset.indicator+'"]');if(existing)existing.click();
  button.classList.toggle("active",existing?.classList.contains("active")||false);
 }));
-$("referenceGenerate")?.addEventListener("click",()=>$("analyzeButton").click());
+// The dedicated launch handler below performs one refresh and opens the signal guide.
 
 const referenceAsset=$("referenceAsset");if(referenceAsset)referenceAsset.addEventListener("change",()=>selectAsset(referenceAsset.value));
 $("interval").addEventListener("change",loadDashboard);
