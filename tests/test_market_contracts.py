@@ -94,5 +94,32 @@ class MarketContractTests(unittest.TestCase):
         self.assertEqual(age, 24)
 
 
+    def test_stream_rejects_stale_quote_through_shared_freshness_gate(self):
+        now = 2_000_000_000
+
+        class StaleQuoteClient:
+            def ticks(self, symbol, limit=1):
+                return []
+
+            def latest_tick(self, symbol, max_age=30):
+                return {"time": now - 31, "price": 1.1}
+
+        client = app_module.app.test_client()
+        market = {"symbol": "EURUSD", "assetType": "FOREX"}
+        with patch.object(app_module, "_LAST_DISK_GUARD_RUN", now), \\
+             patch.object(app_module.time, "time", return_value=now), \\
+             patch.object(app_module, "markets", return_value=[market]), \\
+             patch.object(app_module, "get_client", return_value=StaleQuoteClient()), \\
+             patch.object(app_module, "get_candles", return_value=[]):
+            response = client.get("/api/stream?symbol=EURUSD&interval=3s", buffered=False)
+            iterator = iter(response.response)
+            first_event = next(iterator)
+            response.close()
+
+        self.assertIn(b"event: feed_wait", first_event)
+        self.assertNotIn(b'"signal": "BUY"', first_event)
+        self.assertNotIn(b'"signal": "SELL"', first_event)
+
+
 if __name__ == "__main__":
     unittest.main()
