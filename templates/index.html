@@ -162,7 +162,7 @@
             <div class="reference-desk-label">РЕЖИМ АНАЛИЗА</div>
             <div class="reference-signal-modes"><button class="active" data-mode="scalping" type="button">Скальпинг</button><button data-mode="trend" type="button">Тренд</button><button data-mode="safe" type="button">Безопасный</button><button data-mode="sniper" type="button">Снайпер</button></div>
             <div class="reference-desk-label">ИНДИКАТОРЫ</div>
-            <div class="reference-indicators"><button type="button" data-indicator="sma20">MA</button><button type="button" data-indicator="sma50">EMA</button><button type="button" data-indicator="volume">VOL</button><button type="button">RSI</button><button type="button">MACD</button><button type="button" data-indicator="band">BB</button><button type="button">ADX</button><button type="button">CCI</button></div>
+            <div class="reference-indicators"><button type="button" data-indicator="sma20">MA</button><button type="button" data-indicator="sma50">EMA</button><button type="button" data-indicator="volume">VOL</button><button type="button" data-indicator="rsi">RSI</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="band">BB</button><button type="button" data-indicator="adx">ADX</button><button type="button" data-indicator="cci">CCI</button></div>
             <div class="reference-ai-score"><div><span>СОГЛАСИЕ ФАКТОРОВ</span><b id="referenceAiScore">—</b></div><div class="reference-ai-track"><i id="referenceAiBar"></i></div></div>
             <button class="reference-generate" id="referenceGenerate" type="button">✦ &nbsp; Получить сигнал</button>
           </div>
@@ -190,7 +190,10 @@
               <div class="market-metric"><small>ТРЕНД EMA</small><b id="metricTrend">—</b></div>
               <div class="market-metric"><small>RSI 14</small><b id="metricRsi">—</b></div>
               <div class="market-metric"><small>ATR 14</small><b id="metricAtr">—</b></div>
-              <div class="market-metric"><small>ВОЛАТИЛЬНОСТЬ</small><b id="metricVolatility">—</b></div>
+              <div class="market-metric"><small>ВОЛАТИЛЬНОСТЬ ATR</small><b id="metricVolatility">—</b></div>
+              <div class="market-metric" id="metricCardMacd"><small>MACD / SIGNAL</small><b id="metricMacd">—</b></div>
+              <div class="market-metric" id="metricCardAdx"><small>ADX 14</small><b id="metricAdx">—</b></div>
+              <div class="market-metric" id="metricCardCci"><small>CCI 20</small><b id="metricCci">—</b></div>
               <div class="market-metric"><small>ЗАКРЫТЫХ СВЕЧЕЙ</small><b id="metricCandles">—</b></div>
               <div class="market-metric"><small>СВЕЧА АНАЛИЗА</small><b id="metricCandleTime">—</b></div>
             </div>
