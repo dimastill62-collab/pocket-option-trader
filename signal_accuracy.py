@@ -58,6 +58,13 @@ def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
         if side not in ("BUY", "SELL"):
             if diagnostics is not None:
                 diagnostics["no_directional_signal"] += 1
+                raw_reason = decision.get("mode_guard_reason")
+                if not raw_reason:
+                    reasons = decision.get("reasons")
+                    raw_reason = reasons[-1] if isinstance(reasons, list) and reasons else "WAIT без указанной причины"
+                reason = " ".join(str(raw_reason).split())[:240]
+                counts = diagnostics.setdefault("wait_reasons", {})
+                counts[reason] = counts.get(reason, 0) + 1
             return None
         score = float(decision.get("quality_score") or 0)
         raw_factors = decision.get("available_factors", 0)
@@ -175,6 +182,7 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
             "factor_gate_rejected": 0, "direction_mismatch": 0,
             "noncontiguous_expiry_candle": 0, "invalid_outcome_price": 0,
             "invalid_or_unreadable_sample": 0,
+            "wait_reasons": {},
         },
     }
     if timeframe_seconds is None:
