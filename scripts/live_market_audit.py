@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Read-only live validation of Pocket Option signals on the deployed NOVA API.
 
-This audit never places orders. It checks one representative Forex and OTC
-instrument across every supported timeframe and records all four walk-forward
+This audit never places orders. It checks two representative Forex and two OTC
+instruments across every supported timeframe and records all four walk-forward
 mode results returned by /api/validate.
 """
 import json
@@ -111,20 +111,35 @@ def get_json(path, timeout=REQUEST_TIMEOUT):
 
 
 def choose_samples(symbols):
+    """Choose two liquid-looking named samples per category, with catalogue fallbacks."""
     forex = [x for x in symbols if str(x.get("assetType", "")).upper() == "FOREX"]
     otc = [x for x in symbols if str(x.get("assetType", "")).upper() == "OTC"]
-    selected = []
-    if forex:
-        selected.append(next((x for x in forex if x.get("symbol") == "EURUSD"), forex[0]))
-    if otc:
-        selected.append(next((x for x in otc if x.get("symbol") == "EURUSD_otc"), otc[0]))
+
+    def pick(group, preferred):
+        selected = []
+        by_symbol = {str(item.get("symbol", "")): item for item in group}
+        for symbol in preferred:
+            item = by_symbol.get(symbol)
+            if item is not None and item not in selected:
+                selected.append(item)
+            if len(selected) == 2:
+                return selected
+        for item in group:
+            if item not in selected:
+                selected.append(item)
+            if len(selected) == 2:
+                break
+        return selected
+
+    selected = pick(forex, ("EURUSD", "GBPUSD", "USDJPY"))
+    selected += pick(otc, ("EURUSD_otc", "GBPUSD_otc", "USDJPY_otc"))
     return selected, len(forex), len(otc)
 
 
 def main():
     report = {
         "audit_version": "2.8",
-        "audit_scope": "all 18 supported timeframes from 3 seconds through 5 hours on representative Forex and OTC samples",
+        "audit_scope": "all 18 supported timeframes from 3 seconds through 5 hours on two representative Forex and two OTC samples",
         "validation_policy": {
             "max_historical_validation_samples": 30,
             "max_oos_validation_samples": 100,
@@ -217,13 +232,12 @@ def main():
         report["issues"].append("The broker catalogue contains no Forex instruments.")
     if otc_count == 0:
         report["issues"].append("The broker catalogue contains no OTC instruments.")
-    if len(selected) != 2:
-        report["issues"].append("Both Forex and OTC samples are required for a complete audit.")
+    if len(selected) < 4:
+        report["issues"].append("Two Forex and two OTC samples are required for the expanded audit.")
 
-    # Probe only the two representative assets here. The previous all-catalogue
-    # sweep (100+ requests) overloaded the free web instance and caused health
-    # check timeouts. Catalogue counts are still recorded; all 18 intervals and
-    # all four modes remain covered by the representative Forex/OTC validation.
+    # Probe only four representative assets. The previous all-catalogue sweep
+    # (100+ requests) overloaded the free web instance and caused health check
+    # timeouts. This expands validation coverage without scanning the full catalogue.
     market_probes = list(selected)
     validation_checks = [
         (market, interval)
@@ -232,8 +246,8 @@ def main():
     ]
     total = len(market_probes) + len(validation_checks)
     report["coverage_plan"] = {
-        "representative_forex_otc_live_probe": "1m /api/market_probe for one Forex and one OTC sample; full catalogue counts recorded separately",
-        "validation_scope": "all 18 supported timeframes from 3s through 5h; every mode is evaluated on representative Forex and OTC assets",
+        "representative_forex_otc_live_probe": "1m /api/market_probe for two Forex and two OTC samples; full catalogue counts recorded separately",
+        "validation_scope": "all 18 supported timeframes from 3s through 5h; every mode is evaluated on two Forex and two OTC assets",
         "excluded_catalog_assets": len(symbols) - len(market_probes),
         "representative_assets_short_timeframes": [x.get("symbol") for x in selected],
         "market_probe_checks": len(market_probes),
