@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: nova-pocketoption-live-audit-v2
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   live-audit:
