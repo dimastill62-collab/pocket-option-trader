@@ -100,6 +100,37 @@ def _evaluate(rows, positions, signal_fn, min_score, min_factors,
     return stats
 
 
+def attach_payout_metrics(result, payout):
+    """Add binary-option break-even and expectancy metrics when broker payout is known.
+
+    payout may be supplied as either a fraction (0.8) or percent (80).
+    Draws are excluded from resolved-trade expectancy; no payout is assumed
+    when the broker does not provide a valid positive value.
+    """
+    enriched = dict(result or {})
+    try:
+        rate = float(payout)
+        if not math.isfinite(rate) or rate <= 0:
+            return enriched
+        if rate > 1.0:
+            rate /= 100.0
+        if rate <= 0 or rate > 1.5:
+            return enriched
+    except (TypeError, ValueError, OverflowError):
+        return enriched
+
+    wins = max(0, int(enriched.get("wins") or 0))
+    losses = max(0, int(enriched.get("losses") or 0))
+    resolved = wins + losses
+    enriched["payout_percent"] = round(rate * 100.0, 2)
+    enriched["breakeven_win_rate"] = round(100.0 / (1.0 + rate), 2)
+    enriched["expected_return_per_resolved_trade_pct"] = (
+        round(((wins * rate - losses) / resolved) * 100.0, 2)
+        if resolved else None
+    )
+    return enriched
+
+
 def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
                           min_win_rate=85.0, min_score=0, min_factors=0,
                           folds=3, timeframe="1m", required_side=None):
