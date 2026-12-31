@@ -1053,17 +1053,17 @@ def stream_api():
             # on every polling cycle and overload the free Render instance.
             cached_rows = []
             last_history_refresh = 0.0
+            history_refresh_interval = 2 if seconds < 60 else 10
             while True:
                 try:
                     client = get_client()
                     client.ticks(symbol, limit=1)
                     latest_quote = client.latest_tick(symbol, max_age=30) if hasattr(client, "latest_tick") else None
-                    # Load broker history independently from the live-tick check,
-                    # but refresh it at most once every 10 seconds per SSE stream.
-                    # Live quotes are still checked every loop; stale-quote protection
-                    # remains active while cached chart history is reused.
+                    # Refresh tick-built second candles every 2 seconds, matching
+                    # their short cache TTL; broker-native minute+ history can refresh
+                    # every 10 seconds. Live quotes are still checked every loop.
                     history_clock = time.monotonic()
-                    if not cached_rows or history_clock - last_history_refresh >= 10:
+                    if not cached_rows or history_clock - last_history_refresh >= history_refresh_interval:
                         cached_rows = get_candles(symbol, interval, 240)
                         last_history_refresh = history_clock
                     rows = cached_rows
