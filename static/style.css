@@ -1874,3 +1874,10 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .black-hero-copy>p,.black-hero-actions,.black-hero-foot{animation:none!important;filter:none}
  .black-hero-copy h1 span{color:#aaa;background:none;-webkit-text-fill-color:currentColor}
 }
+
+
+/* Prominent confirmed sniper-entry status, matching the reference video */
+.sniper-entry-box.ready{background:linear-gradient(110deg,#17251f,#19251f);border-color:#6eaa88;box-shadow:inset 0 0 0 1px rgba(110,170,136,.12)}
+.sniper-entry-box.ready span{color:#b9f1ce;font-size:10px;font-weight:800;letter-spacing:.65px}
+.sniper-entry-box.ready small{color:#c3d6ca}
+.sniper-entry-box.ready strong{color:#d8ffe5}
