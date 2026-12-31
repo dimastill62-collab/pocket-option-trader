@@ -2175,3 +2175,39 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .asset-panel-open>.asset-panel{position:fixed!important;top:88px!important;left:8px!important;height:70vh!important;width:min(290px,calc(100vw - 24px))!important}
  .asset-panel-open:after{inset:80px 0 0!important}
 }
+
+
+/* Black OptionVision-inspired terminal skin: original branding and broker read-only data. */
+:root{--bg:#050505;--panel:#090a0c;--panel2:#070809;--line:#1b1d21;--muted:#858b95;--text:#f0f2f5}
+html,body{background:#050505!important}
+body{background:#050505!important;color:#f0f2f5!important}
+.app-shell,.main{background:#050505!important}
+.sidebar{background:#060708!important;border-color:#1b1d21!important}
+.topbar{background:#050505!important;border-color:#1b1d21!important}
+.panel,.chart-panel,.reference-desk,.signal-panel,.ticket-panel,.market-metrics-panel,.outcome-panel{background:#090a0c!important;border-color:#1c1e22!important;box-shadow:0 8px 26px #0008!important}
+.chart-wrap,.chart-wrap canvas{background:#050607!important}
+.workspace{gap:8px!important}
+.reference-desk{padding:11px!important;display:flex!important;flex-direction:column!important;gap:9px!important}
+.reference-desk-tabs{display:grid!important;grid-template-columns:1fr 1fr!important;gap:5px!important}
+.reference-desk-tabs button{min-height:32px!important;background:#101216!important;border:1px solid #25282e!important;color:#aab0ba!important;border-radius:6px!important;font-size:10px!important;font-weight:700!important}
+.reference-desk-tabs button.active{background:#171b20!important;color:#fff!important;border-color:#4b535e!important}
+.reference-desk-label{font-size:8px!important;letter-spacing:1.15px!important;color:#8e96a2!important;margin:2px 0 -3px!important}
+.reference-expiries{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important}
+.reference-expiries button{min-width:0!important;padding:7px 2px!important;background:#111317!important;border:1px solid #25282e!important;color:#c4c9d1!important;border-radius:5px!important;font-size:9px!important}
+.reference-expiries button.active{background:#18221e!important;border-color:#2b9d70!important;color:#5ee0a9!important}
+.reference-signal-modes{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}
+.reference-signal-modes button{min-height:32px!important;background:#111317!important;border:1px solid #25282e!important;border-radius:5px!important;color:#c4c9d1!important;font-size:9px!important}
+.reference-signal-modes button.active{background:#17221e!important;border-color:#2b9d70!important;color:#6be4b0!important}
+.reference-indicators{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important}
+.reference-indicators button{background:#111317!important;border:1px solid #25282e!important;color:#d1d5dc!important;border-radius:5px!important;padding:7px 2px!important;font-size:9px!important}
+.reference-ai-score{background:#0d1013!important;border:1px solid #20242a!important;border-radius:6px!important;padding:9px!important}
+.reference-generate{min-height:39px!important;background:#1a9c6d!important;color:#fff!important;border:0!important;border-radius:6px!important;font-weight:800!important;letter-spacing:.3px!important}
+.reference-engine{display:flex;align-items:center;gap:8px;padding:8px;background:#0d1013;border:1px solid #20242a;border-radius:6px}
+.reference-engine-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#38d89a;box-shadow:0 0 9px #38d89a88}
+.reference-engine span:nth-child(2){display:flex;flex-direction:column;gap:2px}
+.reference-engine b{font-size:9px;letter-spacing:.6px;color:#e8edf2}
+.reference-engine small{font-size:8px;color:#8b929d}
+.reference-engine em{margin-left:auto;font-style:normal;font:8px var(--mono);color:#58d6a0;border:1px solid #245f49;padding:3px 5px;border-radius:4px}
+.signal-orb{background:#0b0d10!important;border-color:#282d34!important}
+.news-guard-status{background:#0b0d10!important}
+@media(max-width:900px){.reference-expiries{grid-template-columns:repeat(5,minmax(0,1fr))!important}.reference-desk{gap:8px!important}}
