@@ -43,6 +43,7 @@ class PayoutResolutionTests(unittest.TestCase):
         self.assertIn("now - payout_checked_at >= 60", stream)
         self.assertIn("broker_payout_for_market(symbol, market_info)", stream)
         self.assertIn('payload["payout"] = payout_value', stream)
+        self.assertLess(stream.index('payload["payout"] = payout_value'), stream.index("if len(closed_rows) >= 50"))
         self.assertNotIn('payload["payout"] = None', stream)
 
     def test_returns_unavailable_when_both_sources_are_missing(self):
