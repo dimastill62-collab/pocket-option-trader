@@ -1818,3 +1818,32 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .bot-card:last-child{grid-column:auto}
  .workspace>.right-column{grid-template-columns:1fr}
 }
+
+
+/* Match reference terminal: vertical asset rail on the left of the chart */
+.workspace{
+  grid-template-columns:minmax(205px,245px) minmax(0,1fr) minmax(270px,305px);
+  grid-template-areas:"assets chart desk";
+  gap:14px;
+  align-items:start;
+}
+.workspace>.asset-panel{grid-area:assets;min-width:0}
+.workspace>.chart-panel{grid-area:chart;min-width:0}
+.workspace>.right-column{grid-area:desk;display:flex;flex-direction:column;min-width:0}
+.workspace>.asset-panel .asset-list{max-height:min(66vh,680px);min-height:320px}
+.workspace>.chart-panel .chart-wrap{height:clamp(390px,56vh,660px);min-height:360px}
+@media(max-width:1180px){
+ .workspace{grid-template-columns:minmax(190px,225px) minmax(0,1fr);grid-template-areas:"assets chart" "desk desk"}
+ .workspace>.right-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .workspace>.right-column>.signal-panel{grid-column:1/-1}
+ .workspace>.asset-panel .asset-list{max-height:520px;min-height:260px}
+}
+@media(max-width:720px){
+ .workspace{display:flex;flex-direction:column}
+ .workspace>.chart-panel{order:1}
+ .workspace>.right-column{order:2;display:grid;grid-template-columns:1fr;width:100%}
+ .workspace>.right-column>.signal-panel{grid-column:auto}
+ .workspace>.asset-panel{order:3;width:100%}
+ .workspace>.chart-panel .chart-wrap{height:clamp(300px,54vh,430px);min-height:300px}
+ .workspace>.asset-panel .asset-list{max-height:420px;min-height:160px}
+}
