@@ -86,7 +86,7 @@ SHORT_HISTORY_DEEP_REQUESTS = {}
 SHORT_HISTORY_MAX_ITEMS = 256
 SHORT_HISTORY_TTL_SECONDS = 3600
 SHORT_HISTORY_DEEP_INTERVAL_SECONDS = 60
-# Outcome statistics are explicitly process-local and bounded; restarts reset them.
+# Outcome snapshots use bounded local ephemeral storage; deploys may reset the file.
 OUTCOME_TRACKER = SignalOutcomeTracker(os.environ.get("NOVA_OUTCOME_PATH", "/tmp/pocket_option_signal_outcomes.json"))
 
 ANALYSIS_MODE_RULES = {
