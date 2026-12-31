@@ -1502,6 +1502,15 @@ def mtf_api():
         else:
             overall = "WAIT"
         guarded_overall = apply_news_guard({"signal": overall, "reasons": []}, symbol, market_info.get("assetType"))
+        news_status = guarded_overall.get("newsGuard") or {}
+        if news_status.get("status") in ("BLOCKED", "UNKNOWN"):
+            for timeframe_result in results:
+                if timeframe_result.get("signal") in ("BUY", "SELL"):
+                    timeframe_result["signal"] = "WAIT"
+                    timeframe_result["newsGuard"] = news_status
+            buys = sum(x["signal"] == "BUY" for x in ready)
+            sells = sum(x["signal"] == "SELL" for x in ready)
+            waits = sum(x["signal"] == "WAIT" for x in ready)
         return jsonify({
             "symbol": symbol, "assetType": market_info.get("assetType"),
             "provider": "Pocket Option WebSocket",
