@@ -133,8 +133,14 @@ def attach_payout_metrics(result, payout):
 
 def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
                           min_win_rate=85.0, min_score=0, min_factors=0,
-                          folds=3, timeframe="1m", required_side=None):
-    """Run a bounded historical sample and chronological out-of-sample folds."""
+                          folds=3, timeframe="1m", required_side=None,
+                          max_historical_samples=30, max_oos_samples=100):
+    """Run bounded historical and chronological out-of-sample folds.
+
+    Sample caps bound CPU work on the free web instance. The OOS cap remains
+    above the 30 resolved-trade evidence gate; insufficient samples stay
+    explicitly unscored rather than being presented as a win rate.
+    """
     timeframe_seconds = TIMEFRAME_SECONDS.get(str(timeframe))
     empty_stats = {"wins": 0, "losses": 0, "draws": 0}
     empty = {
@@ -172,11 +178,18 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
     cooldown_bars = max(1, (timeframe_seconds + 60 + timeframe_seconds - 1) // timeframe_seconds)
     start = min_history - 1
     end = len(rows) - 1
-    historical_step = max(cooldown_bars, (end - start + 89) // 90)
+    historical_cap = max(1, int(max_historical_samples))
+    oos_cap = max(1, int(max_oos_samples))
+    historical_bars = end - start
+    historical_step = max(
+        cooldown_bars, (historical_bars + historical_cap - 1) // historical_cap
+    )
     positions = list(range(start, end, historical_step))
     oos_start = max(start, int(len(rows) * 0.55))
     raw_oos_bars = list(range(oos_start, end))
-    oos_step = max(cooldown_bars, (len(raw_oos_bars) + 239) // 240)
+    oos_step = max(
+        cooldown_bars, (len(raw_oos_bars) + oos_cap - 1) // oos_cap
+    )
     oos_positions = list(range(oos_start, end, oos_step))
     if not positions or not oos_positions:
         empty["data_valid"] = True
@@ -223,8 +236,10 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         # Do not publish a percentage from an under-sized out-of-sample sample.
         "win_rate": oos["win_rate"] if enough_sample else None,
         "historical": _metrics(historical_stats),
-        "folds": fold_rows, "validation_bars": len(raw_oos_bars),
+        "folds": fold_rows, "historical_validation_samples": len(positions),
+        "validation_bars": len(raw_oos_bars),
         "validation_samples": len(oos_positions), "sampling_step_bars": oos_step,
+        "max_historical_samples": historical_cap, "max_oos_samples": oos_cap,
         "cooldown_bars": cooldown_bars,
         "required_win_rate": float(min_win_rate), "minimum_resolved_trades": int(min_trades),
         "minimum_quality_score": float(min_score), "minimum_available_factors": int(min_factors),
