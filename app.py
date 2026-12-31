@@ -1214,6 +1214,61 @@ def analyze_api():
         return jsonify({"error": str(exc)[:350]}), 400
 
 
+@app.get("/api/market_probe")
+def market_probe_api():
+    """Lightweight live-feed/history check without running the 50-factor engine."""
+    try:
+        symbol = request.args.get("symbol", "").strip()
+        interval = request.args.get("interval", "1m").strip()
+        if not symbol:
+            raise ValueError("Не выбран актив.")
+        if interval not in TIMEFRAMES:
+            raise ValueError("Неподдерживаемый таймфрейм.")
+        market_info = next((x for x in markets() if x["symbol"] == symbol), None)
+        if market_info is None:
+            raise ValueError("Актив отсутствует в каталоге Pocket Option.")
+        quote = get_fresh_quote(symbol, max_age=30)
+        if quote is None:
+            return jsonify({
+                "status": "NO_FRESH_QUOTE", "quoteReady": False,
+                "historyReady": False, "symbol": symbol, "interval": interval,
+                "error": "Нет свежего тика Pocket Option за последние 30 секунд.",
+            }), 503
+
+        seconds = TIMEFRAMES[interval]
+        try:
+            # The audit needs feed/history coverage, not a full signal calculation.
+            rows = get_candles(symbol, interval, 60, deep=False)
+            closed = closed_candle_suffix(rows, seconds)
+            history_fresh, history_age = closed_candle_history_is_fresh(closed, seconds)
+            history_ready = len(closed) >= 50 and history_fresh
+            history_error = None if history_ready else (
+                "История устарела." if len(closed) >= 50 and not history_fresh
+                else "Недостаточно закрытых свечей: " + str(len(closed)) + "/50."
+            )
+        except Exception as history_exc:
+            closed = []
+            history_age = None
+            history_ready = False
+            history_error = str(history_exc)[:180]
+
+        return jsonify({
+            "status": "READY" if history_ready else "HISTORY_UNAVAILABLE",
+            "symbol": symbol, "interval": interval,
+            "assetType": market_info.get("assetType"),
+            "provider": "Pocket Option WebSocket",
+            "quoteSource": "Pocket Option",
+            "quoteReady": True, "historyReady": history_ready,
+            "candleCount": len(closed),
+            "lastCandleAgeSeconds": round(history_age) if history_age is not None else None,
+            "quoteTimestamp": quote["time"],
+            "quoteAgeSeconds": quote["ageSeconds"],
+            "error": history_error,
+        })
+    except Exception as exc:
+        return jsonify({"error": str(exc)[:350]}), 400
+
+
 @app.get("/api/validate")
 def validate_api():
     """Run cached, chronological out-of-sample validation for all four UI modes."""

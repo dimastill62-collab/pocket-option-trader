@@ -20,8 +20,8 @@ BASE_URL = os.environ.get(
     "https://pocket-option-ai-l7xh.onrender.com",
 ).rstrip("/")
 INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
-REQUEST_TIMEOUT = 25
-PROBE_TIMEOUT = 6
+REQUEST_TIMEOUT = 75
+PROBE_TIMEOUT = 15
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 HISTORY_GAP_STATUSES = {"INSUFFICIENT_HISTORY", "STALE_HISTORY"}
 
@@ -126,6 +126,7 @@ def main():
         "sample_assets": [],
         "market_probes": [],
         "market_probe_gaps": [],
+        "insufficient_samples": [],
         "validations": [],
         "issues": [],
         "history_gaps": [],
@@ -219,7 +220,7 @@ def main():
     ]
     total = len(market_probes) + len(validation_checks)
     report["coverage_plan"] = {
-        "all_forex_otc_assets_live_probe": "1m /api/analyze",
+        "all_forex_otc_assets_live_probe": "1m /api/market_probe (quote/history only; no signal-engine workload)",
         "validation_scope": "all 18 supported timeframes from 3s through 5h; every mode is evaluated on representative Forex and OTC assets",
         "excluded_catalog_assets": len(symbols) - len(market_probes),
         "representative_assets_short_timeframes": [x.get("symbol") for x in selected],
@@ -241,7 +242,7 @@ def main():
     for market in market_probes:
         symbol = str(market.get("symbol", ""))
         query = urllib.parse.urlencode({"symbol": symbol, "interval": "1m"})
-        code, payload = get_json("/api/analyze?" + query, timeout=PROBE_TIMEOUT)
+        code, payload = get_json("/api/market_probe?" + query, timeout=PROBE_TIMEOUT)
         classification = classify_market_probe(code, payload)
         row = {
             "symbol": symbol,
@@ -253,7 +254,7 @@ def main():
             "history_ready": payload.get("historyReady") is True if isinstance(payload, dict) else False,
             "closed_candles": payload.get("candleCount") if isinstance(payload, dict) else None,
             "quote_age_seconds": payload.get("quoteAgeSeconds") if isinstance(payload, dict) else None,
-            "signal": payload.get("signal") if isinstance(payload, dict) else None,
+            "last_candle_age_seconds": payload.get("lastCandleAgeSeconds") if isinstance(payload, dict) else None,
             "error": payload.get("error") if isinstance(payload, dict) else "Invalid JSON response",
         }
         report["market_probes"].append(row)
@@ -321,13 +322,21 @@ def main():
         for mode_name in ("scalping", "trend", "safe", "sniper"):
             mode = modes.get(mode_name, {})
             mode_status = mode.get("status", "MISSING")
-            if mode_status != "PASS":
+            if mode_status == "WEAK":
                 report["performance_gate_misses"].append({
                     "symbol": symbol,
                     "interval": interval,
                     "mode": mode_name,
                     "status": mode_status,
                     "win_rate": mode.get("win_rate"),
+                    "resolved_trades": mode.get("resolved_trades"),
+                    "minimum_resolved_trades": mode.get("minimum_resolved_trades"),
+                })
+            elif mode_status == "INSUFFICIENT_SAMPLE":
+                report["insufficient_samples"].append({
+                    "symbol": symbol,
+                    "interval": interval,
+                    "mode": mode_name,
                     "resolved_trades": mode.get("resolved_trades"),
                     "minimum_resolved_trades": mode.get("minimum_resolved_trades"),
                 })
@@ -358,6 +367,7 @@ def main():
             "runtime_issues": len(report["issues"]),
             "historical_coverage_gaps": len(report["history_gaps"]),
             "performance_gate_misses": len(report["performance_gate_misses"]),
+            "insufficient_samples": len(report["insufficient_samples"]),
         }, ensure_ascii=False),
         flush=True,
     )

@@ -56,6 +56,54 @@ class ValidationEndpointTests(unittest.TestCase):
         self.assertEqual(response.get_json()["status"], "NO_FRESH_QUOTE")
         candle_fetch.assert_not_called()
 
+    def test_market_probe_checks_real_quote_and_history_without_signal_analysis(self):
+        rows = self.make_rows(60)
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "assetType": "FOREX"
+        }]), patch.object(app_module, "get_fresh_quote", return_value={
+            "time": time.time() - 1, "price": 1.2, "ageSeconds": 1
+        }), patch.object(app_module, "get_candles", return_value=rows), patch.object(
+            app_module, "analyze_rows"
+        ) as analysis:
+            response = app_module.app.test_client().get(
+                "/api/market_probe?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertTrue(data["quoteReady"])
+        self.assertTrue(data["historyReady"])
+        self.assertEqual(data["candleCount"], 60)
+        analysis.assert_not_called()
+
+    def test_market_probe_stops_without_a_fresh_broker_quote(self):
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "assetType": "FOREX"
+        }]), patch.object(app_module, "get_fresh_quote", return_value=None), patch.object(
+            app_module, "get_candles"
+        ) as candle_fetch:
+            response = app_module.app.test_client().get(
+                "/api/market_probe?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(response.get_json()["quoteReady"])
+        candle_fetch.assert_not_called()
+
+    def test_market_probe_reports_history_gap_without_fabricating_data(self):
+        rows = self.make_rows(20)
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "assetType": "FOREX"
+        }]), patch.object(app_module, "get_fresh_quote", return_value={
+            "time": time.time() - 1, "price": 1.2, "ageSeconds": 1
+        }), patch.object(app_module, "get_candles", return_value=rows):
+            response = app_module.app.test_client().get(
+                "/api/market_probe?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertTrue(data["quoteReady"])
+        self.assertFalse(data["historyReady"])
+        self.assertEqual(data["candleCount"], 20)
+
     def test_validate_rejects_unsupported_timeframe(self):
         response = app_module.app.test_client().get(
             "/api/validate?symbol=EURUSD&interval=45s"
