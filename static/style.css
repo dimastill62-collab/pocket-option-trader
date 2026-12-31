@@ -1886,3 +1886,10 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .sniper-entry-box.wait{border-color:#6a5732;background:linear-gradient(110deg,#201d17,#191d27);opacity:1}
 .sniper-entry-box.ready{border-color:#35d69a;background:linear-gradient(110deg,#10271f,#15252b);box-shadow:0 0 22px rgba(53,214,154,.12)}
 .sniper-entry-box.ready strong,.sniper-entry-box.ready #sniperEntryAction{color:#8df0c4}
+
+
+/* Reference-video trade ticket preferences (local/read-only only). */
+.ticket-amount-field input{width:118px;max-width:48%;background:#121d2a;color:#e5edf7;border:1px solid #2a394b;border-radius:6px;padding:8px 9px;text-align:right;font:10px var(--mono);outline:none}
+.ticket-amount-field input:focus{border-color:#3e9b7a}
+.ticket-amount-note{display:block;color:#718198;font-size:8px;line-height:1.55;margin:7px 0 0}
+.ticket-amount-note+.ticket-amount-note{margin-top:3px}
