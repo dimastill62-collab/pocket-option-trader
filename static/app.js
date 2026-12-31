@@ -739,6 +739,27 @@ document.querySelectorAll(".reference-indicators button[data-indicator]").forEac
 
 const referenceAsset=$("referenceAsset");if(referenceAsset)referenceAsset.addEventListener("change",()=>selectAsset(referenceAsset.value));
 $("interval").addEventListener("change",loadDashboard);
+
+// The reference video uses an independent expiry and stake amount. Keep these
+// as local analysis-session preferences only: no order is sent to Pocket Option.
+(function initTicketPreferences(){
+ const expiry=$("ticketExpiry"),amount=$("ticketAmount");
+ if(!expiry||!amount)return;
+ try{
+  const saved=JSON.parse(localStorage.getItem("poTicketPreferences")||"{}");
+  if(saved.expiry&&[...expiry.options].some(option=>option.value===saved.expiry))expiry.value=saved.expiry;
+  if(Number.isFinite(Number(saved.amount))&&Number(saved.amount)>=1&&Number(saved.amount)<=100000)amount.value=String(saved.amount);
+ }catch(e){}
+ const persist=()=>{
+  const value=Number(amount.value);
+  if(!Number.isFinite(value)||value<1||value>100000){amount.setCustomValidity("Введите сумму от 1 до 100000.");return;}
+  amount.setCustomValidity("");
+  try{localStorage.setItem("poTicketPreferences",JSON.stringify({expiry:expiry.value,amount:value}));}catch(e){}
+ };
+ expiry.addEventListener("change",persist);
+ amount.addEventListener("change",persist);
+ amount.addEventListener("input",()=>{amount.setCustomValidity("");});
+})();
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",loadDashboard);
  $("signalLaunchClose")?.addEventListener("click",()=>{$("signalLaunchOverlay").hidden=true;});
