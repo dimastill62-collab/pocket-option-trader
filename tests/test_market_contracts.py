@@ -37,6 +37,33 @@ class MarketContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("не должны повторяться", response.get_json()["error"])
 
+
+    def test_validation_rejects_bad_timeframe_before_broker_access(self):
+        client = app_module.app.test_client()
+        with patch.object(app_module, "markets", side_effect=AssertionError("broker must not be called")):
+            response = client.get("/api/validate?symbol=EURUSD&interval=2s")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("таймфрейм", response.get_json()["error"].lower())
+
+    def test_validation_without_fresh_quote_never_runs_history_analysis(self):
+        client = app_module.app.test_client()
+        market = {"symbol": "EURUSD", "assetType": "forex"}
+        with patch.object(app_module, "markets", return_value=[market]), \
+             patch.object(app_module, "get_fresh_quote", return_value=None), \
+             patch.object(app_module, "get_candles", side_effect=AssertionError("history must not be loaded")), \
+             patch.object(app_module, "analyze_rows", side_effect=AssertionError("analysis must not run")):
+            response = client.get("/api/validate?symbol=EURUSD&interval=1m")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json()["status"], "NO_FRESH_QUOTE")
+        self.assertEqual(response.get_json()["signal"], "WAIT")
+
+    def test_outcomes_rejects_invalid_timeframe_and_limit(self):
+        client = app_module.app.test_client()
+        timeframe = client.get("/api/outcomes?interval=2s")
+        limit = client.get("/api/outcomes?limit=not-a-number")
+        self.assertEqual(timeframe.status_code, 400)
+        self.assertEqual(limit.status_code, 400)
+
     def test_closed_candles_exclude_current_open_bucket(self):
         rows = [
             {"time": 100, "open": 1, "high": 2, "low": 1, "close": 2},
