@@ -247,7 +247,7 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
         closed_rows = [
             {"time": stamp, "open": 1.1, "high": 1.2,
              "low": 1.0, "close": 1.15, "volume": 0}
-            for stamp in range(6000, 9900, 300)
+            for stamp in range(600, 9900, 300)
         ]
         open_row = {
             "time": 9900, "open": 1.15, "high": 1.3,
@@ -263,7 +263,7 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
               patch.object(app_module.time, "time", return_value=now)):
             rows = app_module.get_candles("EURUSD", "5m", 240)
 
-        self.assertEqual(len(rows), 13)
+        self.assertEqual(len(rows), 31)
         self.assertEqual(rows[-1]["time"], 9600)
         self.assertNotIn(9900, [row["time"] for row in rows])
 
