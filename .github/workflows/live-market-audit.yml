@@ -5,6 +5,7 @@ on:
     branches: [nova-pocketoption-rebuild]
     paths:
       - "scripts/live_market_audit.py"
+      - "scripts/full_catalog_timeframe_audit.py"
       - "app.py"
       - "pocket_option_ws.py"
       - "signal_accuracy.py"
@@ -22,7 +23,7 @@ concurrency:
 jobs:
   live-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,11 +37,15 @@ jobs:
         env:
           NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
         run: python scripts/live_market_audit.py
+      - name: Run full catalogue × all 18 timeframes audit (read-only)
+        env:
+          NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
+        run: python scripts/full_catalog_timeframe_audit.py
       - name: Upload full audit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pocket-option-live-audit
-          path: artifacts/pocket_option_live_audit.json
+          path: artifacts/*.json
           if-no-files-found: warn
           retention-days: 7
