@@ -217,5 +217,31 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
                 self.assertGreaterEqual(len(rows), 30, frame)
 
 
+    def test_all_seconds_timeframes_use_real_ticks_and_exclude_open_bucket(self):
+        for seconds, interval in ((3, "3s"), (5, "5s"), (10, "10s"), (15, "15s"), (30, "30s")):
+            with self.subTest(interval=interval):
+                now = 1000.0
+                current_bucket = int(now) // seconds * seconds
+                previous_buckets = (current_bucket - 2 * seconds, current_bucket - seconds)
+                ticks = []
+                for bucket in previous_buckets:
+                    ticks.extend([
+                        (bucket + 1, 1.1000),
+                        (bucket + 2, 1.1010),
+                        (bucket + 2, 1.1005),  # Last broker update wins for duplicate timestamps.
+                        (bucket + seconds - 1, 1.0990),
+                    ])
+                ticks.append((current_bucket + 1, 1.2000))  # Still-forming candle is not returned.
+
+                rows = app_module._short_candles_from_ticks(ticks, seconds, now)
+
+                self.assertEqual([row["time"] for row in rows], list(previous_buckets))
+                self.assertEqual(rows[0]["open"], 1.1000)
+                self.assertEqual(rows[0]["high"], 1.1005)
+                self.assertEqual(rows[0]["low"], 1.0990)
+                self.assertEqual(rows[0]["close"], 1.0990)
+                self.assertTrue(all(row["volume"] == 0 for row in rows))
+
+
 if __name__ == "__main__":
     unittest.main()
