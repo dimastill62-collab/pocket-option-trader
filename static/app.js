@@ -428,7 +428,18 @@ function renderValidation(data){
    payout.className="validation-payout muted";
   }
   const status=document.createElement("small");status.textContent=statuses[item.status]||item.status||"Нет данных";
-  row.append(name,result,status,payout);grid.appendChild(row);
+  const d=item.diagnostics||{};
+  const diagnostics=document.createElement("small");diagnostics.className="validation-diagnostics";
+  const reasons=[];
+  if(d.no_directional_signal)reasons.push("WAIT "+d.no_directional_signal);
+  if(d.quality_gate_rejected)reasons.push("качество "+d.quality_gate_rejected);
+  if(d.factor_gate_rejected)reasons.push("факторы "+d.factor_gate_rejected);
+  if(d.direction_mismatch)reasons.push("направление "+d.direction_mismatch);
+  if(d.insufficient_contiguous_history)reasons.push("история "+d.insufficient_contiguous_history);
+  if(d.noncontiguous_expiry_candle)reasons.push("разрыв свечей "+d.noncontiguous_expiry_candle);
+  if(d.cooldown_suppressed)reasons.push("пауза "+d.cooldown_suppressed);
+  diagnostics.textContent="Причины отбора: "+(reasons.join(" · ")||"нет отказов")+" · принято "+(d.accepted_outcomes??item.sample_count??0);
+  row.append(name,result,status,payout,diagnostics);grid.appendChild(row);
  });
  host.appendChild(grid);
  const note=document.createElement("p");note.className="validation-note";
