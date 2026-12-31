@@ -217,6 +217,56 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
                 self.assertGreaterEqual(len(rows), 30, frame)
 
 
+    def test_native_one_minute_history_excludes_open_broker_candle(self):
+        now = 10000.0
+        closed_rows = [
+            {"time": stamp, "open": 1.1, "high": 1.2,
+             "low": 1.0, "close": 1.15, "volume": 0}
+            for stamp in range(8160, 9960, 60)
+        ]
+        open_row = {
+            "time": 9960, "open": 1.15, "high": 1.3,
+            "low": 1.1, "close": 1.25, "volume": 0
+        }
+
+        class FakeClient:
+            def candles(self, symbol, period=60, count=240, timeout=25, deep=False):
+                return closed_rows + [open_row]
+
+        with (patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]),
+              patch.object(app_module, "get_client", return_value=FakeClient()),
+              patch.object(app_module.time, "time", return_value=now)):
+            rows = app_module.get_candles("EURUSD", "1m", 240)
+
+        self.assertEqual(len(rows), 30)
+        self.assertEqual(rows[-1]["time"], 9900)
+        self.assertNotIn(9960, [row["time"] for row in rows])
+
+    def test_native_five_minute_history_excludes_open_broker_candle(self):
+        now = 10000.0
+        closed_rows = [
+            {"time": stamp, "open": 1.1, "high": 1.2,
+             "low": 1.0, "close": 1.15, "volume": 0}
+            for stamp in range(6000, 9900, 300)
+        ]
+        open_row = {
+            "time": 9900, "open": 1.15, "high": 1.3,
+            "low": 1.1, "close": 1.25, "volume": 0
+        }
+
+        class FakeClient:
+            def candles(self, symbol, period=300, count=240, timeout=25, deep=False):
+                return closed_rows + [open_row]
+
+        with (patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]),
+              patch.object(app_module, "get_client", return_value=FakeClient()),
+              patch.object(app_module.time, "time", return_value=now)):
+            rows = app_module.get_candles("EURUSD", "5m", 240)
+
+        self.assertEqual(len(rows), 13)
+        self.assertEqual(rows[-1]["time"], 9600)
+        self.assertNotIn(9900, [row["time"] for row in rows])
+
     def test_one_second_candle_fallback_excludes_open_timeframe_bucket(self):
         now = 1000.0
         current_bucket = 1000
