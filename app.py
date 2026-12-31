@@ -274,29 +274,37 @@ def broker_payout_for_market(symbol, market_info):
     return payout
 
 
-def get_fresh_quote(symbol, max_age=30):
-    """Use the shared live feed first; switch the broker chart only when stale."""
+def get_fresh_quote(symbol, max_age=30, allow_stale=False):
+    """Return a real Pocket Option tick; optionally expose its age when stale."""
     client = get_client()
     if not hasattr(client, "latest_tick"):
         return None
-    # updateStream already carries a multi-asset live feed. Reuse a quote
-    # younger than the scanner's freshness limit instead of needlessly
-    # changing the broker's selected chart on every scan page.
     quote = client.latest_tick(symbol, max_age=max_age)
     if quote is not None:
+        quote["stale"] = False
         return quote
     if hasattr(client, "ticks"):
         client.ticks(symbol, limit=1)
     quote = client.latest_tick(symbol, max_age=max_age)
-    if quote is None and hasattr(client, "ticks_for"):
-        buffered = client.ticks_for(symbol, limit=1)
-        stamp = buffered[-1][0] if buffered else None
-        age = round(max(0.0, time.time() - float(stamp)), 2) if stamp else None
-        app.logger.warning(
-            "PO quote unavailable after subscription: symbol=%s buffered=%s last_age_s=%s",
-            symbol, len(buffered), age
-        )
-    return quote
+    if quote is not None:
+        quote["stale"] = False
+        return quote
+    if allow_stale and hasattr(client, "ticks_for"):
+        buffered = client.ticks_for(symbol, limit=getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 5000))
+        valid = []
+        now = time.time()
+        for row in buffered or []:
+            try:
+                stamp, price = float(row[0]), float(row[1])
+                if math.isfinite(stamp) and math.isfinite(price) and 0 < price and 0 < stamp <= now + 2:
+                    valid.append((stamp, price))
+            except (TypeError, ValueError, IndexError, OverflowError):
+                continue
+        if valid:
+            stamp, price = max(valid, key=lambda row: row[0])
+            age = max(0.0, now - stamp)
+            return {"time": stamp, "price": price, "ageSeconds": round(age, 2), "stale": True}
+    return None
 
 
 def normalize_assets(raw):
@@ -1518,37 +1526,78 @@ def scan_api():
         results = []
 
         def scan_one(item):
-            last_error = "Свечи брокера недоступны"
+            symbol = item["symbol"]
+            quote = None
+            rows = []
+            quote_error = None
+            candle_error = None
             try:
-                quote = get_fresh_quote(item["symbol"], max_age=30)
-                if quote is None:
-                    raise RuntimeError("Нет свежей котировки Pocket Option за последние 30 секунд.")
-                rows = get_candles(item["symbol"], interval, 300)
+                quote = get_fresh_quote(symbol, max_age=30, allow_stale=True)
+            except Exception as exc:
+                quote_error = str(exc)[:140]
+            try:
+                rows = get_candles(symbol, interval, 300)
+            except Exception as exc:
+                candle_error = str(exc)[:140]
+
+            # If the live tick is absent but Pocket Option supplied a real candle,
+            # expose its close as a timestamped historical quote, never as LIVE.
+            if quote is None and rows:
+                try:
+                    last_row = max(rows, key=lambda row: float(row["time"]))
+                    candle_price = float(last_row["close"])
+                    candle_stamp = float(last_row["time"]) + seconds
+                    if math.isfinite(candle_price) and candle_price > 0 and math.isfinite(candle_stamp):
+                        quote = {
+                            "time": candle_stamp, "price": candle_price,
+                            "ageSeconds": round(max(0.0, time.time() - candle_stamp), 2),
+                            "stale": True, "source": "broker_candle"
+                        }
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    quote = None
+
+            if quote is None:
+                error = quote_error or candle_error or "Pocket Option пока не передал цену или свечу для этого инструмента."
+                app.logger.warning("NOVA scan no_quote asset=%s interval=%s error=%s", symbol, interval, error)
+                return {
+                    "symbol": symbol, "name": item["name"], "signal": "NO_DATA",
+                    "strength": 0, "price": None, "quote_status": "UNAVAILABLE",
+                    "error": error, "reasons": [error]
+                }
+
+            quote_age = max(0.0, time.time() - float(quote["time"]))
+            quote_is_fresh = quote_age <= 30 and not quote.get("stale", False)
+            quote_status = "LIVE" if quote_is_fresh else "STALE"
+            price = float(quote["price"])
+            base = {
+                "symbol": symbol, "name": item["name"], "price": price,
+                "quote_timestamp": quote["time"], "quote_age_seconds": round(quote_age, 2),
+                "quote_status": quote_status, "quote_source": quote.get("source", "Pocket Option tick"),
+                "payout": item.get("payout")
+            }
+
+            try:
                 closed_rows = closed_candle_suffix(rows, seconds)
                 if len(closed_rows) < 50:
                     raise RuntimeError(
-                        "Недостаточно закрытых свечей для 50-факторного анализа: " + str(len(closed_rows)) + "/50"
+                        "Недостаточно закрытых свечей для анализа: " + str(len(closed_rows)) + "/50"
                     )
                 last_closed = closed_rows[-1]
-                age = max(0, time.time() - (int(last_closed["time"]) + seconds))
+                candle_age = max(0.0, time.time() - (float(last_closed["time"]) + seconds))
                 max_age = max(15, seconds * 3)
-                if age > max_age:
-                    raise RuntimeError(
-                        "Устаревшие котировки: последняя закрытая свеча старше " +
-                        str(int(age)) + " сек."
-                    )
+                if candle_age > max_age:
+                    raise RuntimeError("Последняя закрытая свеча устарела на " + str(int(candle_age)) + " сек.")
+                if not quote_is_fresh:
+                    raise RuntimeError("Цена Pocket Option устарела на " + str(int(quote_age)) + " сек.; сигнал заблокирован.")
                 signal = apply_analysis_mode(analyze_rows(closed_rows), mode)
                 app.logger.info(
-                    "NOVA scan asset=%s interval=%s mode=%s signal=%s votes=%s/%s available=%s candles=%s age_s=%s",
-                    item["symbol"], interval, mode, signal.get("signal"),
-                    signal.get("buy_votes"), signal.get("sell_votes"),
-                    signal.get("available_factors"), len(closed_rows), int(age)
+                    "NOVA scan asset=%s interval=%s mode=%s signal=%s candles=%s quote_age_s=%.1f candle_age_s=%.1f",
+                    symbol, interval, mode, signal.get("signal"), len(closed_rows), quote_age, candle_age
                 )
                 return {
-                    "symbol": item["symbol"], "name": item["name"],
-                    "signal": signal["signal"], "strength": signal["strength"],
-                    "score": signal["score"], "price": signal["price"],
-                    "buy_votes": signal.get("buy_votes"), "sell_votes": signal.get("sell_votes"),
+                    **base, "signal": signal["signal"], "strength": signal["strength"],
+                    "score": signal["score"], "buy_votes": signal.get("buy_votes"),
+                    "sell_votes": signal.get("sell_votes"),
                     "indicator_count": signal.get("indicator_count"),
                     "available_factors": signal.get("available_factors"),
                     "indicator_available": signal.get("indicator_available"),
@@ -1561,24 +1610,18 @@ def scan_api():
                     "neutral_votes": signal.get("neutral_votes"),
                     "unavailable_factors": signal.get("unavailable_factors"),
                     "factors": signal.get("factors", []),
-                    "payout": item.get("payout"),
                     "candle_time": signal["candleTime"],
-                    "candle_age_seconds": round(age),
-                    "quote_timestamp": quote["time"],
-                    "quote_age_seconds": quote["ageSeconds"],
-                    "candles": len(closed_rows),
-                    "reasons": signal["reasons"]
+                    "candle_age_seconds": round(candle_age),
+                    "candles": len(closed_rows), "reasons": signal["reasons"]
                 }
             except Exception as exc:
-                last_error = str(exc)[:140]
-                app.logger.warning(
-                    "NOVA scan no_data asset=%s interval=%s error=%s",
-                    item["symbol"], interval, last_error
-                )
-            return {
-                "symbol": item["symbol"], "name": item["name"],
-                "signal": "NO_DATA", "strength": 0, "error": last_error
-            }
+                reason = str(exc)[:180]
+                app.logger.info("NOVA scan WAIT asset=%s interval=%s reason=%s", symbol, interval, reason)
+                return {
+                    **base, "signal": "WAIT", "strength": 0, "score": 0,
+                    "candle_age_seconds": None, "candles": len(closed_candle_suffix(rows, seconds)),
+                    "reasons": [reason], "error": reason
+                }
 
         # A failed asset is isolated as NO_DATA; it cannot abort the whole scan.
         workers = 1
@@ -1623,6 +1666,7 @@ def scan_api():
             "interval": interval, "mode": mode,
             "mode_rules": dict(ANALYSIS_MODE_RULES[mode]),
             "freshness_checked": True,
+            "live_quotes_only": True, "stale_prices_are_wait_only": True,
             "offset": offset, "next_offset": offset + len(subset),
             "has_more": offset + len(subset) < len(items),
             "results": results, "provider": "Pocket Option WebSocket", "marketListSource": "Pocket Option broker asset catalogue"
