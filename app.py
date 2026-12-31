@@ -726,8 +726,16 @@ def get_candles(symbol, interval, count=240, deep=False):
             rows = [normalize_candle(c) for c in raw or []]
             rows.sort(key=lambda x: x["time"])
             _store_cached_candles(base_cache_key, rows, time.time() + 60)
-        result = rows if seconds == base_period else aggregate(
-            rows, seconds, expected_base_period=base_period
+        # The broker may include the currently forming base candle in its
+        # history response. Remove it before either displaying native bars or
+        # aggregating larger timeframes, so charts and analysis share closed OHLC.
+        now = time.time()
+        closed_base_rows = [
+            row for row in rows
+            if int(row.get("time", 0)) + base_period <= now
+        ]
+        result = closed_base_rows if seconds == base_period else aggregate(
+            closed_base_rows, seconds, expected_base_period=base_period
         )
     result = result[-count:]
     # Short intervals are built from real broker ticks. A chart must render
