@@ -354,6 +354,8 @@ function wireReferenceControls(){
   tabs.forEach(x=>x.classList.toggle("active",x===button));
   if(target==="assets"){
    navToView("terminal");
+   const workspace=document.querySelector(".workspace");
+   if(workspace&&!workspace.classList.contains("asset-panel-open"))$("assetPanelToggle")?.click();
    return;
   }
   if(target==="multi"){
