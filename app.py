@@ -1595,6 +1595,8 @@ def mtf_api():
             raise ValueError("Не выбран актив.")
         if not frames or len(frames) > 8 or any(x not in TIMEFRAMES for x in frames):
             raise ValueError("Укажи от 1 до 8 поддерживаемых таймфреймов.")
+        if len(set(frames)) != len(frames):
+            raise ValueError("В мультианализе таймфреймы не должны повторяться.")
         market_info = next((x for x in markets() if x["symbol"] == symbol), None)
         if market_info is None:
             raise ValueError("Актив отсутствует в каталоге Pocket Option.")
@@ -1684,16 +1686,18 @@ def scan_api():
         mode = str(request.args.get("mode", "scalping")).strip().lower()
         if mode not in ANALYSIS_MODE_RULES:
             raise ValueError("Неизвестный режим анализа.")
-        items = markets()
         category = str(request.args.get("category", "ALL")).strip().upper()
         allowed_categories = {"ALL", "FOREX", "OTC", "CRYPTO", "STOCKS", "INDICES", "COMMODITIES"}
         if category not in allowed_categories:
             raise ValueError("Неизвестная категория активов.")
+        # Validate pagination before opening the broker connection. Invalid UI
+        # parameters must fail cheaply and deterministically.
+        offset = max(0, int(request.args.get("offset", 0)))
+        items = markets()
         if category != "ALL":
             items = [item for item in items if str(item.get("assetType", "")).upper() == category]
         # Process the TradingView Forex catalogue in small HTTP pages. A single 114-asset
         # request can exceed the platform request deadline even when WS is healthy.
-        offset = max(0, int(request.args.get("offset", 0)))
         # Keep each HTTP page below the browser/proxy deadline. A broker history
         # request can consume up to 30 seconds; never retry it inside the same page.
         # Pocket Option's live feed follows one chart symbol at a time.
