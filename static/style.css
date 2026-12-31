@@ -1847,3 +1847,30 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .workspace>.chart-panel .chart-wrap{height:clamp(300px,54vh,430px);min-height:300px}
  .workspace>.asset-panel .asset-list{max-height:420px;min-height:160px}
 }
+
+
+/* Hero headline motion — inspired by the supplied reference video */
+.black-hero-copy .black-eyebrow{animation:heroEyebrowIn .75s both}
+.black-hero-copy h1{animation:heroHeadlineIn 1s cubic-bezier(.2,.75,.25,1) .12s both;transform-origin:left center}
+.black-hero-copy h1 span{
+  display:inline-block;
+  color:transparent;
+  background:linear-gradient(100deg,#777 0%,#f4f4f4 28%,#a7a7a7 48%,#fff 62%,#777 82%);
+  background-size:220% 100%;
+  -webkit-background-clip:text;
+  background-clip:text;
+  animation:heroTextShine 5.5s ease-in-out 1.1s infinite;
+  filter:drop-shadow(0 0 18px #ffffff18);
+}
+.black-hero-copy>p{animation:heroCopyIn .85s ease .32s both}
+.black-hero-actions{animation:heroCopyIn .85s ease .46s both}
+.black-hero-foot{animation:heroCopyIn .85s ease .58s both}
+@keyframes heroEyebrowIn{from{opacity:0;transform:translateY(12px);letter-spacing:4px}to{opacity:1;transform:translateY(0);letter-spacing:2px}}
+@keyframes heroHeadlineIn{from{opacity:0;transform:translateY(24px);filter:blur(8px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes heroCopyIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes heroTextShine{0%,65%,100%{background-position:100% 50%}30%{background-position:0% 50%}}
+@media(prefers-reduced-motion:reduce){
+ .black-hero-copy .black-eyebrow,.black-hero-copy h1,.black-hero-copy h1 span,
+ .black-hero-copy>p,.black-hero-actions,.black-hero-foot{animation:none!important;filter:none}
+ .black-hero-copy h1 span{color:#aaa;background:none;-webkit-text-fill-color:currentColor}
+}
