@@ -556,7 +556,7 @@ function updateSignalLaunchModal(){
   }else if(state?.phase==="expired"){
    title.textContent="Подтверждение устарело";icon.textContent="×";text.textContent="Окно наблюдения завершилось. Использовать прежний результат нельзя — запустите новую проверку.";timer.textContent="WAIT";label.textContent="требуется новый анализ";
   }else{
-   title.textContent="Проверяем точку входа";icon.textContent="◎";text.textContent=(d.signal==="BUY"?"Ищем локальную нижнюю точку для входа вверх.":"Ищем локальную верхнюю точку для входа вниз.")+" Наблюдаем реальные тики Pocket Option до 60 секунд.";timer.textContent=state?Math.max(0,Math.ceil(state.deadline-Date.now()/1000))+"с":"…";label.textContent="ожидание подтверждения тиками";
+   title.textContent="Проверяем точку входа";icon.textContent="◎";text.textContent=(d.signal==="BUY"?"Ищем локальную нижнюю точку для входа вверх.":"Ищем локальную верхнюю точку для входа вниз.")+" Наблюдаем реальные тики Pocket Option до 60 секунд.";timer.textContent=state?Math.max(0,Math.ceil(state.deadline-Date.now()/1000))+"с":"…";label.textContent="ожидание подтверждения тиками";finish(false,"ОЖИДАНИЕ ПОДТВЕРЖДЕНИЯ");
   }
  }else{
   title.textContent="Результат анализа готов";icon.textContent=d.signal==="BUY"?"↑":"↓";text.textContent="Получено направление "+(d.signal==="BUY"?"ВВЕРХ":"ВНИЗ")+". Сверьте актив, экспирацию и текущую цену в Pocket Option. Сайт не открывает сделки и не гарантирует исход.";timer.textContent=d.signal==="BUY"?"BUY":"SELL";label.textContent="сила сигнала: "+(d.strength??"—")+"/100 · не вероятность выигрыша";
