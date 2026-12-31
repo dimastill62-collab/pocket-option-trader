@@ -562,8 +562,8 @@ function renderNewsGuard(news){
  host.replaceChildren();
  const title=document.createElement("b");title.textContent=labels[item.status]||labels.UNKNOWN;
  const reason=document.createElement("span");reason.textContent=item.reason||"Нет пояснения от календаря.";
- const source=document.createElement("small");source.textContent="Пауза ±5 минут · только Forex · источник: ShowMyTrades";
- const link=document.createElement("a");link.href=item.source||"https://showmytrades.com/docs/api/economic-calendar";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Документация";
+ const source=document.createElement("small");source.textContent="Пауза ±5 минут · только Forex · расписание может быть неполным или измениться";
+ const link=document.createElement("a");link.href=item.source||"https://showmytrades.com/docs/api/economic-calendar";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Economic calendar by ShowMyTrades";
  source.append(" · ",link);host.append(title,reason,source);
 }
 function renderSignal(d){
