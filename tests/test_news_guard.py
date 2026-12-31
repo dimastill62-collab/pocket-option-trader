@@ -107,7 +107,7 @@ class NewsGuardTests(unittest.TestCase):
 
 
     def test_news_guard_status_endpoint_returns_derived_status_only(self):
-        with patch.object(news_guard, "get_news_status", return_value={
+        with patch.object(app_module, "get_news_status", return_value={
             "status": "CLEAR", "reason": "No nearby high-impact events",
             "source": news_guard.SOURCE_URL,
         }), patch.object(app_module, "markets", return_value=[
