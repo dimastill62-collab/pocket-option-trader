@@ -2223,3 +2223,8 @@ body{background:#050505!important;color:#f0f2f5!important}
 
 /* Stake/amount control intentionally removed from the analysis terminal. */
 .reference-stake,.ticket-amount-field,.ticket-amount-note{display:none!important}
+
+/* Explicit acknowledgement after the read-only market analysis. */
+.signal-launch-confirm{display:block;width:100%;margin-top:18px;padding:13px 16px;border:1px solid #287b5c;border-radius:7px;background:#103b2d;color:#d9ffec;font:800 10px var(--mono);letter-spacing:1px;cursor:pointer;transition:background .18s,border-color .18s}
+.signal-launch-confirm:hover:not(:disabled){background:#16543e;border-color:#42b889}
+.signal-launch-confirm:disabled{opacity:.55;cursor:wait}
