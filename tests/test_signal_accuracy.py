@@ -257,5 +257,28 @@ class WalkForwardTests(unittest.TestCase):
         self.assertLess(result["sample_count"], 30)
 
 
+    def test_payout_metrics_report_break_even_and_expected_return(self):
+        from signal_accuracy import attach_payout_metrics
+
+        profitable = attach_payout_metrics(
+            {"wins": 8, "losses": 2, "draws": 1}, 80
+        )
+        self.assertEqual(profitable["payout_percent"], 80.0)
+        self.assertEqual(profitable["breakeven_win_rate"], 55.56)
+        self.assertEqual(profitable["expected_return_per_resolved_trade_pct"], 44.0)
+
+        losing = attach_payout_metrics(
+            {"wins": 2, "losses": 8, "draws": 0}, 0.8
+        )
+        self.assertEqual(losing["expected_return_per_resolved_trade_pct"], -64.0)
+
+    def test_payout_metrics_are_omitted_when_payout_is_unavailable(self):
+        from signal_accuracy import attach_payout_metrics
+
+        result = attach_payout_metrics({"wins": 5, "losses": 3}, None)
+        self.assertNotIn("breakeven_win_rate", result)
+        self.assertNotIn("expected_return_per_resolved_trade_pct", result)
+
+
 if __name__ == "__main__":
     unittest.main()
