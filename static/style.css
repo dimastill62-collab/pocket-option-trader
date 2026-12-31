@@ -673,6 +673,8 @@ footer{border-top:1px solid #1a2740;margin-top:18px}
 .validation-row b{color:#dce8f7;font-size:10px}
 .validation-row span{color:#dce8f7;font:10px "DM Mono",monospace;text-align:right}
 .validation-row small{grid-column:1/-1;color:#8191a7;font-size:8px}
+.validation-row .validation-payout{grid-column:1/-1;color:#8fb7a8;font-size:8px;line-height:1.45}
+.validation-row .validation-payout.muted{color:#8191a7}
 .validation-note{margin:8px 0 0}
 @media(max-width:520px){.validation-grid{grid-template-columns:1fr}}
 
