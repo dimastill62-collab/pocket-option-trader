@@ -293,5 +293,36 @@ class WalkForwardTests(unittest.TestCase):
         self.assertNotIn("expected_return_per_resolved_trade_pct", result)
 
 
+class LiveAuditSampleSelectionTests(unittest.TestCase):
+    def test_selects_two_forex_and_two_otc_samples(self):
+        from scripts.live_market_audit import choose_samples
+
+        symbols = [
+            {"symbol": "EURUSD", "assetType": "FOREX"},
+            {"symbol": "GBPUSD", "assetType": "FOREX"},
+            {"symbol": "USDJPY", "assetType": "FOREX"},
+            {"symbol": "EURUSD_otc", "assetType": "OTC"},
+            {"symbol": "GBPUSD_otc", "assetType": "OTC"},
+        ]
+        selected, forex_count, otc_count = choose_samples(symbols)
+        self.assertEqual([x["symbol"] for x in selected], [
+            "EURUSD", "GBPUSD", "EURUSD_otc", "GBPUSD_otc"
+        ])
+        self.assertEqual((forex_count, otc_count), (3, 2))
+
+    def test_sample_selection_falls_back_to_available_catalogue_assets(self):
+        from scripts.live_market_audit import choose_samples
+
+        symbols = [
+            {"symbol": "AUDCAD", "assetType": "FOREX"},
+            {"symbol": "NZDJPY", "assetType": "FOREX"},
+            {"symbol": "AUDCAD_otc", "assetType": "OTC"},
+            {"symbol": "NZDJPY_otc", "assetType": "OTC"},
+        ]
+        selected, forex_count, otc_count = choose_samples(symbols)
+        self.assertEqual(len(selected), 4)
+        self.assertEqual((forex_count, otc_count), (2, 2))
+
+
 if __name__ == "__main__":
     unittest.main()
