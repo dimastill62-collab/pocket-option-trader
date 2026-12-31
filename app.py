@@ -13,6 +13,7 @@ from flask import Flask, jsonify, render_template, request, Response
 from signal_outcomes import SignalOutcomeTracker
 from signal_accuracy import walk_forward_validate, attach_payout_metrics
 from disk_maintenance import disk_usage_snapshot, maintain_disk
+from news_guard import apply_news_guard
 
 app = Flask(__name__)
 
@@ -1187,6 +1188,7 @@ def stream_api():
                                 "Получаем закрытые свечи от брокера: " + str(len(closed_rows)) + "/50."
                             ]
                         })
+                    payload = apply_news_guard(payload, symbol, market_info.get("assetType"))
                     yield "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
                     last_signature = signature
                 # SSE comments are ignored by EventSource but reset proxy idle timers.
@@ -1258,6 +1260,7 @@ def analyze_api():
             "quoteAgeSeconds": quote["ageSeconds"]
         })
         result["payout"] = broker_payout_for_market(symbol, market_info)
+        result = apply_news_guard(result, symbol, market_info.get("assetType"))
         return jsonify(result)
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 400
@@ -1607,6 +1610,7 @@ def scan_api():
                 if not quote_is_fresh:
                     raise RuntimeError("Цена Pocket Option устарела на " + str(int(quote_age)) + " сек.; сигнал заблокирован.")
                 signal = apply_analysis_mode(analyze_rows(closed_rows), mode)
+                signal = apply_news_guard(signal, symbol, item.get("assetType"))
                 app.logger.info(
                     "NOVA scan asset=%s interval=%s mode=%s signal=%s candles=%s quote_age_s=%.1f candle_age_s=%.1f",
                     symbol, interval, mode, signal.get("signal"), len(closed_rows), quote_age, candle_age
@@ -1629,7 +1633,8 @@ def scan_api():
                     "factors": signal.get("factors", []),
                     "candle_time": signal["candleTime"],
                     "candle_age_seconds": round(candle_age),
-                    "candles": len(closed_rows), "reasons": signal["reasons"]
+                    "candles": len(closed_rows), "reasons": signal["reasons"],
+                    "news_guard": signal.get("newsGuard")
                 }
             except Exception as exc:
                 reason = str(exc)[:180]
