@@ -1,7 +1,7 @@
 import unittest
 import urllib.error
 
-from scripts.live_market_audit import INTERVALS, classify_market_probe, classify_validation, market_feed_ready, retryable_http_error, retryable_network_error
+from scripts.live_market_audit import INTERVALS, classify_market_probe, classify_news_guard, classify_validation, market_feed_ready, retryable_http_error, retryable_network_error
 
 
 class LiveMarketAuditClassificationTests(unittest.TestCase):
@@ -67,6 +67,17 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         )
         self.assertEqual(classify_market_probe(500, {"error": "server"}), "issue")
 
+
+
+    def test_forex_news_guard_requires_live_calendar_status(self):
+        self.assertEqual(classify_news_guard(200, {"newsGuard": {"status": "CLEAR"}}, "FOREX"), "available")
+        self.assertEqual(classify_news_guard(200, {"newsGuard": {"status": "BLOCKED"}}, "FOREX"), "available")
+        self.assertEqual(classify_news_guard(200, {"newsGuard": {"status": "UNKNOWN"}}, "FOREX"), "issue")
+        self.assertEqual(classify_news_guard(503, {}, "FOREX"), "issue")
+
+    def test_otc_news_guard_must_be_explicitly_not_applicable(self):
+        self.assertEqual(classify_news_guard(200, {"newsGuard": {"status": "NOT_APPLICABLE"}}, "OTC"), "not_applicable")
+        self.assertEqual(classify_news_guard(200, {"newsGuard": {"status": "UNKNOWN"}}, "OTC"), "issue")
 
     def test_transient_transport_errors_are_retried(self):
         self.assertTrue(retryable_network_error(TimeoutError("read timed out")))
