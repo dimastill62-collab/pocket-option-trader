@@ -1,14 +1,18 @@
 import os
+import re
+import hmac
+import hashlib
+import secrets
 import json
 import math
 import time
 import threading
 import urllib.request
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from flask import Flask, jsonify, render_template, request, Response
+from flask import Flask, jsonify, render_template, request, Response, session
 
 from signal_outcomes import SignalOutcomeTracker
 from signal_accuracy import walk_forward_validate, attach_payout_metrics
@@ -16,6 +20,108 @@ from disk_maintenance import disk_usage_snapshot, maintain_disk
 from news_guard import apply_news_guard
 
 app = Flask(__name__)
+# Free, single-process account layer. User records are intentionally kept in
+# memory because this project must not provision paid databases or storage.
+# Set APP_SECRET_KEY in Render to keep signed sessions stable across restarts.
+app.secret_key = os.environ.get("APP_SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+)
+_AUTH_USERS = {}
+_AUTH_LOCK = threading.Lock()
+_AUTH_ATTEMPTS = {}
+_AUTH_EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,63}$")
+_AUTH_PBKDF2_ROUNDS = 310000
+
+
+def _auth_password_hash(password, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _AUTH_PBKDF2_ROUNDS)
+    return salt.hex(), digest.hex()
+
+
+def _auth_rate_limited(key):
+    now = time.time()
+    with _AUTH_LOCK:
+        recent = [stamp for stamp in _AUTH_ATTEMPTS.get(key, []) if now - stamp < 900]
+        if len(recent) >= 10:
+            _AUTH_ATTEMPTS[key] = recent
+            return True
+        recent.append(now)
+        _AUTH_ATTEMPTS[key] = recent
+        return False
+
+
+@app.get("/api/auth/me")
+def auth_me():
+    email = session.get("user_email")
+    with _AUTH_LOCK:
+        exists = bool(email and email in _AUTH_USERS)
+    if not exists:
+        session.pop("user_email", None)
+        return jsonify({"authenticated": False})
+    return jsonify({"authenticated": True, "email": email})
+
+
+@app.post("/api/auth/register")
+def auth_register():
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email") or "").strip().lower()
+    password = str(data.get("password") or "")
+    remote = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
+    if _auth_rate_limited("register:" + remote):
+        return jsonify({"error": "Слишком много попыток. Подожди 15 минут."}), 429
+    if not _AUTH_EMAIL_RE.fullmatch(email):
+        return jsonify({"error": "Укажи корректный адрес электронной почты."}), 400
+    if len(password) < 10 or len(password) > 128:
+        return jsonify({"error": "Пароль должен содержать от 10 до 128 символов."}), 400
+    salt, digest = _auth_password_hash(password)
+    with _AUTH_LOCK:
+        if email in _AUTH_USERS:
+            return jsonify({"error": "Аккаунт с этой почтой уже существует."}), 409
+        _AUTH_USERS[email] = {"salt": salt, "password_hash": digest, "created_at": time.time()}
+    session.clear()
+    session["user_email"] = email
+    session.permanent = True
+    return jsonify({"authenticated": True, "email": email, "emailVerified": False}), 201
+
+
+@app.post("/api/auth/login")
+def auth_login():
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email") or "").strip().lower()
+    password = str(data.get("password") or "")
+    remote = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
+    if _auth_rate_limited("login:" + remote):
+        return jsonify({"error": "Слишком много попыток. Подожди 15 минут."}), 429
+    with _AUTH_LOCK:
+        record = _AUTH_USERS.get(email)
+    if not record:
+        _auth_password_hash(password[:128] or "invalid-password")
+        return jsonify({"error": "Неверная почта или пароль."}), 401
+    try:
+        salt = bytes.fromhex(record["salt"])
+        expected = bytes.fromhex(record["password_hash"])
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _AUTH_PBKDF2_ROUNDS)
+    except (ValueError, TypeError):
+        return jsonify({"error": "Неверная почта или пароль."}), 401
+    if not hmac.compare_digest(actual, expected):
+        return jsonify({"error": "Неверная почта или пароль."}), 401
+    session.clear()
+    session["user_email"] = email
+    session.permanent = True
+    return jsonify({"authenticated": True, "email": email, "emailVerified": False})
+
+
+@app.post("/api/auth/logout")
+def auth_logout():
+    session.clear()
+    return jsonify({"authenticated": False})
+
+
 
 _DISK_GUARD_LOCK = threading.Lock()
 _LAST_DISK_GUARD_RUN = 0.0
