@@ -38,7 +38,7 @@ def _metrics(stats):
 
 
 def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
-             min_history, required_side=None):
+             min_history, required_side=None, diagnostics=None):
     """Use only the latest uninterrupted decision history and next contiguous candle."""
     try:
         segment_start = index
@@ -50,29 +50,45 @@ def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
             segment_start -= 1
         prefix = rows[segment_start:index + 1]
         if len(prefix) < min_history:
+            if diagnostics is not None:
+                diagnostics["insufficient_contiguous_history"] += 1
             return None
         decision = signal_fn(prefix) or {}
         side = str(decision.get("signal", "WAIT")).upper()
+        if side not in ("BUY", "SELL"):
+            if diagnostics is not None:
+                diagnostics["no_directional_signal"] += 1
+            return None
         score = float(decision.get("quality_score") or 0)
         raw_factors = decision.get("available_factors", 0)
         factors = float(raw_factors or 0)
         # Reject non-finite/out-of-range scores and non-integral factor counts.
         # A fractional count must not be silently truncated into a valid gate.
-        if (side not in ("BUY", "SELL") or not math.isfinite(score) or
-                score < 0 or score > 100 or score < min_score or
-                not math.isfinite(factors) or not factors.is_integer() or
+        if (not math.isfinite(score) or score < 0 or score > 100 or score < min_score):
+            if diagnostics is not None:
+                diagnostics["quality_gate_rejected"] += 1
+            return None
+        if (not math.isfinite(factors) or not factors.is_integer() or
                 factors < min_factors or factors < 0 or factors > 50):
+            if diagnostics is not None:
+                diagnostics["factor_gate_rejected"] += 1
             return None
         if required_side and side != str(required_side).upper():
+            if diagnostics is not None:
+                diagnostics["direction_mismatch"] += 1
             return None
         decision_candle, expiry_candle = rows[index], rows[index + 1]
         if not math.isclose(
                 float(expiry_candle["time"]) - float(decision_candle["time"]),
                 timeframe_seconds, rel_tol=0.0, abs_tol=1e-3):
+            if diagnostics is not None:
+                diagnostics["noncontiguous_expiry_candle"] += 1
             return None
         entry = float(expiry_candle["open"])
         exit_price = float(expiry_candle["close"])
         if not math.isfinite(entry) or not math.isfinite(exit_price) or entry <= 0 or exit_price <= 0:
+            if diagnostics is not None:
+                diagnostics["invalid_outcome_price"] += 1
             return None
         if math.isclose(exit_price, entry, rel_tol=1e-12, abs_tol=1e-12):
             return "draw"
@@ -80,19 +96,23 @@ def _outcome(rows, index, signal_fn, min_score, min_factors, timeframe_seconds,
             return "win"
         return "loss"
     except (KeyError, TypeError, ValueError, OverflowError):
+        if diagnostics is not None:
+            diagnostics["invalid_or_unreadable_sample"] += 1
         return None
 
 
 def _evaluate(rows, positions, signal_fn, min_score, min_factors,
-              timeframe_seconds, cooldown_bars, min_history, required_side=None):
+              timeframe_seconds, cooldown_bars, min_history, required_side=None, diagnostics=None):
     stats = {"wins": 0, "losses": 0, "draws": 0}
     next_allowed = -1
     for index in positions:
         if index < next_allowed:
+            if diagnostics is not None:
+                diagnostics["cooldown_suppressed"] += 1
             continue
         outcome = _outcome(
             rows, index, signal_fn, min_score, min_factors,
-            timeframe_seconds, min_history, required_side,
+            timeframe_seconds, min_history, required_side, diagnostics,
         )
         if outcome:
             stats[{"win": "wins", "loss": "losses", "draw": "draws"}[outcome]] += 1
@@ -148,6 +168,14 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         "losses": 0, "draws": 0, "win_rate": None,
         "historical": _metrics(empty_stats), "folds": [],
         "data_valid": False, "data_error": None,
+        "diagnostics": {
+            "attempted_positions": 0, "accepted_outcomes": 0,
+            "cooldown_suppressed": 0, "insufficient_contiguous_history": 0,
+            "no_directional_signal": 0, "quality_gate_rejected": 0,
+            "factor_gate_rejected": 0, "direction_mismatch": 0,
+            "noncontiguous_expiry_candle": 0, "invalid_outcome_price": 0,
+            "invalid_or_unreadable_sample": 0,
+        },
     }
     if timeframe_seconds is None:
         empty["status"] = "INVALID_TIMEFRAME"
@@ -204,6 +232,8 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
     fold_size = (len(oos_positions) + fold_count - 1) // fold_count
     fold_rows = []
     oos_stats = {"wins": 0, "losses": 0, "draws": 0}
+    diagnostics = dict(empty["diagnostics"])
+    diagnostics["attempted_positions"] = len(oos_positions)
     next_allowed = -1
     for fold_index in range(fold_count):
         segment = oos_positions[fold_index * fold_size:(fold_index + 1) * fold_size]
@@ -212,15 +242,17 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         fold_stats = {"wins": 0, "losses": 0, "draws": 0}
         for index in segment:
             if index < next_allowed:
+                diagnostics["cooldown_suppressed"] += 1
                 continue
             outcome = _outcome(
                 rows, index, signal_fn, min_score, min_factors,
-                timeframe_seconds, min_history, required_side,
+                timeframe_seconds, min_history, required_side, diagnostics,
             )
             if outcome:
                 key = {"win": "wins", "loss": "losses", "draw": "draws"}[outcome]
                 fold_stats[key] += 1
                 oos_stats[key] += 1
+                diagnostics["accepted_outcomes"] += 1
                 next_allowed = index + cooldown_bars
         fold_rows.append({"fold": fold_index + 1, **_metrics(fold_stats)})
 
@@ -245,5 +277,6 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         "minimum_quality_score": float(min_score), "minimum_available_factors": int(min_factors),
         "required_side": str(required_side).upper() if required_side else "BOTH",
         "data_valid": True, "data_error": None,
+        "diagnostics": diagnostics,
         "method": "decision after closed candle; next contiguous broker candle OPEN-to-CLOSE; chronological out-of-sample folds; no future candles in decision input",
     }
