@@ -164,7 +164,11 @@ def get_news_status(symbol, asset_type, now=None):
             continue
         stamp = _parse_timestamp(event.get("ts")) or _parse_timestamp(event.get("time"))
         if stamp is None:
-            continue
+            return {
+                "status": "UNKNOWN",
+                "reason": "У важного события " + currency + " некорректное время. BUY/SELL заблокирован.",
+                "source": SOURCE_URL,
+            }
         if abs(stamp - event_now) <= EVENT_WINDOW_SECONDS:
             candidates.append((stamp, event))
     if candidates:
