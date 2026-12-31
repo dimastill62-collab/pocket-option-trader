@@ -1048,15 +1048,25 @@ def stream_api():
             # Keep the browser EventSource alive even when the current candle has not changed.
             payout_value = None
             payout_checked_at = 0.0
+            # Broker candle history changes much less often than live ticks.
+            # Cache it briefly so each SSE client does not request 150 candles
+            # on every polling cycle and overload the free Render instance.
+            cached_rows = []
+            last_history_refresh = 0.0
             while True:
                 try:
                     client = get_client()
                     client.ticks(symbol, limit=1)
                     latest_quote = client.latest_tick(symbol, max_age=30) if hasattr(client, "latest_tick") else None
-                    # Load broker history independently from the live-tick check.
-                    # This lets M1-H5 charts render real historical candles while the
-                    # selected symbol's live subscription is still warming up.
-                    rows = get_candles(symbol, interval, 240)
+                    # Load broker history independently from the live-tick check,
+                    # but refresh it at most once every 10 seconds per SSE stream.
+                    # Live quotes are still checked every loop; stale-quote protection
+                    # remains active while cached chart history is reused.
+                    history_clock = time.monotonic()
+                    if not cached_rows or history_clock - last_history_refresh >= 10:
+                        cached_rows = get_candles(symbol, interval, 240)
+                        last_history_refresh = history_clock
+                    rows = cached_rows
                     if latest_quote is None:
                         if seconds >= 60 and rows:
                             chart_rows = sorted(
