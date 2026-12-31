@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=52">
+  <link rel="stylesheet" href="/static/style.css?v=53">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -179,9 +179,11 @@
           <div class="panel reference-desk">
             <div class="reference-desk-tabs"><button class="active" type="button" data-desk-tab="assets">Активы</button><button type="button" data-desk-tab="multi">Мультианализ</button></div>
             <div class="reference-desk-label">ВРЕМЯ ЭКСПИРАЦИИ</div>
+            <div class="reference-expiry-select" hidden><div class="ticket-field"><label for="ticketExpiry">ЭКСПИРАЦИЯ</label><select id="ticketExpiry"><option value="3s">3 секунды</option><option value="5s">5 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="3m">3 минуты</option><option value="5m">5 минут</option><option value="30m">30 минут</option><option value="1h">1 час</option><option value="4h">4 часа</option></select></div></div>
             <div class="reference-expiries">
               <button type="button" data-expiry="3 секунды">3с</button><button type="button" data-expiry="15 секунд">15с</button><button type="button" data-expiry="30 секунд">30с</button><button type="button" class="active" data-expiry="1 минута">1м</button><button type="button" data-expiry="3 минуты">3м</button><button type="button" data-expiry="5 минут">5м</button><button type="button" data-expiry="30 минут">30м</button><button type="button" data-expiry="1 час">1ч</button><button type="button" data-expiry="4 часа">4ч</button>
             </div>
+            <div class="reference-stake"><div class="ticket-field ticket-amount-field"><label for="ticketAmount">СУММА (СПРАВОЧНО)</label><input id="ticketAmount" type="number" min="1" max="100000" step="1" value="30" inputmode="decimal" aria-describedby="ticketAmountNote"></div><small class="ticket-amount-note" id="ticketAmountNote">Не отправляется брокеру. Только параметр вашей аналитической сессии.</small><small class="ticket-amount-note">Экспирация не меняет таймфрейм графика и не гарантирует результат.</small></div>
             <div class="reference-engine"><span class="reference-engine-dot"></span><span><b>NOVA ANALYST</b><small>Единый локальный движок · 50 факторов</small></span><em>LOCAL</em></div>
             <div class="reference-desk-label">РЕЖИМ АНАЛИЗА</div>
             <div class="reference-signal-modes"><button class="active" data-mode="scalping" type="button">Скальпинг</button><button data-mode="trend" type="button">Тренд</button><button data-mode="safe" type="button">Безопасный</button><button data-mode="sniper" type="button">Снайпер</button></div>
@@ -203,7 +205,7 @@
           </div>
           <div class="ticket-panel panel">
             <div class="panel-title"><span>ПАРАМЕТРЫ СДЕЛКИ</span><span class="signal-state">READ ONLY</span></div>
-            <div class="ticket-field"><label for="ticketExpiry">ЭКСПИРАЦИЯ</label><select id="ticketExpiry"><option value="3s">3 секунды</option><option value="5s">5 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="3m">3 минуты</option><option value="5m">5 минут</option><option value="30m">30 минут</option><option value="1h">1 час</option><option value="4h">4 часа</option></select></div><div class="ticket-field ticket-amount-field"><label for="ticketAmount">СУММА (СПРАВОЧНО)</label><input id="ticketAmount" type="number" min="1" max="100000" step="1" value="30" inputmode="decimal" aria-describedby="ticketAmountNote"></div><small class="ticket-amount-note" id="ticketAmountNote">Не отправляется брокеру. Только параметр вашей аналитической сессии.</small><small class="ticket-amount-note">Экспирация не меняет таймфрейм графика и не гарантирует результат.</small>
+            
             <div class="ticket-field"><label>ВЫПЛАТА БРОКЕРА</label><b id="ticketPayout">Не получена</b></div>
             <div class="sniper-entry-box wait" id="sniperEntryBox"><div><span id="sniperEntryAction">ТОЧКА ВХОДА</span><small id="sniperEntryHint">Ожидание подтверждённого сигнала</small><small id="sniperEntryPrice">Цена входа: —</small></div><strong id="sniperEntryTimer">—</strong></div>
             <div class="ticket-field"><label>ТИП СЕССИИ</label><b id="ticketSession">Не подтверждён</b></div>
