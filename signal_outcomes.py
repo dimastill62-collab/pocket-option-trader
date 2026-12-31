@@ -14,7 +14,9 @@ class SignalOutcomeTracker:
     MAX_COMPLETED = 2000
     MAX_PENDING = 500
     MAX_SEEN = 4000
-    MIN_DIRECTIONAL_SAMPLE = 20
+    # Match the independent walk-forward validator: never publish a win rate
+    # before at least 30 resolved directional outcomes.
+    MIN_DIRECTIONAL_SAMPLE = 30
 
     def __init__(self):
         self._lock = threading.RLock()
