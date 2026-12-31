@@ -12,7 +12,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 API_URL = "https://showmytrades.com/api/public/calendar/v1"
-SOURCE_URL = "https://showmytrades.com/docs/api/economic-calendar"
+SOURCE_URL = "https://showmytrades.com/tools/economic-calendar"
 CACHE_TTL_SECONDS = 15 * 60
 MAX_GENERATED_AGE_SECONDS = 20 * 60
 EVENT_WINDOW_SECONDS = 5 * 60
