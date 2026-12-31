@@ -2231,4 +2231,4 @@ body{background:#050505!important;color:#f0f2f5!important}
 
 /* Guarded preliminary direction: visually distinct from confirmed BUY/SELL. */
 .signal-orb.weak{border-color:#80683b;background:radial-gradient(circle,#514126,#292317 70%,#171a20);color:#f0cc83;box-shadow:0 0 28px #d5a84a20}
-.signal-state:has(+ .signal-orb.weak){color:#e8c77f;border-color:#66502d}
+.panel-title:has(+ .signal-orb.weak) .signal-state{color:#e8c77f;border-color:#66502d}
