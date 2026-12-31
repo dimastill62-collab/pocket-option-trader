@@ -694,7 +694,15 @@ def get_candles(symbol, interval, count=240, deep=False):
             stamps = [float(row["time"]) for row in one_second_rows]
             gaps = [b - a for a, b in zip(stamps, stamps[1:]) if math.isfinite(b - a) and b > a]
             if gaps and sorted(gaps)[len(gaps) // 2] <= 2:
-                result = aggregate(one_second_rows, seconds)
+                # A broker-native 1s cache may include the currently forming
+                # timeframe bucket. Exclude it just like tick-built candles.
+                # Signals and chart OHLC must use completed bars only.
+                completed = aggregate(one_second_rows, seconds)
+                current_bucket = int(now) // seconds * seconds
+                result = [
+                    row for row in completed
+                    if int(row.get("time", 0)) < current_bucket
+                ]
         result = result[-count:]
     else:
         # Use broker-native M1/M5 candles; larger intervals are aggregated from broker M1.
