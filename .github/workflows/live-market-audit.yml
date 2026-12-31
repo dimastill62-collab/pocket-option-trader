@@ -29,7 +29,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Wait for Render auto-deploy to settle
-        run: sleep 20
+        # The free Render instance can take over a minute to finish its deploy.
+        # Avoid auditing the previous build while the new commit is still rolling out.
+        run: sleep 90
       - name: Run read-only Pocket Option audit (Forex + OTC samples × all 18 timeframes)
         env:
           NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
