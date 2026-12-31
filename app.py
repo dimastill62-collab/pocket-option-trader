@@ -1501,6 +1501,7 @@ def mtf_api():
             overall = "SELL"
         else:
             overall = "WAIT"
+        guarded_overall = apply_news_guard({"signal": overall, "reasons": []}, symbol, market_info.get("assetType"))
         return jsonify({
             "symbol": symbol, "assetType": market_info.get("assetType"),
             "provider": "Pocket Option WebSocket",
@@ -1509,8 +1510,9 @@ def mtf_api():
             "requestedTimeframes": frames, "readyCount": len(ready),
             "complete": complete, "buyCount": buys, "sellCount": sells,
             "waitCount": waits, "conflict": bool(buys and sells),
-            "signal": overall, "results": results,
-            "note": "Сила согласования, а не вероятность выигрыша. При недостатке данных или конфликте показывается WAIT."
+            "signal": guarded_overall["signal"], "newsGuard": guarded_overall.get("newsGuard"),
+            "results": results,
+            "note": "Сила согласования, а не вероятность выигрыша. При недостатке данных или конфликте показывается WAIT; News Guard блокирует направление при важной новости или неизвестном календаре."
         })
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 400
