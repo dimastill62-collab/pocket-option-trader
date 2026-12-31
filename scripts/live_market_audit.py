@@ -155,6 +155,7 @@ def main():
         "catalog": {},
         "sample_assets": [],
         "market_probes": [],
+        "news_guard_checks": [],
         "market_probe_gaps": [],
         "insufficient_samples": [],
         "validations": [],
@@ -244,13 +245,14 @@ def main():
         for market in selected
         for interval in INTERVALS
     ]
-    total = len(market_probes) + len(validation_checks)
+    total = len(market_probes) + len(market_probes) + len(validation_checks)
     report["coverage_plan"] = {
         "representative_forex_otc_live_probe": "1m /api/market_probe for two Forex and two OTC samples; full catalogue counts recorded separately",
         "validation_scope": "all 18 supported timeframes from 3s through 5h; every mode is evaluated on two Forex and two OTC assets",
         "excluded_catalog_assets": len(symbols) - len(market_probes),
         "representative_assets_short_timeframes": [x.get("symbol") for x in selected],
         "market_probe_checks": len(market_probes),
+        "live_news_guard_checks": len(market_probes),
         "validation_checks": len(validation_checks),
         "total_checks": total,
     }
@@ -303,6 +305,42 @@ def main():
             " status=" + classification.upper() +
             " quote=" + str(row["quote_ready"]) +
             " history=" + str(row["history_ready"]),
+            flush=True,
+        )
+        time.sleep(0.2)
+        if completed % 10 == 0:
+            checkpoint()
+
+    # Verify the deployed News Guard against the live public calendar without
+    # exposing or downloading raw event lists through the terminal API.
+    for market in market_probes:
+        symbol = str(market.get("symbol", ""))
+        query = urllib.parse.urlencode({"symbol": symbol})
+        code, payload = get_json("/api/news_guard?" + query, timeout=PROBE_TIMEOUT)
+        news = payload.get("newsGuard", {}) if isinstance(payload, dict) else {}
+        status = str(news.get("status", "UNKNOWN")).upper()
+        expected = "NOT_APPLICABLE" if str(market.get("assetType", "")).upper() == "OTC" else None
+        healthy = status == expected if expected else status in ("CLEAR", "BLOCKED")
+        row = {
+            "symbol": symbol,
+            "asset_type": market.get("assetType"),
+            "http_status": code,
+            "status": status,
+            "healthy": healthy,
+            "reason": news.get("reason"),
+            "source": news.get("source"),
+            "raw_events_exposed": payload.get("rawEventsExposed") if isinstance(payload, dict) else None,
+        }
+        report["news_guard_checks"].append(row)
+        completed += 1
+        if code != 200 or not healthy:
+            report["issues"].append(
+                symbol + " News Guard check failed (HTTP " + str(code) +
+                ", status " + status + "): " + str(row["reason"] or row.get("error"))
+            )
+        print(
+            "[" + str(completed) + "/" + str(total) + "] NEWS_GUARD " +
+            symbol + " status=" + status + " healthy=" + str(healthy),
             flush=True,
         )
         time.sleep(0.2)
@@ -406,6 +444,7 @@ def main():
     print(
         "AUDIT_SUMMARY " + json.dumps({
             "market_probes": len(report["market_probes"]),
+            "news_guard_checks": len(report["news_guard_checks"]),
             "market_probe_gaps": len(report["market_probe_gaps"]),
             "validations": len(report["validations"]),
             "runtime_issues": len(report["issues"]),
