@@ -318,6 +318,25 @@ class WalkForwardTests(unittest.TestCase):
             diagnostics["invalid_or_unreadable_sample"],
         )
 
+    def test_diagnostics_preserve_exact_mode_wait_reasons(self):
+        rows = self.make_rows(240)
+
+        def mode_wait(prefix):
+            return {
+                "signal": "WAIT",
+                "quality_score": 0,
+                "available_factors": 0,
+                "mode_guard_reason": "Фильтр режима safe: ADX 12 (минимум 20). Сигнал заблокирован — WAIT.",
+            }
+
+        result = walk_forward_validate(rows, mode_wait, timeframe="1m")
+        reasons = result["diagnostics"]["wait_reasons"]
+        self.assertGreater(sum(reasons.values()), 0)
+        self.assertEqual(
+            list(reasons),
+            ["Фильтр режима safe: ADX 12 (минимум 20). Сигнал заблокирован — WAIT."],
+        )
+
     def test_diagnostics_separate_factor_gate_from_quality_gate(self):
         rows = self.make_rows(240)
 
