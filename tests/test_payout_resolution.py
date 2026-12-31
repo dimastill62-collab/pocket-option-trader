@@ -55,7 +55,7 @@ class PayoutResolutionTests(unittest.TestCase):
         self.assertIn("history_refresh_interval = 2 if seconds < 60 else 10", stream)
         self.assertIn("history_clock - last_history_refresh >= history_refresh_interval", stream)
         self.assertIn("rows = cached_rows", stream)
-        self.assertIn("client.latest_tick(symbol, max_age=30)", stream)
+        self.assertIn("latest_quote = get_fresh_quote(symbol, max_age=30)", stream)
 
     def test_returns_unavailable_when_both_sources_are_missing(self):
         class Client:
