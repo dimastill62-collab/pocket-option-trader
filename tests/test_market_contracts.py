@@ -22,6 +22,21 @@ class MarketContractTests(unittest.TestCase):
         self.assertEqual(scan.status_code, 400)
         self.assertEqual(candles.status_code, 400)
 
+    def test_invalid_scan_filters_are_rejected_before_broker_access(self):
+        client = app_module.app.test_client()
+        with patch.object(app_module, "markets", side_effect=AssertionError("broker must not be called")):
+            category = client.get("/api/scan?category=UNKNOWN")
+            offset = client.get("/api/scan?offset=not-a-number")
+        self.assertEqual(category.status_code, 400)
+        self.assertEqual(offset.status_code, 400)
+
+    def test_duplicate_multi_analysis_timeframes_are_rejected(self):
+        client = app_module.app.test_client()
+        with patch.object(app_module, "markets", side_effect=AssertionError("broker must not be called")):
+            response = client.get("/api/mtf?symbol=EURUSD&timeframes=5s,5s")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("не должны повторяться", response.get_json()["error"])
+
     def test_closed_candles_exclude_current_open_bucket(self):
         rows = [
             {"time": 100, "open": 1, "high": 2, "low": 1, "close": 2},
