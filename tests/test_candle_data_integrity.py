@@ -218,25 +218,38 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
 
 
     def test_one_second_candle_fallback_excludes_open_timeframe_bucket(self):
-        for seconds in (3, 5, 10, 15, 30):
-            with self.subTest(seconds=seconds):
-                now = 1000.0
-                current_bucket = int(now) // seconds * seconds
-                one_second_rows = [
-                    {"time": current_bucket - 2, "open": 1.10, "high": 1.11,
-                     "low": 1.09, "close": 1.105, "volume": 1},
-                    {"time": current_bucket - 1, "open": 1.105, "high": 1.12,
-                     "low": 1.10, "close": 1.115, "volume": 1},
-                    {"time": current_bucket, "open": 1.115, "high": 1.20,
-                     "low": 1.11, "close": 1.19, "volume": 1},
-                ]
-                completed = app_module.aggregate(one_second_rows, seconds)
-                filtered = [
-                    row for row in completed
-                    if int(row.get("time", 0)) < current_bucket
-                ]
-                self.assertTrue(all(row["time"] < current_bucket for row in filtered))
-                self.assertNotIn(current_bucket, [row["time"] for row in filtered])
+        now = 1000.0
+        current_bucket = 1000
+        one_second_rows = [
+            {"time": stamp, "open": price, "high": price + 0.001,
+             "low": price - 0.001, "close": price, "volume": 1}
+            for stamp, price in [
+                (995, 1.100), (996, 1.101), (997, 1.102),
+                (998, 1.103), (999, 1.104), (1000, 1.200),
+            ]
+        ]
+
+        class FakeClient:
+            def ticks(self, symbol, limit=1000):
+                return []
+
+            def candles(self, symbol, period=60, count=240, timeout=25, deep=False):
+                return []
+
+            def ticks_for(self, symbol, limit=1000):
+                return []
+
+            def candles_for(self, symbol, period=60, limit=1000):
+                return one_second_rows
+
+        with (patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD"}]),
+              patch.object(app_module, "get_client", return_value=FakeClient()),
+              patch.object(app_module.time, "time", return_value=now)):
+            rows = app_module.get_candles("EURUSD", "5s", 240)
+
+        self.assertEqual([row["time"] for row in rows], [995])
+        self.assertEqual(rows[0]["close"], 1.104)
+        self.assertNotIn(current_bucket, [row["time"] for row in rows])
 
     def test_all_seconds_timeframes_use_real_ticks_and_exclude_open_bucket(self):
         for seconds, interval in ((3, "3s"), (5, "5s"), (10, "10s"), (15, "15s"), (30, "30s")):
