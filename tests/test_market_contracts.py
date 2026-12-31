@@ -106,11 +106,13 @@ class MarketContractTests(unittest.TestCase):
 
         client = app_module.app.test_client()
         market = {"symbol": "EURUSD", "assetType": "FOREX"}
-        with patch.object(app_module, "_LAST_DISK_GUARD_RUN", now), \\
-             patch.object(app_module.time, "time", return_value=now), \\
-             patch.object(app_module, "markets", return_value=[market]), \\
-             patch.object(app_module, "get_client", return_value=StaleQuoteClient()), \\
-             patch.object(app_module, "get_candles", return_value=[]):
+        with (
+            patch.object(app_module, "_LAST_DISK_GUARD_RUN", now),
+            patch.object(app_module.time, "time", return_value=now),
+            patch.object(app_module, "markets", return_value=[market]),
+            patch.object(app_module, "get_client", return_value=StaleQuoteClient()),
+            patch.object(app_module, "get_candles", return_value=[]),
+        ):
             response = client.get("/api/stream?symbol=EURUSD&interval=3s", buffered=False)
             iterator = iter(response.response)
             first_event = next(iterator)
