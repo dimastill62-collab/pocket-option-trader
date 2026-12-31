@@ -1,9 +1,15 @@
 import unittest
 
-from scripts.live_market_audit import classify_market_probe, classify_validation, market_feed_ready, retryable_http_error
+from scripts.live_market_audit import INTERVALS, classify_market_probe, classify_validation, market_feed_ready, retryable_http_error
 
 
 class LiveMarketAuditClassificationTests(unittest.TestCase):
+    def test_audit_covers_all_eighteen_project_timeframes_in_order(self):
+        self.assertEqual(INTERVALS, (
+            "3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m",
+            "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h",
+        ))
+
     def test_complete_validation_is_complete(self):
         self.assertEqual(classify_validation(200, {"status": "COMPLETE"}), "complete")
 
