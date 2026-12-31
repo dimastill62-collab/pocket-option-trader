@@ -35,6 +35,16 @@ class PayoutResolutionTests(unittest.TestCase):
                 broker_payout_for_market("EURUSD", {"payout": 80}), 80
             )
 
+    def test_live_stream_uses_cached_broker_payout_instead_of_blank_value(self):
+        from pathlib import Path
+        source = (Path(__file__).parents[1] / "app.py").read_text(encoding="utf-8")
+        stream = source[source.index('@app.get("/api/stream")'):source.index('@app.get("/api/analyze")')]
+        self.assertIn("payout_checked_at = 0.0", stream)
+        self.assertIn("now - payout_checked_at >= 60", stream)
+        self.assertIn("broker_payout_for_market(symbol, market_info)", stream)
+        self.assertIn('payload["payout"] = payout_value', stream)
+        self.assertNotIn('payload["payout"] = None', stream)
+
     def test_returns_unavailable_when_both_sources_are_missing(self):
         class Client:
             def payout(self, symbol):
