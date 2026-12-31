@@ -63,6 +63,19 @@ class NewsGuardTests(unittest.TestCase):
             result = news_guard.get_news_status("EURUSD", "FOREX", now=now)
         self.assertEqual(result["status"], "CLEAR")
 
+
+    def test_malformed_high_impact_event_time_is_unknown_not_clear(self):
+        now = 2_000_000_000
+        data = self.payload(now, [{
+            "ts": "not-a-timestamp", "currency": "USD", "impact": "high",
+            "title": "Malformed provider event", "status": "scheduled",
+        }])
+        with patch.object(news_guard, "_fetch_calendar", return_value=(data, now)), \\
+             patch.object(news_guard.time, "monotonic", return_value=100):
+            result = news_guard.get_news_status("EURUSD", "FOREX", now=now)
+        self.assertEqual(result["status"], "UNKNOWN")
+        self.assertIn("некорректное время", result["reason"])
+
     def test_stale_payload_is_unknown(self):
         now = 2_000_000_000
         data = self.payload(now - 2000)
