@@ -494,17 +494,17 @@ function updateSniperEntryTimer(){
  const side=d.signal==="BUY"?"ВВЕРХ":"ВНИЗ";
  price.textContent="Ориентир цены: "+fmt(d.price);
  if(remaining>2){
-  action.textContent="ГОТОВИТЬСЯ К ВХОДУ · "+side;
+  action.textContent="СНАЙПЕРСКИЙ ВХОД ЗАРЯЖЕН · "+side;
   hint.textContent="Вход планируется на открытии следующей свечи, только если сигнал сохранится.";
   value.textContent=remaining+" сек";
   box.classList.add("ready");box.classList.remove("wait");
  }else if(remaining>0){
-  action.textContent="ПРОВЕРИТЬ ВХОД · "+side;
+  action.textContent="СНАЙПЕРСКИЙ ВХОД ЗАРЯЖЕН · "+side;
   hint.textContent="До открытия свечи. Не входить, если направление сигнала изменилось.";
   value.textContent=remaining+" сек";
   box.classList.add("ready");box.classList.remove("wait");
  }else{
-  action.textContent="СВЕЧА ОТКРЫЛАСЬ · ПРОВЕРЬ";
+  action.textContent="СНАЙПЕРСКИЙ ВХОД ЗАРЯЖЕН · "+side;
   hint.textContent="Дождитесь обновления анализа и свежего тика; не используйте старый сигнал автоматически.";
   value.textContent="СЕЙЧАС";
   box.classList.remove("ready");box.classList.add("wait");
