@@ -1678,3 +1678,6 @@ button:disabled{cursor:not-allowed;opacity:.55}
 @media (prefers-reduced-motion: reduce) {
   .black-primary-cta,.black-nav-login,.black-secondary-cta { transition: none; }
 }
+
+/* Indicator metric focus: makes the terminal's right-desk controls lead to real broker-derived values. */
+.market-metric.metric-focus{outline:1px solid #65dcb0;box-shadow:0 0 0 3px #65dcb01a;transition:outline-color .2s,box-shadow .2s}
