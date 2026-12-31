@@ -1046,6 +1046,8 @@ def stream_api():
             last_heartbeat = time.monotonic()
             # Use the same broker-native candle loader as the read-only signal analysis.
             # Keep the browser EventSource alive even when the current candle has not changed.
+            payout_value = None
+            payout_checked_at = 0.0
             while True:
                 try:
                     client = get_client()
@@ -1127,7 +1129,12 @@ def stream_api():
                         payload["lastCandleAgeSeconds"] = round(history_age)
                         payload["price"] = live_price
                         payload["candles"] = chart_rows
-                        payload["payout"] = None
+                        # Payout is broker metadata, not a quote. Refresh at most once
+                        # per minute to avoid extra broker calls on every live tick.
+                        if now - payout_checked_at >= 60:
+                            payout_value = broker_payout_for_market(symbol, market_info)
+                            payout_checked_at = now
+                        payload["payout"] = payout_value
                         payload["outcomes"] = OUTCOME_TRACKER.observe(
                             symbol, interval, seconds,
                             payload.get("signal", "WAIT"), closed_rows, now=now
@@ -1216,10 +1223,7 @@ def analyze_api():
             "quoteTimestamp": quote["time"],
             "quoteAgeSeconds": quote["ageSeconds"]
         })
-        try:
-            result["payout"] = get_client().payout(symbol)
-        except Exception:
-            result["payout"] = None
+        result["payout"] = broker_payout_for_market(symbol, market_info)
         return jsonify(result)
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 400
