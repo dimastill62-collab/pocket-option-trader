@@ -68,5 +68,20 @@ class IndicatorEngineTests(unittest.TestCase):
         self.assertEqual(result["available_factors"], 0)
 
 
+    def test_terminal_analysis_exposes_real_macd_adx_and_atr_metrics(self):
+        from app import analyze_rows
+
+        result = analyze_rows(self.make_rows())
+
+        self.assertEqual(result["candleCount"], 180)
+        self.assertTrue(math.isfinite(result["macd"]))
+        self.assertTrue(math.isfinite(result["macdSignal"]))
+        self.assertIsNotNone(result["adx"])
+        self.assertGreaterEqual(result["adx"], 0)
+        self.assertTrue(math.isfinite(result["atr14"]))
+        self.assertTrue(math.isfinite(result["atrPercent"]))
+        self.assertIn(result["trendState"], ("UP", "DOWN", "SIDEWAYS"))
+
+
 if __name__ == "__main__":
     unittest.main()
