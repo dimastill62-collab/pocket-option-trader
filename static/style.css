@@ -2220,3 +2220,6 @@ body{background:#050505!important;color:#f0f2f5!important}
 .reference-stake .ticket-amount-note{font-size:8px;line-height:1.35;color:#7f8792;margin:0}
 .reference-expiry-select{display:none!important}
 .ticket-panel .ticket-amount-field,.ticket-panel #ticketAmountNote{display:none!important}
+
+/* Stake/amount control intentionally removed from the analysis terminal. */
+.reference-stake,.ticket-amount-field,.ticket-amount-note{display:none!important}
