@@ -52,7 +52,8 @@ class PayoutResolutionTests(unittest.TestCase):
         stream = source[source.index('@app.get("/api/stream")'):source.index('@app.get("/api/analyze")')]
         self.assertIn("cached_rows = []", stream)
         self.assertIn("last_history_refresh = 0.0", stream)
-        self.assertIn("history_clock - last_history_refresh >= 10", stream)
+        self.assertIn("history_refresh_interval = 2 if seconds < 60 else 10", stream)
+        self.assertIn("history_clock - last_history_refresh >= history_refresh_interval", stream)
         self.assertIn("rows = cached_rows", stream)
         self.assertIn("client.latest_tick(symbol, max_age=30)", stream)
 
