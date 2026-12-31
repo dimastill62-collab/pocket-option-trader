@@ -20,6 +20,19 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn("STALE · WAIT", source)
         self.assertIn("updateQuoteFreshness();updateSniperEntryTimer();", source)
 
+    def test_news_guard_blocks_every_client_entry_path(self):
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('function newsAllowsSignal(d)', source)
+        self.assertIn('!newsAllowsSignal(d)', source)
+        self.assertIn('fresh&&newsAllowsSignal(d)', source)
+        self.assertIn('NEWS GUARD не разрешил сигнал', source)
+
+    def test_news_guard_only_allows_clear_or_not_applicable_status(self):
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('["CLEAR","NOT_APPLICABLE"].includes', source)
+        self.assertIn('newsGuard?.status||"UNKNOWN"', source)
+
+
     def test_validation_ui_keeps_all_four_analysis_modes(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         for mode in ("scalping", "trend", "safe", "sniper"):
