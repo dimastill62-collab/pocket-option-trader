@@ -11,6 +11,12 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
             "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h",
         ))
 
+    def test_validation_audit_preserves_required_candle_count(self):
+        from pathlib import Path
+        source = (Path(__file__).parents[1] / "scripts" / "live_market_audit.py").read_text(encoding="utf-8")
+        self.assertIn('"required_candles": payload.get("requiredCandles")', source)
+        self.assertIn('"required_candles": row["required_candles"]', source)
+
     def test_validation_sweep_uses_bounded_two_request_concurrency(self):
         from scripts.live_market_audit import VALIDATION_WORKERS
         self.assertEqual(VALIDATION_WORKERS, 2)
