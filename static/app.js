@@ -397,8 +397,19 @@ function renderValidation(data){
   const name=document.createElement("b");name.textContent=labels[mode];
   const result=document.createElement("span");
   result.textContent=(item.win_rate==null?"—":Number(item.win_rate).toFixed(1)+"%")+" · "+(item.resolved_trades??0)+" исходов";
+  const payout=document.createElement("small");
+  const payoutKnown=Number.isFinite(Number(item.payout_percent))&&Number(item.payout_percent)>0;
+  if(payoutKnown){
+   const breakEven=Number.isFinite(Number(item.breakeven_win_rate))?Number(item.breakeven_win_rate).toFixed(1)+"%":"—";
+   const expectancy=Number.isFinite(Number(item.expected_return_per_resolved_trade_pct))?((Number(item.expected_return_per_resolved_trade_pct)>0?"+":"")+Number(item.expected_return_per_resolved_trade_pct).toFixed(2)+"%"):"—";
+   payout.textContent="Выплата "+Number(item.payout_percent).toFixed(0)+"% · безубыточность "+breakEven+" · ожидание/исход "+expectancy;
+   payout.className="validation-payout";
+  }else{
+   payout.textContent="Выплата брокера недоступна — ожидаемый результат не рассчитан";
+   payout.className="validation-payout muted";
+  }
   const status=document.createElement("small");status.textContent=statuses[item.status]||item.status||"Нет данных";
-  row.append(name,result,status);grid.appendChild(row);
+  row.append(name,result,status,payout);grid.appendChild(row);
  });
  host.appendChild(grid);
  const note=document.createElement("p");note.className="validation-note";
