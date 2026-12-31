@@ -139,7 +139,7 @@ async function loadMarkets(refresh=false){
   $("sourceLabel").textContent="DISCONNECTED";$("updatedAt").textContent="Connection error";
  }
 }
-const chartState={sma20:true,sma50:true,volume:true,band:true,bbPeriod:20,bbMultiplier:2,hoverIndex:-1,visibleCount:100,offset:0,livePrice:null,displayPrice:null};
+const chartState={sma20:true,sma50:true,ema50:true,volume:true,band:true,bbPeriod:20,bbMultiplier:2,hoverIndex:-1,visibleCount:100,offset:0,livePrice:null,displayPrice:null};
 let chartAnimationFrame=0;
 function animateLivePrice(){
  if(chartAnimationFrame)cancelAnimationFrame(chartAnimationFrame);
@@ -214,10 +214,10 @@ function drawChart(rows){
  }
  drawTrendRibbon(rows,pad,step,y,ctx);
  drawSignalMarker(rows,pad,step,y,ctx);
- const overlays=[["sma20",20,"#f2c66d"],["sma50",50,"#8c9cff"]];
- overlays.forEach(([key,period,color])=>{
+ const overlays=[["sma20",20,"#f2c66d",false],["sma50",50,"#8c9cff",false],["ema50",50,"#5bd7e8",true]];
+ overlays.forEach(([key,period,color,isEma])=>{
   if(!chartState[key])return;
-  const values=movingAverage(rows,period);ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.setLineDash([]);
+  const values=isEma?emaSeries(rows,period):movingAverage(rows,period);ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.setLineDash([]);
   let started=false;values.forEach((v,i)=>{if(v===null)return;const x=pad.left+step*(i+.5);if(!started){ctx.moveTo(x,y(v));started=true}else ctx.lineTo(x,y(v));});
   if(started)ctx.stroke();
  });
@@ -311,7 +311,7 @@ function drawSignalMarker(rows,pad,step,y,ctx){
 function openIndicatorSettings(){
  let modal=$("indicatorSettingsOverlay");if(!modal){
   modal=document.createElement("div");modal.id="indicatorSettingsOverlay";modal.className="signal-launch-overlay settings-overlay";
-  modal.innerHTML='<div class="signal-launch-card settings-card" role="dialog" aria-modal="true" aria-labelledby="indicatorSettingsTitle"><button class="signal-launch-close" type="button" aria-label="Закрыть">×</button><div class="signal-launch-kicker">CHART CONFIGURATION</div><h2 id="indicatorSettingsTitle">Настройки графика</h2><p>Параметры индикаторов рассчитываются по реальным свечам брокера.</p><label class="settings-row"><span>Период EMA-ленты</span><input id="ribbonPeriodSetting" type="range" min="8" max="40" value="'+(chartState.ribbonPeriod||20)+'"><b id="ribbonPeriodValue">'+(chartState.ribbonPeriod||20)+'</b></label><label class="settings-row"><span>Ширина ленты</span><input id="ribbonWidthSetting" type="range" min="0.2" max="1.2" step="0.05" value="'+(chartState.ribbonWidth||.45)+'"><b id="ribbonWidthValue">'+(chartState.ribbonWidth||.45)+'</b></label><label class="settings-check"><input id="ribbonEnabledSetting" type="checkbox" '+(chartState.ribbon?"checked":"")+'> Показывать зелёную ленту тренда</label><label class="settings-check"><input id="bbEnabledSetting" type="checkbox" '+(chartState.band?"checked":"")+'> Показывать Bollinger Bands</label><label class="settings-check"><input id="sma20EnabledSetting" type="checkbox" '+(chartState.sma20?"checked":"")+'> SMA 20</label><label class="settings-check"><input id="sma50EnabledSetting" type="checkbox" '+(chartState.sma50?"checked":"")+'> SMA 50</label><label class="settings-check"><input id="volumeEnabledSetting" type="checkbox" '+(chartState.volume?"checked":"")+'> Объём</label><button class="primary-button" id="saveIndicatorSettings" type="button">ПРИМЕНИТЬ</button></div>';
+  modal.innerHTML='<div class="signal-launch-card settings-card" role="dialog" aria-modal="true" aria-labelledby="indicatorSettingsTitle"><button class="signal-launch-close" type="button" aria-label="Закрыть">×</button><div class="signal-launch-kicker">CHART CONFIGURATION</div><h2 id="indicatorSettingsTitle">Настройки графика</h2><p>Параметры индикаторов рассчитываются по реальным свечам брокера.</p><label class="settings-row"><span>Период EMA-ленты</span><input id="ribbonPeriodSetting" type="range" min="8" max="40" value="'+(chartState.ribbonPeriod||20)+'"><b id="ribbonPeriodValue">'+(chartState.ribbonPeriod||20)+'</b></label><label class="settings-row"><span>Ширина ленты</span><input id="ribbonWidthSetting" type="range" min="0.2" max="1.2" step="0.05" value="'+(chartState.ribbonWidth||.45)+'"><b id="ribbonWidthValue">'+(chartState.ribbonWidth||.45)+'</b></label><label class="settings-check"><input id="ribbonEnabledSetting" type="checkbox" '+(chartState.ribbon?"checked":"")+'> Показывать зелёную ленту тренда</label><label class="settings-check"><input id="bbEnabledSetting" type="checkbox" '+(chartState.band?"checked":"")+'> Показывать Bollinger Bands</label><label class="settings-check"><input id="sma20EnabledSetting" type="checkbox" '+(chartState.sma20?"checked":"")+'> SMA 20</label><label class="settings-check"><input id="sma50EnabledSetting" type="checkbox" '+(chartState.sma50?"checked":"")+'> SMA 50</label><label class="settings-check"><input id="ema50EnabledSetting" type="checkbox" '+(chartState.ema50?"checked":"")+'> EMA 50</label><label class="settings-check"><input id="volumeEnabledSetting" type="checkbox" '+(chartState.volume?"checked":"")+'> Объём</label><button class="primary-button" id="saveIndicatorSettings" type="button">ПРИМЕНИТЬ</button></div>';
   const bbSettings='<label class="settings-row"><span>Период Bollinger</span><input id="bbPeriodSetting" type="range" min="10" max="50" value="'+(chartState.bbPeriod||20)+'"><b id="bbPeriodValue">'+(chartState.bbPeriod||20)+'</b></label><label class="settings-row"><span>Отклонение Bollinger</span><input id="bbMultiplierSetting" type="range" min="1" max="3" step="0.1" value="'+(chartState.bbMultiplier||2)+'"><b id="bbMultiplierValue">'+(chartState.bbMultiplier||2)+'</b></label>';
   modal.querySelector("#bbEnabledSetting").parentElement.insertAdjacentHTML("beforebegin",bbSettings);
   document.body.appendChild(modal);
@@ -320,7 +320,7 @@ function openIndicatorSettings(){
   const settingLabels={ribbonPeriodSetting:"ribbonPeriodValue",ribbonWidthSetting:"ribbonWidthValue",bbPeriodSetting:"bbPeriodValue",bbMultiplierSetting:"bbMultiplierValue"};Object.entries(settingLabels).forEach(([id,label])=>$(id).addEventListener("input",()=>{$(label).textContent=$(id).value;}));
   $("saveIndicatorSettings").addEventListener("click",()=>{
    chartState.ribbonPeriod=Number($("ribbonPeriodSetting").value);chartState.ribbonWidth=Number($("ribbonWidthSetting").value);chartState.bbPeriod=Number($("bbPeriodSetting").value);chartState.bbMultiplier=Number($("bbMultiplierSetting").value);
-   chartState.ribbon=$("ribbonEnabledSetting").checked;chartState.band=$("bbEnabledSetting").checked;chartState.sma20=$("sma20EnabledSetting").checked;chartState.sma50=$("sma50EnabledSetting").checked;chartState.volume=$("volumeEnabledSetting").checked;
+   chartState.ribbon=$("ribbonEnabledSetting").checked;chartState.band=$("bbEnabledSetting").checked;chartState.sma20=$("sma20EnabledSetting").checked;chartState.sma50=$("sma50EnabledSetting").checked;chartState.ema50=$("ema50EnabledSetting").checked;chartState.volume=$("volumeEnabledSetting").checked;
    document.querySelectorAll(".indicator-toggle").forEach(b=>{const k=b.dataset.indicator;b.classList.toggle("active",!!chartState[k]);b.setAttribute("aria-pressed",String(!!chartState[k]));});
    if(lastCandles.length)drawChart(lastCandles);modal.hidden=true;
   });
