@@ -21,9 +21,9 @@ BASE_URL = os.environ.get(
     "https://pocket-option-ai-l7xh.onrender.com",
 ).rstrip("/")
 INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
-REQUEST_TIMEOUT = 75
-PROBE_TIMEOUT = 15
-VALIDATION_WORKERS = 2  # Keep pressure low on the free Render instance.
+REQUEST_TIMEOUT = 45
+PROBE_TIMEOUT = 8
+VALIDATION_WORKERS = 1  # Serialize expensive validations on the free Render instance.
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
 HISTORY_GAP_STATUSES = {"INSUFFICIENT_HISTORY", "STALE_HISTORY"}
 
@@ -219,14 +219,11 @@ def main():
     if len(selected) != 2:
         report["issues"].append("Both Forex and OTC samples are required for a complete audit.")
 
-    # This project targets Forex and OTC. Probe every instrument in those two
-    # supported markets; unrelated catalogue groups are excluded from this sweep.
-    # A missing fresh quote is recorded immediately (503 is not retried), rather
-    # than spending a second timeout on an asset that has no live tick.
-    market_probes = [
-        item for item in symbols
-        if str(item.get("assetType", "")).upper() in ("FOREX", "OTC")
-    ]
+    # Probe only the two representative assets here. The previous all-catalogue
+    # sweep (100+ requests) overloaded the free web instance and caused health
+    # check timeouts. Catalogue counts are still recorded; all 18 intervals and
+    # all four modes remain covered by the representative Forex/OTC validation.
+    market_probes = list(selected)
     validation_checks = [
         (market, interval)
         for market in selected
@@ -234,7 +231,7 @@ def main():
     ]
     total = len(market_probes) + len(validation_checks)
     report["coverage_plan"] = {
-        "all_forex_otc_assets_live_probe": "1m /api/market_probe (quote/history only; no signal-engine workload)",
+        "representative_forex_otc_live_probe": "1m /api/market_probe for one Forex and one OTC sample; full catalogue counts recorded separately",
         "validation_scope": "all 18 supported timeframes from 3s through 5h; every mode is evaluated on representative Forex and OTC assets",
         "excluded_catalog_assets": len(symbols) - len(market_probes),
         "representative_assets_short_timeframes": [x.get("symbol") for x in selected],
@@ -298,6 +295,9 @@ def main():
             checkpoint()
 
     def validate_one(market, interval):
+        # Pace requests so one validation finishes before the next expensive
+        # analysis begins on Render's single free instance.
+        time.sleep(0.75)
         symbol = str(market.get("symbol", ""))
         query = urllib.parse.urlencode({"symbol": symbol, "interval": interval})
         code, payload = get_json("/api/validate?" + query, timeout=REQUEST_TIMEOUT)
@@ -336,8 +336,8 @@ def main():
                 })
         return market, interval, row, classification, misses, insufficient
 
-    # Two concurrent validation requests reduce the long sequential sweep while
-    # staying below the four-thread Gunicorn limit of the free Render service.
+    # A single validation worker avoids concurrent CPU-heavy walk-forward
+    # calculations on the free Render instance.
     with ThreadPoolExecutor(max_workers=VALIDATION_WORKERS) as pool:
         futures = [
             pool.submit(validate_one, market, interval)
