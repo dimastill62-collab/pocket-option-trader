@@ -70,7 +70,7 @@ class NewsGuardTests(unittest.TestCase):
             "ts": "not-a-timestamp", "currency": "USD", "impact": "high",
             "title": "Malformed provider event", "status": "scheduled",
         }])
-        with patch.object(news_guard, "_fetch_calendar", return_value=(data, now)), \\
+        with patch.object(news_guard, "_fetch_calendar", return_value=(data, now)), \
              patch.object(news_guard.time, "monotonic", return_value=100):
             result = news_guard.get_news_status("EURUSD", "FOREX", now=now)
         self.assertEqual(result["status"], "UNKNOWN")
