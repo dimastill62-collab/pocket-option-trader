@@ -764,9 +764,10 @@ function renderScanRows(){
  const host=$("scanRows");host.innerHTML="";
  scannerRows.slice(0,40).forEach(x=>{
   const tr=document.createElement("tr");
-  const freshness=x.signal==="NO_DATA"?(x.error||"Нет свежих данных Pocket Option"):[Number.isFinite(Number(x.quote_age_seconds))?"Тик "+Number(x.quote_age_seconds).toFixed(1)+"с":"Тик —",Number.isFinite(Number(x.candle_age_seconds))?"Свеча "+Math.round(Number(x.candle_age_seconds))+"с":"Свеча —"].join(" · ");
+  const freshness=x.quote_status==="LIVE"?"LIVE · тик "+Number(x.quote_age_seconds||0).toFixed(1)+"с":x.quote_status==="STALE"?"СТАРАЯ ЦЕНА · "+Math.round(Number(x.quote_age_seconds||0))+"с":(x.error||"Нет котировки Pocket Option");
   const reason=(x.reasons||[]).slice(0,2).join(" · ")||"Нет подтверждённых причин";
-  const values=[x.symbol+" · "+(x.name||""),signalLabel(x.signal),x.strength?String(x.strength)+"/100":"—",(x.buy_votes??"—")+" / "+(x.sell_votes??"—"),[reason,freshness].filter(Boolean).join(" · ")];
+  const price=Number.isFinite(Number(x.price))&&x.price!==null?Number(x.price).toPrecision(8):"—";
+  const values=[x.symbol+" · "+(x.name||""),price,signalLabel(x.signal),x.strength?String(x.strength)+"/100":"—",(x.buy_votes??"—")+" / "+(x.sell_votes??"—"),[reason,freshness,Number.isFinite(Number(x.candle_age_seconds))?"Свеча "+Math.round(Number(x.candle_age_seconds))+"с":""].filter(Boolean).join(" · ")];
   values.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===1)td.className=signalClass(x.signal);tr.appendChild(td);});
   host.appendChild(tr);
  });
@@ -805,7 +806,7 @@ async function runScanner(){
    if(!d.has_more||!d.scanned)break;
   }
   $("scanProgress").textContent=scannerRunning?"ЗАВЕРШЁН":"ОСТАНОВЛЕН";
-  $("scanMessage").textContent=(scannerRunning?"Мультианализ категории завершён. ":"Сканирование остановлено пользователем. ")+"Обработано "+scannerTotals.scanned+"/"+scannerTotals.total+". NO_DATA означает отсутствие свежей котировки/истории, а не торговый сигнал.";
+  $("scanMessage").textContent=(scannerRunning?"Мультианализ категории завершён. ":"Сканирование остановлено пользователем. ")+"Обработано "+scannerTotals.scanned+"/"+scannerTotals.total+". Старые цены отображаются отдельно и не дают BUY/SELL.";
  }catch(e){$("scanMessage").textContent="Сканер остановлен из-за ошибки: "+e.message;}
  finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
 }
