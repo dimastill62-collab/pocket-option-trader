@@ -226,10 +226,10 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
                 ticks = []
                 for bucket in previous_buckets:
                     ticks.extend([
-                        (bucket + 1, 1.1000),
-                        (bucket + 2, 1.1010),
-                        (bucket + 2, 1.1005),  # Last broker update wins for duplicate timestamps.
-                        (bucket + seconds - 1, 1.0990),
+                        (bucket + 0.5, 1.1000),
+                        (bucket + 1.5, 1.1010),
+                        (bucket + 1.5, 1.1005),  # Last broker update wins for duplicate timestamps.
+                        (bucket + seconds - 0.5, 1.0990),
                     ])
                 ticks.append((current_bucket + 1, 1.2000))  # Still-forming candle is not returned.
 
