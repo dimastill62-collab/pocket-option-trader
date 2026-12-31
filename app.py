@@ -1576,6 +1576,7 @@ def scan_api():
                 "payout": item.get("payout")
             }
 
+            closed_rows = []
             try:
                 closed_rows = closed_candle_suffix(rows, seconds)
                 if len(closed_rows) < 50:
@@ -1619,7 +1620,7 @@ def scan_api():
                 app.logger.info("NOVA scan WAIT asset=%s interval=%s reason=%s", symbol, interval, reason)
                 return {
                     **base, "signal": "WAIT", "strength": 0, "score": 0,
-                    "candle_age_seconds": None, "candles": len(closed_candle_suffix(rows, seconds)),
+                    "candle_age_seconds": None, "candles": len(closed_rows),
                     "reasons": [reason], "error": reason
                 }
 
