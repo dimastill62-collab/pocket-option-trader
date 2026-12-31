@@ -383,20 +383,41 @@ def broker_payout_for_market(symbol, market_info):
     return payout
 
 
+def _validated_live_quote(quote, max_age=30, now=None):
+    """Defensively validate a broker quote even if a client adapter misbehaves."""
+    if not isinstance(quote, dict):
+        return None
+    current = time.time() if now is None else float(now)
+    try:
+        stamp = float(quote.get("time"))
+        price = float(quote.get("price"))
+        age = current - stamp
+        maximum_age = float(max_age)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if (not math.isfinite(current) or not math.isfinite(stamp) or
+            not math.isfinite(price) or not math.isfinite(age) or
+            not math.isfinite(maximum_age) or stamp <= 0 or price <= 0 or
+            maximum_age < 0 or age < -2 or age > maximum_age):
+        return None
+    return {
+        "time": stamp, "price": price,
+        "ageSeconds": round(max(0.0, age), 2), "stale": False,
+    }
+
+
 def get_fresh_quote(symbol, max_age=30, allow_stale=False):
-    """Return a real Pocket Option tick; optionally expose its age when stale."""
+    """Return a real Pocket Option tick only after a second freshness check."""
     client = get_client()
     if not hasattr(client, "latest_tick"):
         return None
-    quote = client.latest_tick(symbol, max_age=max_age)
+    quote = _validated_live_quote(client.latest_tick(symbol, max_age=max_age), max_age=max_age)
     if quote is not None:
-        quote["stale"] = False
         return quote
     if hasattr(client, "ticks"):
         client.ticks(symbol, limit=1)
-    quote = client.latest_tick(symbol, max_age=max_age)
+    quote = _validated_live_quote(client.latest_tick(symbol, max_age=max_age), max_age=max_age)
     if quote is not None:
-        quote["stale"] = False
         return quote
     if allow_stale and hasattr(client, "ticks_for"):
         buffered = client.ticks_for(symbol, limit=getattr(client, "TICK_BUFFER_MAX_PER_SYMBOL", 5000))
