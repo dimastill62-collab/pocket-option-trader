@@ -1020,3 +1020,59 @@ document.querySelectorAll("[data-bot]").forEach(button=>{
 
 setInterval(()=>{updateQuoteFreshness();updateSniperEntryTimer();},1000);
 wireReferenceControls();
+
+
+/* Free email/password account controls. The terminal remains read-only. */
+function wireEmailAuth(){
+ const dialog=$("authDialog"),open=$("authOpen"),form=$("authForm"),email=$("authEmail"),password=$("authPassword");
+ const submit=$("authSubmit"),switcher=$("authSwitch"),logout=$("authLogout"),message=$("authMessage");
+ if(!dialog||!open||!form)return;
+ let mode="login",signedInEmail="";
+ const showMessage=(text,isError=false)=>{message.textContent=text;message.style.color=isError?"#f0a1a1":"#a8d7b5";};
+ const updateMode=()=>{
+  $("authTitle").textContent=mode==="login"?"Вход в аккаунт":"Создание аккаунта";
+  submit.textContent=mode==="login"?"Войти":"Зарегистрироваться";
+  switcher.textContent=mode==="login"?"Создать аккаунт":"У меня уже есть аккаунт";
+  password.autocomplete=mode==="login"?"current-password":"new-password";
+  password.minLength=mode==="login"?1:10;
+ };
+ const updateUser=(user)=>{
+  signedInEmail=user?.authenticated?user.email:"";
+  open.textContent=signedInEmail?signedInEmail:"Войти";
+  open.title=signedInEmail?"Вы вошли как "+signedInEmail:"Войти или создать аккаунт";
+  logout.hidden=!signedInEmail;
+  switcher.hidden=!!signedInEmail;
+  submit.hidden=!!signedInEmail;
+  email.disabled=!!signedInEmail;
+  password.hidden=!!signedInEmail;
+  if(signedInEmail){email.value=signedInEmail;showMessage("Вы вошли. Почта не подтверждена.");}
+  else {email.disabled=false;email.value="";password.value="";showMessage("Аккаунт доступен в рамках бесплатного режима сервера.");}
+ };
+ open.addEventListener("click",()=>{updateMode();dialog.showModal();});
+ $("authClose")?.addEventListener("click",()=>dialog.close());
+ switcher.addEventListener("click",()=>{mode=mode==="login"?"register":"login";updateMode();showMessage("");});
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  submit.disabled=true;showMessage("Проверяем данные…");
+  try{
+   const response=await fetch(mode==="login"?"/api/auth/login":"/api/auth/register",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({email:email.value,password:password.value}),cache:"no-store"
+   });
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.error||"Не удалось выполнить вход.");
+   updateUser(data);showMessage("Вход выполнен: "+data.email+". Подтверждение почты не настроено.");
+  }catch(error){showMessage(error.message||"Ошибка сети.",true);}
+  finally{submit.disabled=false;}
+ });
+ logout.addEventListener("click",async()=>{
+  try{
+   const response=await fetch("/api/auth/logout",{method:"POST",cache:"no-store"});
+   if(!response.ok)throw new Error("Не удалось выйти.");
+   updateUser({authenticated:false});mode="login";updateMode();showMessage("Вы вышли из аккаунта.");
+  }catch(error){showMessage(error.message,true);}
+ });
+ fetch("/api/auth/me",{cache:"no-store"}).then(response=>response.json()).then(updateUser).catch(()=>updateUser({authenticated:false}));
+ updateMode();
+}
+wireEmailAuth();
