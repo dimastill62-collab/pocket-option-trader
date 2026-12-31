@@ -543,7 +543,7 @@ function updateSignalLaunchModal(){
  const finish=(enabled,caption)=>{if(confirm){confirm.disabled=!enabled;confirm.textContent=caption;}};
  const d=currentSignal,state=sniperEntryState;
  if(!d){title.textContent="Проверяем рынок";icon.textContent="…";text.textContent="Получаем свежую котировку Pocket Option, проверяем закрытые свечи и фильтр новостей.";timer.textContent="…";label.textContent="проверка данных брокера";direction.textContent="НАПРАВЛЕНИЕ: ОЖИДАНИЕ";price.textContent="ЦЕНА: —";finish(false,"ОЖИДАНИЕ РЕЗУЛЬТАТА");return;}
- const fresh=Number.isFinite(Number(d.quoteTimestamp))&&(Date.now()/1000-Number(d.quoteTimestamp)<=30);
+ const quoteAge=Date.now()/1000-Number(d.quoteTimestamp);const fresh=Number.isFinite(Number(d.quoteTimestamp))&&quoteAge>=-5&&quoteAge<=30;
  const valid=["BUY","SELL"].includes(d.signal)&&!d.modeGuardReason&&d.historyReady===true&&fresh;
  direction.textContent="НАПРАВЛЕНИЕ: "+(d.signal==="BUY"?"ВВЕРХ":d.signal==="SELL"?"ВНИЗ":"ОЖИДАНИЕ");
  price.textContent="ЦЕНА POCKET OPTION: "+(d.price!=null?fmt(d.price):"—");
@@ -668,7 +668,7 @@ async function loadDashboard(){
   try{
    const d=JSON.parse(event.data);
    if(d.error)throw new Error(d.error);
-   if(!Number.isFinite(Number(d.quoteTimestamp))||Date.now()/1000-Number(d.quoteTimestamp)>30)throw new Error("Нет свежей котировки выбранного актива");
+   const quoteAge=Date.now()/1000-Number(d.quoteTimestamp);if(!Number.isFinite(Number(d.quoteTimestamp))||quoteAge < -5||quoteAge>30)throw new Error("Нет свежей котировки выбранного актива");
    renderSignal(d);
    setConnection(true,"Pocket Option · свежий тик получен","connected");
    $("updatedAt").textContent=new Date().toLocaleTimeString();
