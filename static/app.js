@@ -771,7 +771,7 @@ function renderScanRows(){
   values.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===1)td.className=signalClass(x.signal);tr.appendChild(td);});
   host.appendChild(tr);
  });
- if(!scannerRows.length)host.innerHTML='<tr><td colspan="5">Пока нет подтверждённых результатов.</td></tr>';
+ if(!scannerRows.length)host.innerHTML='<tr><td colspan="6">Пока нет подтверждённых результатов.</td></tr>';
 }
 function updateScanStats(){
  const t=scannerTotals,percent=t.total?Math.min(100,t.scanned/t.total*100):0;
@@ -788,7 +788,7 @@ async function runScanner(){
  const categoryAssets=assets.filter(x=>category==="ALL"||String(x.assetType||"").toUpperCase()===category);
  scannerTotals={buy:0,sell:0,wait:0,no_data:0,scanned:0,total:categoryAssets.length};
  $("scanButton").disabled=true;$("scanStopButton").disabled=false;
- $("scanRows").innerHTML='<tr><td colspan="5">Подключаемся к рынку…</td></tr>';
+ $("scanRows").innerHTML='<tr><td colspan="6">Подключаемся к рынку…</td></tr>';
  updateScanStats();
  try{
   let firstPage=true;
