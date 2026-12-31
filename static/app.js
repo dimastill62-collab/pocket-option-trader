@@ -764,7 +764,9 @@ function renderScanRows(){
  const host=$("scanRows");host.innerHTML="";
  scannerRows.slice(0,40).forEach(x=>{
   const tr=document.createElement("tr");
-  const values=[x.symbol+" · "+(x.name||""),signalLabel(x.signal),x.strength?String(x.strength)+"/100":"—",(x.buy_votes??"—")+" / "+(x.sell_votes??"—"),(x.reasons||[]).slice(0,2).join(" · ")||x.error||"Нет подтверждённых причин"];
+  const freshness=x.signal==="NO_DATA"?(x.error||"Нет свежих данных Pocket Option"):[Number.isFinite(Number(x.quote_age_seconds))?"Тик "+Number(x.quote_age_seconds).toFixed(1)+"с":"Тик —",Number.isFinite(Number(x.candle_age_seconds))?"Свеча "+Math.round(Number(x.candle_age_seconds))+"с":"Свеча —"].join(" · ");
+  const reason=(x.reasons||[]).slice(0,2).join(" · ")||"Нет подтверждённых причин";
+  const values=[x.symbol+" · "+(x.name||""),signalLabel(x.signal),x.strength?String(x.strength)+"/100":"—",(x.buy_votes??"—")+" / "+(x.sell_votes??"—"),[reason,freshness].filter(Boolean).join(" · ")];
   values.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===1)td.className=signalClass(x.signal);tr.appendChild(td);});
   host.appendChild(tr);
  });
@@ -791,7 +793,7 @@ async function runScanner(){
   let firstPage=true;
   while(scannerRunning&&(firstPage||scannerOffset<scannerTotals.total)){
    firstPage=false;
-   const d=await scanPage("/api/scan?"+new URLSearchParams({interval:$("scanInterval").value,category,mode:activeMode,offset:String(scannerOffset),limit:"2"}));
+   const d=await scanPage("/api/scan?"+new URLSearchParams({interval:$("scanInterval").value,category,mode:activeMode,offset:String(scannerOffset),limit:"1"}));
    if(d.total!==undefined&&Number.isFinite(Number(d.total)))scannerTotals.total=Number(d.total);
    scannerTotals.scanned+=Number(d.scanned||0);
    scannerTotals.buy+=Number(d.buy||0);scannerTotals.sell+=Number(d.sell||0);
