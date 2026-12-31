@@ -491,7 +491,7 @@ function updateSniperEntryTimer(){
  if(!d||!["BUY","SELL"].includes(d.signal)||d.modeGuardReason||d.historyReady!==true){wait("Нет подтверждённого сигнала — WAIT");return;}
  const now=Date.now()/1000,quoteTs=Number(d.quoteTimestamp||0),currentPrice=Number(d.price);
  if(!quoteTs||now-quoteTs>30||quoteTs-now>5||!Number.isFinite(currentPrice)){wait("Нет свежей котировки Pocket Option — ждём новый тик");return;}
- const side=d.signal,modeKey=selectedSymbol+"|"+$("interval").value+"|"+activeMode+"|"+side;
+ const side=d.signal,modeKey=selectedSymbol+"|"+$("interval").value+"|"+activeMode+"|"+side+"|"+String(d.candleTime||"");
  if(!sniperEntryState||sniperEntryState.key!==modeKey){
   sniperEntryState={key:modeKey,side,startedAt:now,deadline:now+60,lastQuoteTs:quoteTs,lastPrice:currentPrice,bestPrice:currentPrice,reversalTicks:0,readyAt:null,phase:"observing"};
  }else if(quoteTs>sniperEntryState.lastQuoteTs){
