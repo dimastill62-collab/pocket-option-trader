@@ -846,7 +846,7 @@ function renderScanRows(){
   const reason=(x.reasons||[]).slice(0,2).join(" · ")||"Нет подтверждённых причин";
   const price=Number.isFinite(Number(x.price))&&x.price!==null?Number(x.price).toPrecision(8):"—";
   const values=[x.symbol+" · "+(x.name||""),price,signalLabel(x.signal),x.strength?String(x.strength)+"/100":"—",(x.buy_votes??"—")+" / "+(x.sell_votes??"—"),[reason,freshness,Number.isFinite(Number(x.candle_age_seconds))?"Свеча "+Math.round(Number(x.candle_age_seconds))+"с":""].filter(Boolean).join(" · ")];
-  values.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===1)td.className=signalClass(x.signal);tr.appendChild(td);});
+  values.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===2)td.className=signalClass(x.signal);tr.appendChild(td);});
   host.appendChild(tr);
  });
  if(!scannerRows.length)host.innerHTML='<tr><td colspan="6">Пока нет подтверждённых результатов.</td></tr>';
