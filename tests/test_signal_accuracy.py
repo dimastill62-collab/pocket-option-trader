@@ -293,6 +293,48 @@ class WalkForwardTests(unittest.TestCase):
         self.assertNotIn("expected_return_per_resolved_trade_pct", result)
 
 
+    def test_diagnostics_explain_wait_signal_rejections_without_publishing_win_rate(self):
+        rows = self.make_rows(240)
+
+        def waiting(prefix):
+            return {"signal": "WAIT", "quality_score": 0, "available_factors": 0}
+
+        result = walk_forward_validate(rows, waiting, timeframe="1m")
+        diagnostics = result["diagnostics"]
+        self.assertEqual(result["status"], "INSUFFICIENT_SAMPLE")
+        self.assertIsNone(result["win_rate"])
+        self.assertGreater(diagnostics["no_directional_signal"], 0)
+        self.assertEqual(diagnostics["accepted_outcomes"], 0)
+        self.assertEqual(
+            diagnostics["attempted_positions"],
+            diagnostics["cooldown_suppressed"] +
+            diagnostics["insufficient_contiguous_history"] +
+            diagnostics["no_directional_signal"] +
+            diagnostics["quality_gate_rejected"] +
+            diagnostics["factor_gate_rejected"] +
+            diagnostics["direction_mismatch"] +
+            diagnostics["noncontiguous_expiry_candle"] +
+            diagnostics["invalid_outcome_price"] +
+            diagnostics["invalid_or_unreadable_sample"],
+        )
+
+    def test_diagnostics_separate_factor_gate_from_quality_gate(self):
+        rows = self.make_rows(240)
+
+        def limited_factors(prefix):
+            return {"signal": "BUY", "quality_score": 99, "available_factors": 25}
+
+        result = walk_forward_validate(
+            rows, limited_factors, timeframe="1m", min_trades=1,
+            min_score=50, min_factors=30,
+        )
+        self.assertEqual(result["diagnostics"]["factor_gate_rejected"],
+                         result["diagnostics"]["attempted_positions"] -
+                         result["diagnostics"]["cooldown_suppressed"])
+        self.assertEqual(result["diagnostics"]["quality_gate_rejected"], 0)
+        self.assertEqual(result["diagnostics"]["accepted_outcomes"], 0)
+
+
 class LiveAuditSampleSelectionTests(unittest.TestCase):
     def test_selects_two_forex_and_two_otc_samples(self):
         from scripts.live_market_audit import choose_samples
