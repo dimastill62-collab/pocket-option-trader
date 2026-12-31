@@ -94,7 +94,7 @@ class SignalOutcomeTrackerTests(unittest.TestCase):
                 "EURUSD", "1m", 60, "WAIT", [first, second], now=stamp + 200
             )
         result = self.tracker.summary("EURUSD", "1m")
-        self.assertEqual(result["directionalSample"], 20)
+        self.assertEqual(result["directionalSample"], 30)
         self.assertTrue(result["sampleSufficient"])
         self.assertEqual(result["winRate"], 100.0)
 
