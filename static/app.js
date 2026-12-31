@@ -99,11 +99,12 @@ function renderAssets(){
   const row=document.createElement("div");row.className="asset-row"+(x.symbol===selectedSymbol?" selected":"");
   const name=document.createElement("div");const strong=document.createElement("strong");strong.textContent=x.name;
   const sub=document.createElement("small");sub.textContent=x.symbol;name.append(strong,sub);
+  const payout=document.createElement("span");payout.className="asset-payout";
+  const payoutValue=Number(x.payout);payout.textContent=Number.isFinite(payoutValue)&&payoutValue>0?(payoutValue<=1?Math.round(payoutValue*100):Math.round(payoutValue))+"%":"—";
   const type=document.createElement("span");type.className="asset-type";type.textContent=x.assetType||"FOREX";
-  const status=document.createElement("span");status.className="asset-status";status.textContent="● LISTED";
   const favorite=document.createElement("button");favorite.type="button";favorite.className="asset-favorite"+(favoriteSymbols.has(x.symbol)?" active":"");favorite.textContent=favoriteSymbols.has(x.symbol)?"★":"☆";favorite.title=favoriteSymbols.has(x.symbol)?"Убрать из избранного":"Добавить в избранное";favorite.setAttribute("aria-label",favorite.title);
   favorite.addEventListener("click",event=>{event.stopPropagation();toggleFavorite(x.symbol);});
-  row.append(name,type,status,favorite);row.addEventListener("click",()=>selectAsset(x.symbol));$("assetList").appendChild(row);
+  row.append(name,payout,type,favorite);row.addEventListener("click",()=>selectAsset(x.symbol));$("assetList").appendChild(row);
  });
 }
 document.querySelectorAll(".asset-filter").forEach(button=>button.addEventListener("click",()=>{
