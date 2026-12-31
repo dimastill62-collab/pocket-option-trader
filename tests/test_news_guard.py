@@ -176,8 +176,8 @@ class QuoteFreshnessGuardTests(unittest.TestCase):
     def test_invalid_first_quote_is_refreshed_but_never_returned(self):
         now = 2_000_000_000
         client = self.FakeClient({"time": now + 10, "price": 1.1})
-                with (patch.object(app_module, "get_client", return_value=client),
-                     patch.object(app_module.time, "time", return_value=now)):
+        with (patch.object(app_module, "get_client", return_value=client),
+             patch.object(app_module.time, "time", return_value=now)):
             result = app_module.get_fresh_quote("EURUSD", max_age=30)
         self.assertIsNone(result)
         self.assertEqual(client.refreshes, 1)
