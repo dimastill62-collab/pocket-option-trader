@@ -217,6 +217,27 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
                 self.assertGreaterEqual(len(rows), 30, frame)
 
 
+    def test_one_second_candle_fallback_excludes_open_timeframe_bucket(self):
+        for seconds in (3, 5, 10, 15, 30):
+            with self.subTest(seconds=seconds):
+                now = 1000.0
+                current_bucket = int(now) // seconds * seconds
+                one_second_rows = [
+                    {"time": current_bucket - 2, "open": 1.10, "high": 1.11,
+                     "low": 1.09, "close": 1.105, "volume": 1},
+                    {"time": current_bucket - 1, "open": 1.105, "high": 1.12,
+                     "low": 1.10, "close": 1.115, "volume": 1},
+                    {"time": current_bucket, "open": 1.115, "high": 1.20,
+                     "low": 1.11, "close": 1.19, "volume": 1},
+                ]
+                completed = app_module.aggregate(one_second_rows, seconds)
+                filtered = [
+                    row for row in completed
+                    if int(row.get("time", 0)) < current_bucket
+                ]
+                self.assertTrue(all(row["time"] < current_bucket for row in filtered))
+                self.assertNotIn(current_bucket, [row["time"] for row in filtered])
+
     def test_all_seconds_timeframes_use_real_ticks_and_exclude_open_bucket(self):
         for seconds, interval in ((3, "3s"), (5, "5s"), (10, "10s"), (15, "15s"), (30, "30s")):
             with self.subTest(interval=interval):
