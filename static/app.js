@@ -1076,3 +1076,33 @@ function wireEmailAuth(){
  updateMode();
 }
 wireEmailAuth();
+
+
+/* Compact broker-style asset drawer used by the reference terminal. */
+(function wireAssetDrawer(){
+ const workspace=document.querySelector(".workspace");
+ const toggle=$("assetPanelToggle"),panel=$("assetDirectory");
+ if(!workspace||!toggle||!panel)return;
+ const setOpen=open=>{
+  workspace.classList.toggle("asset-panel-open",open);
+  toggle.setAttribute("aria-expanded",String(open));
+  toggle.textContent=open?"× ЗАКРЫТЬ":"☷ АКТИВЫ";
+  if(open)setTimeout(()=>$("assetSearch")?.focus(),40);
+ };
+ toggle.addEventListener("click",()=>setOpen(!workspace.classList.contains("asset-panel-open")));
+ panel.addEventListener("click",event=>event.stopPropagation());
+ document.addEventListener("click",event=>{
+  if(!workspace.classList.contains("asset-panel-open"))return;
+  if(!panel.contains(event.target)&&event.target!==toggle)setOpen(false);
+ });
+ document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&workspace.classList.contains("asset-panel-open"))setOpen(false);
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){
+   event.preventDefault();setOpen(true);
+  }
+ });
+ const originalSelectAsset=window.selectAsset;
+ if(typeof originalSelectAsset==="function"){
+  window.selectAsset=function(symbol){setOpen(false);return originalSelectAsset(symbol);};
+ }
+})();
