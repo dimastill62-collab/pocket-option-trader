@@ -2030,3 +2030,21 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .panel-top{align-items:flex-start!important}
  .price-strip{flex-wrap:wrap}
 }
+
+
+/* Restore the familiar trading-terminal market colors from the reference. */
+:root{--green:#20c98b!important;--red:#f15d72!important;--blue:#6f9dff!important}
+.signal-orb.wait{color:#d7dce4!important;border-color:rgba(255,255,255,.2)!important}
+.signal-orb.buy{color:#35e3a0!important;border-color:rgba(32,201,139,.55)!important;background:radial-gradient(circle,rgba(18,103,72,.5),rgba(8,24,18,.45) 72%)!important;box-shadow:0 0 24px rgba(32,201,139,.12)!important}
+.signal-orb.sell{color:#ff7186!important;border-color:rgba(241,93,114,.55)!important;background:radial-gradient(circle,rgba(115,28,47,.48),rgba(31,9,16,.5) 72%)!important;box-shadow:0 0 24px rgba(241,93,114,.1)!important}
+.legend-up{background:#20c98b!important}.legend-down{background:#f15d72!important}
+.confidence-track i{background:linear-gradient(90deg,#159e70,#36dfa1)!important}
+.asset-payout{color:#42d99e!important}
+.asset-type{color:#91a0b2!important}
+.live-status.ok,.feed-label{color:#45dba4!important}
+.eyebrow,.connection-tag{color:#55d9a5!important}
+.reference-generate,.signal-panel .primary-button{background:linear-gradient(105deg,#128b62,#1fbd83)!important;color:#04140d!important;border-color:#1d9e71!important;font-weight:800!important}
+.reference-generate:hover,.signal-panel .primary-button:hover{background:linear-gradient(105deg,#19a875,#30d99a)!important;color:#03120b!important}
+.reference-expiries button.active{background:#e8f2ed!important;color:#07130d!important;border-color:#e8f2ed!important}
+.reference-signal-modes button.active{border-color:#28ba84!important;color:#6ce7b6!important;background:rgba(32,201,139,.11)!important}
+.asset-row.selected{border-left:2px solid #20c98b!important}
