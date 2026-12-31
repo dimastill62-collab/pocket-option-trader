@@ -1,39 +1,25 @@
 # POCKET OPTION AI
 
-Бесплатная аналитическая веб-платформа для инструментов Pocket Option OTC. Сайт работает в режиме только чтения: не запрашивает логин/пароль от брокера и не открывает сделки автоматически.
+Standalone web dashboard for analysis of Pocket Option OTC instruments.
 
-## Возможности
+## Features
+- Loads the OTC instrument catalogue returned by Pocket Option's free guest demo session.
+- Shows OTC instruments only; no Binance or Yahoo Finance markets.
+- EMA, RSI, MACD, ATR and ADX based BUY / SELL / HOLD signal scoring.
+- Candlestick chart and historical candle replay/backtest for the selected OTC asset.
+- Read-only analysis: no account login, credentials, or automatic trade execution.
 
-- Каталог только тех OTC-инструментов, которые OTCFeed помечает как Pocket Option и которые имеют префикс `po.` и суффикс `_otc`.
-- Источник котировок и свечей: OTCFeed; сторонние брокеры и обычные рынки не подмешиваются в OTC-каталог.
-- Живой поток для интервалов 3s, 5s, 10s, 15s и 30s.
-- Архивный анализ от 1m до 1h. Интервалы, которые источник не отдаёт напрямую, агрегируются из минутных свечей; неполные интервалы отбрасываются.
-- Индикаторы EMA 9/21/50, RSI, MACD, ATR и ADX; сигналы BUY / SELL / HOLD с объяснением факторов.
-- Сканер OTC-инструментов и хронологический backtest на отложенной части истории.
-- Графики Forex через TradingView отображаются отдельно и не используются серверным алгоритмом сигналов.
-- Никакой автоматической торговли.
+## Data source and limitations
+The app uses the unofficial open-source `BinaryOptionsToolsV2` client to connect to Pocket Option's guest demo session. The OTC list contains all instruments flagged as OTC by the platform response. Availability and historical data depend on Pocket Option's guest demo service and can change or be temporarily unavailable. Guest-session quotes may not exactly match a user's logged-in account.
 
-## Источники и ограничения
+This is not an official Pocket Option integration. Signals are technical analysis, not a guarantee of results.
 
-Интеграция использует публичный оценочный доступ OTCFeed, а не официальный API Pocket Option. Доступность списка инструментов, живого потока и истории зависит от внешнего провайдера и может меняться. Котировки могут отличаться от котировок в авторизованном аккаунте брокера.
-
-Секундные свечи строятся из живого потока и доступны для анализа после накопления достаточного количества закрытых свечей. Архивный backtest для секундных интервалов пока не предоставляется. Исторический win rate не гарантирует будущих результатов и не учитывает все особенности исполнения и выплаты.
-
-## Локальный запуск
-
+## Run locally
 ```bash
 pip install -r requirements.txt
 python app.py
 ```
+Open http://localhost:10000
 
-Откройте http://localhost:10000.
-
-## Тесты
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-## Бесплатный деплой
-
-В репозитории есть `render.yaml` с конфигурацией бесплатного Render Web Service. Бесплатный тариф и доступность Render зависят от текущих ограничений платформы; никаких платных ресурсов или способов оплаты проект не требует.
+## Deploy
+Create a Render Web Service from this repository. Render detects `render.yaml` automatically.
