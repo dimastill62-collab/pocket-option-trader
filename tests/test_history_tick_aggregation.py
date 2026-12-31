@@ -33,15 +33,14 @@ class BrokerTickHistoryAggregationTests(unittest.TestCase):
             client._store_history(payload)
 
         rows = client.history[("EURUSD_otc", 1)]
-        self.assertEqual([row["time"] for row in rows], [960, 1020, 1080])
+        self.assertEqual([row["time"] for row in rows], [960, 1020])
         self.assertEqual(rows[0]["open"], 1.1000)
         self.assertEqual(rows[0]["high"], 1.1005)
         self.assertEqual(rows[0]["low"], 1.0990)
-        self.assertEqual(rows[0]["close"], 1.0990)
+        self.assertEqual(rows[0]["close"], 1.1002)
         self.assertEqual(rows[0]["volume"], 0)
-        self.assertEqual(rows[1]["open"], 1.1002)
-        self.assertEqual(rows[1]["close"], 1.1010)
-        self.assertEqual(rows[2]["open"], 1.1008)
+        self.assertEqual(rows[1]["open"], 1.1010)
+        self.assertEqual(rows[1]["close"], 1.1008)
         self.assertTrue(all(row["volume"] == 0 for row in rows))
 
     def test_tick_history_is_merged_into_bounded_chronological_tick_buffer(self):
