@@ -66,6 +66,19 @@ def classify_market_probe(http_status, payload):
         return "no_fresh_quote"
     return "issue"
 
+def classify_news_guard(http_status, payload, asset_type):
+    """Require a working calendar for Forex; OTC must be explicitly not applicable."""
+    if http_status != 200 or not isinstance(payload, dict):
+        return "issue"
+    news = payload.get("newsGuard")
+    if not isinstance(news, dict):
+        return "issue"
+    status = str(news.get("status", "UNKNOWN")).upper()
+    if str(asset_type or "").upper() == "OTC":
+        return "not_applicable" if status == "NOT_APPLICABLE" else "issue"
+    return "available" if status in ("CLEAR", "BLOCKED") else "issue"
+
+
 def retryable_network_error(error):
     """Retry only transient transport failures; preserve immediate failure for other errors."""
     if isinstance(error, (TimeoutError, ConnectionError, BrokenPipeError)):
@@ -319,8 +332,8 @@ def main():
         code, payload = get_json("/api/news_guard?" + query, timeout=PROBE_TIMEOUT)
         news = payload.get("newsGuard", {}) if isinstance(payload, dict) else {}
         status = str(news.get("status", "UNKNOWN")).upper()
-        expected = "NOT_APPLICABLE" if str(market.get("assetType", "")).upper() == "OTC" else None
-        healthy = status == expected if expected else status in ("CLEAR", "BLOCKED")
+        classification = classify_news_guard(code, payload, market.get("assetType"))
+        healthy = classification in ("available", "not_applicable")
         row = {
             "symbol": symbol,
             "asset_type": market.get("assetType"),
