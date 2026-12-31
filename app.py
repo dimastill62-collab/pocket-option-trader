@@ -263,6 +263,17 @@ def get_client():
             CLIENT = None
             raise RuntimeError("Подключение Pocket Option не подтверждено: " + str(exc)[:220]) from None
 
+def broker_payout_for_market(symbol, market_info):
+    """Prefer a live broker payout; fall back only to payout from PO's own catalogue."""
+    try:
+        payout = get_client().payout(symbol)
+    except Exception:
+        payout = None
+    if payout is None and isinstance(market_info, dict):
+        payout = market_info.get("payout")
+    return payout
+
+
 def get_fresh_quote(symbol, max_age=30):
     """Use the shared live feed first; switch the broker chart only when stale."""
     client = get_client()
@@ -1335,10 +1346,7 @@ def validate_api():
                 closed, mode_signal, min_history=120, min_trades=30,
                 min_win_rate=85.0, min_score=0, min_factors=0, timeframe=interval,
             )
-        try:
-            broker_payout = get_client().payout(symbol)
-        except Exception:
-            broker_payout = None
+        broker_payout = broker_payout_for_market(symbol, market_info)
         modes = {
             mode: attach_payout_metrics(result, broker_payout)
             for mode, result in modes.items()
