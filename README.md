@@ -14,6 +14,21 @@ Independent, read-only analytics terminal for Pocket Option market data.
 - Process health check: `/healthz` (does not require broker credentials). Broker socket readiness and actual quote freshness are reported separately by `/api/health`; a catalog/socket connection alone is not marked as a live quote stream. The SSE terminal shows FEED CONNECTED only after a fresh tick (30-second freshness window) for the selected symbol. Read-only endpoints: `/api/health`, `/api/bootstrap`, `/api/candles`, `/api/stream`, `/api/analyze`, `/api/scan`, `/api/mtf`.
 - The web terminal exposes read-only market-data and analysis routes only. The legacy demo-agent module is not instantiated or exposed by the web app; BUY/SELL/WAIT are analytical directions only.
 
+
+## Economic News Guard
+- Free public ShowMyTrades economic calendar, fetched server-side and cached for 15 minutes.
+- High-impact events block Forex BUY/SELL inside a five-minute window before and after the event.
+- Stale, malformed, unavailable, or clock-skewed calendar data is UNKNOWN and fails closed for Forex directions.
+- OTC and non-Forex instruments are marked NOT_APPLICABLE; this macro calendar does not claim coverage of OTC quotes.
+- Provider data is best-effort and may be incomplete or change. Attribution: https://showmytrades.com/tools/economic-calendar
+
+## Email accounts (free mode)
+- Email/password registration and login use PBKDF2-HMAC-SHA256 password hashes and signed, HttpOnly, Secure, SameSite=Lax session cookies.
+- Login attempts are rate-limited. Passwords are never stored in plaintext.
+- Account records are held in process memory to keep the service at $0 without a paid database. They are lost on service restart or redeploy; the single-worker Render configuration is required for this in-memory store.
+- Email ownership verification and password-reset emails are not configured. Do not treat an unverified address as proof of identity.
+- Set APP_SECRET_KEY in the Render environment if a stable session-signing key is desired; without it a fresh key is generated at process start.
+
 ## Pocket Option session configuration
 The connector requires a private browser session from the user's own Pocket Option account. Never commit credentials or paste them into chat.
 
