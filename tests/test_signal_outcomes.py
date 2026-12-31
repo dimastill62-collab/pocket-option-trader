@@ -114,5 +114,35 @@ class SignalOutcomeTrackerTests(unittest.TestCase):
         self.assertLessEqual(len(self.tracker._pending), self.tracker.MAX_PENDING)
 
 
+    def test_outcomes_restore_from_local_snapshot(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "outcomes.json")
+            tracker = SignalOutcomeTracker(file_path=path)
+            tracker.observe("EURUSD", "1m", 60, "BUY", [self.first], now=1100)
+            second = candle(1060, 1.1050, 1.1200, 1.1000, 1.1150)
+            tracker.observe("EURUSD", "1m", 60, "WAIT", [self.first, second], now=1200)
+            restored = SignalOutcomeTracker(file_path=path)
+            result = restored.summary("EURUSD", "1m")
+            self.assertEqual(result["wins"], 1)
+            self.assertEqual(result["directionalSample"], 1)
+            self.assertEqual(result["storage"], "local_ephemeral_file")
+
+    def test_unreadable_snapshot_is_not_overwritten(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "outcomes.json")
+            original = "{broken"
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write(original)
+            tracker = SignalOutcomeTracker(file_path=path)
+            self.assertEqual(tracker.storage, "local_ephemeral_file_unreadable")
+            tracker.observe("EURUSD", "1m", 60, "BUY", [self.first], now=1100)
+            with open(path, encoding="utf-8") as stream:
+                self.assertEqual(stream.read(), original)
+
+
 if __name__ == "__main__":
     unittest.main()
