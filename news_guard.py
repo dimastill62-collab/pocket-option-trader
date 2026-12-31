@@ -100,28 +100,55 @@ def get_news_status(symbol, asset_type, now=None):
     cache_key = tuple(sorted(currencies))
     payload = None
     generated = None
+    cached = None
+    mono_now = time.monotonic()
     with _LOCK:
         cached = _CACHE.get(cache_key)
-        if cached and time.monotonic() - cached["stored_at"] < CACHE_TTL_SECONDS:
-            payload, generated = cached["payload"], cached["generated"]
+        if cached and mono_now - cached["stored_at"] < (60 if cached.get("error") else CACHE_TTL_SECONDS):
+            payload, generated = cached.get("payload"), cached.get("generated")
+            if cached.get("error"):
+                return {
+                    "status": "UNKNOWN",
+                    "reason": "Календарь временно недоступен: " + cached["error"] + ". BUY/SELL заблокирован.",
+                    "source": SOURCE_URL,
+                }
     if payload is None:
         try:
             payload, generated = _fetch_calendar(currencies)
-            # Validate age against the caller's clock too (useful for deterministic tests).
+            # generated_at describes the cached calendar body; server_time is
+            # the provider's fresh UTC clock and is authoritative for event timing.
             if generated is None or current - generated > MAX_GENERATED_AGE_SECONDS or generated > current + 60:
                 raise ValueError("Данные календаря устарели")
             with _LOCK:
                 _CACHE[cache_key] = {
-                    "payload": payload, "generated": generated, "stored_at": time.monotonic()
+                    "payload": payload, "generated": generated,
+                    "stored_at": time.monotonic(), "server_time": _parse_timestamp(payload.get("server_time")),
                 }
+            cached = _CACHE[cache_key]
         except Exception as exc:
+            error_name = type(exc).__name__
+            with _LOCK:
+                _CACHE[cache_key] = {
+                    "payload": None, "generated": None, "stored_at": time.monotonic(),
+                    "error": error_name,
+                }
             return {
                 "status": "UNKNOWN",
-                "reason": "Календарь недоступен или не прошёл проверку свежести: " + type(exc).__name__ + ". BUY/SELL заблокирован.",
+                "reason": "Календарь недоступен или не прошёл проверку свежести: " + error_name + ". BUY/SELL заблокирован.",
                 "source": SOURCE_URL,
             }
     elif current - generated > MAX_GENERATED_AGE_SECONDS or generated > current + 60:
         return {"status": "UNKNOWN", "reason": "Кэш календаря устарел. BUY/SELL заблокирован.", "source": SOURCE_URL}
+
+    # Advance the provider's UTC clock by elapsed monotonic time since download;
+    # do not compare event timestamps against the broker/VPS timezone clock.
+    server_clock = _parse_timestamp(payload.get("server_time")) if payload else None
+    stored_at = cached.get("stored_at", mono_now) if cached else mono_now
+    if server_clock is None:
+        return {"status": "UNKNOWN", "reason": "В ответе календаря нет server_time. BUY/SELL заблокирован.", "source": SOURCE_URL}
+    event_now = server_clock + max(0.0, mono_now - stored_at)
+    if abs(event_now - current) > 10 * 60:
+        return {"status": "UNKNOWN", "reason": "Часы календаря и сервера расходятся более чем на 10 минут. BUY/SELL заблокирован.", "source": SOURCE_URL}
 
     events = payload.get("events")
     if not isinstance(events, list):
@@ -138,10 +165,10 @@ def get_news_status(symbol, asset_type, now=None):
         stamp = _parse_timestamp(event.get("ts")) or _parse_timestamp(event.get("time"))
         if stamp is None:
             continue
-        if abs(stamp - current) <= EVENT_WINDOW_SECONDS:
+        if abs(stamp - event_now) <= EVENT_WINDOW_SECONDS:
             candidates.append((stamp, event))
     if candidates:
-        stamp, event = min(candidates, key=lambda pair: abs(pair[0] - current))
+        stamp, event = min(candidates, key=lambda pair: abs(pair[0] - event_now))
         title = str(event.get("title") or "Важное событие")[:100]
         confidence = str(event.get("confidence") or "unknown").lower()
         status = str(event.get("status") or "scheduled").lower()
