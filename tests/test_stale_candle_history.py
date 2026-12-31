@@ -51,7 +51,7 @@ class StaleCandleHistoryTests(unittest.TestCase):
         self.assertEqual(data["readyCount"], 0)
         analyze.assert_not_called()
 
-    def test_scanner_reports_no_data_for_stale_candle_history(self):
+    def test_scanner_reports_wait_for_stale_candle_history_when_price_is_fresh(self):
         with patch.object(app_module, "markets", return_value=self.market()), patch.object(
             app_module, "get_fresh_quote", return_value=self.fresh_quote()
         ), patch.object(app_module, "get_candles", return_value=self.make_stale_rows()):
@@ -61,8 +61,11 @@ class StaleCandleHistoryTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
         self.assertEqual(data["signals"], 0)
-        self.assertEqual(data["no_data"], 1)
-        self.assertEqual(data["results"][0]["signal"], "NO_DATA")
+        self.assertEqual(data["wait"], 1)
+        self.assertEqual(data["no_data"], 0)
+        self.assertEqual(data["results"][0]["signal"], "WAIT")
+        self.assertEqual(data["results"][0]["quote_status"], "LIVE")
+        self.assertIn("устарела", data["results"][0]["reasons"][0])
 
     def test_contiguous_suffix_drops_old_history_before_latest_gap(self):
         rows = self.make_stale_rows(100)
