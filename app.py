@@ -17,7 +17,7 @@ from flask import Flask, jsonify, render_template, request, Response, session
 from signal_outcomes import SignalOutcomeTracker
 from signal_accuracy import walk_forward_validate, attach_payout_metrics
 from disk_maintenance import disk_usage_snapshot, maintain_disk
-from news_guard import apply_news_guard
+from news_guard import apply_news_guard, get_news_status
 
 app = Flask(__name__)
 # Free, single-process account layer. User records are intentionally kept in
@@ -1372,6 +1372,25 @@ def analyze_api():
         return jsonify(result)
     except Exception as exc:
         return jsonify({"error": str(exc)[:350]}), 400
+
+
+
+
+@app.get("/api/news_guard")
+def news_guard_api():
+    """Expose only the derived guard status, never the provider's raw calendar feed."""
+    symbol = request.args.get("symbol", "").strip()
+    market_info = next((item for item in markets() if item.get("symbol") == symbol), None)
+    if market_info is None:
+        return jsonify({"error": "Актив отсутствует в каталоге Pocket Option."}), 400
+    status = get_news_status(symbol, market_info.get("assetType"))
+    return jsonify({
+        "symbol": symbol,
+        "assetType": market_info.get("assetType"),
+        "newsGuard": status,
+        "provider": "ShowMyTrades public economic calendar",
+        "rawEventsExposed": False,
+    })
 
 
 @app.get("/api/market_probe")
