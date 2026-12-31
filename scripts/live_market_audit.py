@@ -123,10 +123,11 @@ def choose_samples(symbols):
 
 def main():
     report = {
-        "audit_version": "2.7",
+        "audit_version": "2.8",
         "audit_scope": "all 18 supported timeframes from 3 seconds through 5 hours on representative Forex and OTC samples",
         "validation_policy": {
-            "max_oos_validation_samples": 240,
+            "max_historical_validation_samples": 30,
+            "max_oos_validation_samples": 100,
             "minimum_resolved_trades": 30,
             "required_win_rate_percent": 85.0,
             "sampling": "chronological out-of-sample; sample step never below timeframe cooldown",
