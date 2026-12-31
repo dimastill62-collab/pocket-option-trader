@@ -481,21 +481,34 @@ function launchSignalAnalysis(){
 }
 function renderSignal(d){
  d={...d};
+ // Keep the broker's raw indicator direction so mode changes can re-evaluate it,
+ // but never let the UI weaken any server-side WAIT decision.
  if(d._unfilteredSignal)d.signal=d._unfilteredSignal;
  else d._unfilteredSignal=d.signal;
  d.modeGuardReason=null;
  const modeRules={
-  scalping:{quality:50,factors:20},
-  trend:{quality:65,factors:30},
-  safe:{quality:85,factors:40},
-  sniper:{quality:92,factors:40}
+  scalping:{quality:50,factors:20,minAdx:0,trendAlignment:false,maxExtensionAtr:2.5},
+  trend:{quality:65,factors:30,minAdx:18,trendAlignment:true,maxExtensionAtr:2.25},
+  safe:{quality:85,factors:40,minAdx:22,trendAlignment:true,maxExtensionAtr:2.0},
+  sniper:{quality:92,factors:40,minAdx:25,trendAlignment:true,maxExtensionAtr:1.5}
  };
  const rule=modeRules[activeMode]||modeRules.scalping;
  const quality=Number(d.quality_score??d.qualityScore??d.strength??0);
  const available=Number(d.available_factors??d.availableFactors??0);
- if(d.signal!=="WAIT"&&(quality<rule.quality||available<rule.factors)){
+ const adx=Number(d.adx);
+ const extension=Number(d.extension_atr??d.extensionAtr);
+ const expectedTrend=d.signal==="BUY"?"UP":"DOWN";
+ const failures=[];
+ if(d.signal!=="WAIT"){
+  if(!Number.isFinite(quality)||quality<rule.quality)failures.push("качество "+(Number.isFinite(quality)?quality:0)+"/100 (нужно "+rule.quality+")");
+  if(!Number.isInteger(available)||available<rule.factors)failures.push("факторов "+(Number.isInteger(available)?available:0)+"/50 (нужно "+rule.factors+")");
+  if(!Number.isFinite(adx)||adx<rule.minAdx)failures.push("ADX "+(Number.isFinite(adx)?adx.toFixed(2):"недоступен")+" (минимум "+rule.minAdx+")");
+  if(!Number.isFinite(extension)||extension<0||extension>rule.maxExtensionAtr)failures.push("удаление от средней "+(Number.isFinite(extension)?extension.toFixed(2):"недоступно")+" ATR (максимум "+rule.maxExtensionAtr+")");
+  if(rule.trendAlignment&&String(d.trendState||"").toUpperCase()!==expectedTrend)failures.push("тренд не подтверждает направление "+expectedTrend);
+ }
+ if(failures.length){
   d.signal="WAIT";
-  d.modeGuardReason="Фильтр режима "+activeMode+": качество "+quality+"/100 (нужно "+rule.quality+") · факторов "+available+"/"+rule.factors+". Недостаточно подтверждений — WAIT.";
+  d.modeGuardReason="Фильтр режима "+activeMode+": "+failures.join("; ")+". Сигнал заблокирован — WAIT.";
  }
  renderProDetails(d);
  renderMarketMetrics(d);
