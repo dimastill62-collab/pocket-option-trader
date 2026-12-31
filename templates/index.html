@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=54">
+  <link rel="stylesheet" href="/static/style.css?v=55">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -198,7 +198,7 @@
             <div class="signal-caption" id="signalCaption">Собираем данные брокера</div>
             <div class="confidence-row"><span>СИЛА СИГНАЛА</span><b id="confidence">—</b></div>
             <div class="confidence-track"><i id="confidenceBar"></i></div>
-              <button class="primary-button" id="analyzeButton">ОБНОВИТЬ АНАЛИЗ <span>↗</span></button>
+              <button class="primary-button" id="analyzeButton">ПРОВЕРИТЬ РЫНОК <span>↗</span></button>
             <p class="read-only-note">Только направление рынка: ВВЕРХ или ВНИЗ. Сайт не открывает сделки.</p>
             <div class="news-guard-status" id="newsGuardStatus" role="status" aria-live="polite"><b>NEWS GUARD · ПРОВЕРКА</b><span>Ожидаем свежие данные календаря.</span><small>Пауза ±5 минут · Forex · <a href="https://showmytrades.com/tools/economic-calendar" target="_blank" rel="noopener noreferrer">источник календаря</a></small></div>
           </div>
@@ -264,10 +264,10 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=56"></script>
+  <script src="/static/app.js?v=57"></script>
   
 
-  <div class="signal-launch-overlay" id="signalLaunchOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="signalLaunchTitle"><div class="signal-launch-card"><button class="signal-launch-close" id="signalLaunchClose" type="button" aria-label="Закрыть">×</button><div class="signal-launch-icon" id="signalLaunchIcon">◎</div><div class="signal-launch-kicker">POCKET OPTION AI · LIVE ANALYSIS</div><h2 id="signalLaunchTitle">Проверяем условия входа</h2><p id="signalLaunchText">Получаем свежую котировку и проверяем подтверждения.</p><div class="signal-launch-countdown"><strong id="signalLaunchTimer">—</strong><span id="signalLaunchTimerLabel">ожидание лучшей точки входа</span></div><div class="signal-launch-meta"><span id="signalLaunchDirection">НАПРАВЛЕНИЕ: ОЖИДАНИЕ</span><span id="signalLaunchPrice">ЦЕНА: —</span></div><small class="signal-launch-footnote" id="signalLaunchFootnote">Окно ожидания — до 60 секунд. Подтверждение использует три последовательных свежих тика после локального экстремума; это вспомогательная эвристика, а не гарантия выгодной сделки.</small></div></div>
+  <div class="signal-launch-overlay" id="signalLaunchOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="signalLaunchTitle"><div class="signal-launch-card"><button class="signal-launch-close" id="signalLaunchClose" type="button" aria-label="Закрыть">×</button><div class="signal-launch-icon" id="signalLaunchIcon">◎</div><div class="signal-launch-kicker">POCKET OPTION AI · LIVE ANALYSIS</div><h2 id="signalLaunchTitle">Проверяем условия входа</h2><p id="signalLaunchText">Получаем свежую котировку и проверяем подтверждения.</p><div class="signal-launch-countdown"><strong id="signalLaunchTimer">—</strong><span id="signalLaunchTimerLabel">ожидание лучшей точки входа</span></div><div class="signal-launch-meta"><span id="signalLaunchDirection">НАПРАВЛЕНИЕ: ОЖИДАНИЕ</span><span id="signalLaunchPrice">ЦЕНА: —</span></div><small class="signal-launch-footnote" id="signalLaunchFootnote">Окно ожидания — до 60 секунд. Подтверждение использует три последовательных свежих тика после локального экстремума; это вспомогательная эвристика, а не гарантия выгодной сделки.</small><button class="signal-launch-confirm" id="signalLaunchConfirm" type="button" disabled>ОЖИДАНИЕ РЕЗУЛЬТАТА</button></div></div>
 
 
   <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle">
