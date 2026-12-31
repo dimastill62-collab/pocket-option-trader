@@ -309,6 +309,7 @@ def main():
             "http_status": code,
             "status": payload.get("status", "HTTP_ERROR") if isinstance(payload, dict) else "INVALID_RESPONSE",
             "closed_candles": payload.get("closedCandles") if isinstance(payload, dict) else None,
+            "required_candles": payload.get("requiredCandles") if isinstance(payload, dict) else None,
             "quote_ready": payload.get("quoteReady") if isinstance(payload, dict) else None,
             "quote_age_seconds": payload.get("quoteAgeSeconds") if isinstance(payload, dict) else None,
             "analysis_prefixes_calculated": payload.get("analysisPrefixesCalculated") if isinstance(payload, dict) else None,
@@ -359,7 +360,7 @@ def main():
                 report["history_gaps"].append({
                     "symbol": symbol, "interval": interval, "status": row["status"],
                     "closed_candles": row["closed_candles"],
-                    "required_candles": None,
+                    "required_candles": row["required_candles"],
                     "message": row["error"],
                 })
 
