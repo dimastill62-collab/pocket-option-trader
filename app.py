@@ -1212,7 +1212,7 @@ def stream_api():
                 try:
                     client = get_client()
                     client.ticks(symbol, limit=1)
-                    latest_quote = client.latest_tick(symbol, max_age=30) if hasattr(client, "latest_tick") else None
+                    latest_quote = get_fresh_quote(symbol, max_age=30)
                     # Refresh tick-built second candles every 2 seconds, matching
                     # their short cache TTL; broker-native minute+ history can refresh
                     # every 10 seconds. Live quotes are still checked every loop.
