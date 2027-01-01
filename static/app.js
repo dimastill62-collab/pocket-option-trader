@@ -1019,9 +1019,15 @@ async function runScanner(){
   if(!selected.length)throw new Error("В этой категории нет доступных активов.");
   for(let i=0;i<selected.length&&scannerRunning;i++){
    const asset=selected[i];
-   $("scanMessage").textContent="Проверка "+(i+1)+"/6: "+asset.symbol+" · "+asset.name+" · режим "+mode+" · "+interval+".";
-   const d=await scanPage("/api/scan?"+new URLSearchParams({interval,category,mode,symbol:asset.symbol,offset:"0",limit:"1"}));
-   const row=(d.results||[])[0]||{symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:[d.error||"Брокер не вернул данные для этого актива."]};scannerRows.push(row);
+   $("scanMessage").textContent="Проверка "+(i+1)+"/"+selected.length+": "+asset.symbol+" · "+asset.name+" · режим "+mode+" · "+interval+".";
+   let row;
+   try{
+    const d=await scanPage("/api/scan?"+new URLSearchParams({interval,category,mode,symbol:asset.symbol,offset:"0",limit:"1"}));
+    row=(d.results||[])[0]||{symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:[d.error||"Брокер не вернул данные для этого актива."]};
+   }catch(error){
+    row={symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:[String(error.message||error).slice(0,160)]};
+   }
+   scannerRows.push(row);
    scannerTotals.scanned++;scannerTotals.buy+=row?.signal==="BUY"?1:0;scannerTotals.sell+=row?.signal==="SELL"?1:0;scannerTotals.wait+=row?.signal==="WAIT"?1:0;scannerTotals.no_data+=row?.signal==="NO_DATA"?1:0;
    renderScanRows();updateScanStats();
   }
@@ -1035,7 +1041,7 @@ async function runScanner(){
     const detail=document.createElement("p");detail.textContent="Сила "+winner.strength+"/100 · цена "+Number(winner.price).toPrecision(8)+" · "+interval+" · свежая котировка "+Number(winner.quote_age_seconds||0).toFixed(1)+"с. "+(winner.reasons||[]).slice(0,2).join(" · ");
     const open=document.createElement("button");open.type="button";open.className="outline-button";open.textContent="Открыть актив в терминале";open.addEventListener("click",()=>selectAsset(winner.symbol));
     winnerHost.append(title,direction,detail,open);
-   }else if(winnerHost)winnerHost.textContent="ЛУЧШЕГО ПОДТВЕРЖДЁННОГО АКТИВА НЕТ — все шесть проверены, но условия для BUY/SELL не выполнены.";
+   }else if(winnerHost)winnerHost.textContent="ЛУЧШЕГО ПОДТВЕРЖДЁННОГО АКТИВА НЕТ — все "+scannerTotals.scanned+" проверены, но условия для BUY/SELL не выполнены.";
    $("scanProgress").textContent=scannerTotals.scanned+" / "+scannerTotals.total+" · ГОТОВО";
    $("scanMessage").textContent=winner?scannerTotals.scanned+" активов проверено. Выбран один подтверждённый кандидат; сила сигнала не является вероятностью выигрыша.":scannerTotals.scanned+" активов проверено. Надёжного кандидата нет — слабый или устаревший сигнал не выбран.";
   }else $("scanMessage").textContent="Сканирование остановлено после текущего актива.";
