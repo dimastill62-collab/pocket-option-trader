@@ -896,6 +896,13 @@ function setMode(mode){
   button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));
  });
  $("modeDescription").textContent=MODE_COPY[mode];
+ document.querySelectorAll("[data-bot]").forEach(button=>{
+  const selected=button.dataset.bot===mode;
+  button.classList.toggle("chosen",selected);
+  button.setAttribute("aria-pressed",String(selected));
+  const card=button.closest(".bot-card,.bot-feature-card");
+  if(card)card.classList.toggle("chosen",selected);
+ });
  // Preserve the selected timeframe: every mode supports all intervals from 3s to 5h.
  if(currentSignal)renderSignal(currentSignal);
  const targets={scalping:"terminal",trend:"terminal",safe:"terminal",sniper:"terminal"};
