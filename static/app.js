@@ -1007,7 +1007,14 @@ async function runScanner(){
  scannerRunning=true;scannerRows=[];scannerOffset=0;
  const category=$("scanCategory").value,interval=$("scanInterval").value,mode=activeMode;
  const pool=assets.filter(x=>category==="ALL"||assetCategory(x)===category);
- const candidates=pool.slice();
+ // Deduplicate broker catalogue rows before sampling: one instrument must never
+ // consume two of the six analysis slots.
+ const seenSymbols=new Set();
+ const candidates=pool.filter(x=>{
+  const symbol=String(x.symbol||"").trim();
+  if(!symbol||seenSymbols.has(symbol))return false;
+  seenSymbols.add(symbol);return true;
+ });
  for(let i=candidates.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
  const selected=candidates.slice(0,6);
  scannerTotals={buy:0,sell:0,wait:0,no_data:0,scanned:0,total:selected.length};
@@ -1032,8 +1039,38 @@ async function runScanner(){
    renderScanRows();updateScanStats();
   }
   if(scannerRunning){
-   const eligible=scannerRows.filter(x=>(x.signal==="BUY"||x.signal==="SELL")&&x.quote_status==="LIVE"&&Number(x.strength)>=50);
-   eligible.sort((a,b)=>(Number(b.strength)||0)-(Number(a.strength)||0)||(Number(b.buy_votes||0)+Number(b.sell_votes||0))-(Number(a.buy_votes||0)+Number(a.sell_votes||0)));
+   // Mirror the server's mode gates and independently re-check market-data
+   // freshness before presenting a single best candidate.
+   const modeRules={
+    scalping:{quality:50,factors:20},
+    trend:{quality:65,factors:30},
+    safe:{quality:85,factors:40},
+    sniper:{quality:92,factors:40}
+   };
+   const rule=modeRules[mode]||modeRules.scalping;
+   const intervalMatch=String(interval).match(/^(\\d+)(s|m|h)$/);
+   const intervalSeconds=intervalMatch?Number(intervalMatch[1])*({s:1,m:60,h:3600}[intervalMatch[2]]):60;
+   const finite=(value)=>Number.isFinite(Number(value))?Number(value):null;
+   const eligible=scannerRows.filter(x=>{
+    const strength=finite(x.strength),factors=finite(x.available_factors);
+    const quoteAge=finite(x.quote_age_seconds),candleAge=finite(x.candle_age_seconds);
+    const price=finite(x.price),candles=finite(x.candles);
+    return (x.signal==="BUY"||x.signal==="SELL")
+     &&x.quote_status==="LIVE"&&quoteAge!==null&&quoteAge>=0&&quoteAge<=30
+     &&candleAge!==null&&candleAge>=0&&candleAge<=Math.max(15,intervalSeconds*3)
+     &&price!==null&&price>0&&candles!==null&&candles>=50
+     &&strength!==null&&strength>=rule.quality
+     &&factors!==null&&factors>=rule.factors;
+   });
+   eligible.sort((a,b)=>{
+    const strength=(finite(b.strength)||0)-(finite(a.strength)||0);
+    if(strength)return strength;
+    const factors=(finite(b.available_factors)||0)-(finite(a.available_factors)||0);
+    if(factors)return factors;
+    const margin=(Math.abs((finite(b.buy_votes)||0)-(finite(b.sell_votes)||0)))-(Math.abs((finite(a.buy_votes)||0)-(finite(a.sell_votes)||0)));
+    if(margin)return margin;
+    return (finite(a.quote_age_seconds)||0)-(finite(b.quote_age_seconds)||0);
+   });
    const winner=eligible[0];
    if(winner&&winnerHost){
     const title=document.createElement("strong");title.textContent="ЛУЧШИЙ АКТИВ: "+winner.name+" ("+winner.symbol+")";
