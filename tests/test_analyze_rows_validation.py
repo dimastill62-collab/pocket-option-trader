@@ -29,24 +29,28 @@ class AnalyzeRowsInputGuardTests(unittest.TestCase):
         result = analyze_rows(rows)
         self.assertEqual(result["signal"], "WAIT")
         self.assertIn("некорректная", result["reasons"][0].lower())
+        self.assertFalse(result["historyReady"])
 
     def test_impossible_ohlc_range_fails_closed(self):
         rows = self.make_rows()
         rows[-1]["high"] = rows[-1]["low"] - 1
         result = analyze_rows(rows)
         self.assertEqual(result["signal"], "WAIT")
+        self.assertFalse(result["historyReady"])
 
     def test_duplicate_or_out_of_order_timestamps_fail_closed(self):
         rows = self.make_rows()
         rows[-1]["time"] = rows[-2]["time"]
         result = analyze_rows(rows)
         self.assertEqual(result["signal"], "WAIT")
+        self.assertFalse(result["historyReady"])
 
     def test_invalid_supplied_volume_fails_closed(self):
         rows = self.make_rows()
         rows[-1]["volume"] = float("inf")
         result = analyze_rows(rows)
         self.assertEqual(result["signal"], "WAIT")
+        self.assertFalse(result["historyReady"])
 
 
 if __name__ == "__main__":
