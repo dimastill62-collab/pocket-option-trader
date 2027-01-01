@@ -1190,13 +1190,16 @@ function currentMarketSnapshot(){
  const d=currentSignal||{};
  const numberText=id=>($(id)?.textContent||"—").trim();
  const news=$("newsGuardStatus")?.dataset.status||"UNKNOWN";
- const price=Number(d.price);
+ const rawPrice=d.price;
+ const price=Number(rawPrice);
+ const priceValid=rawPrice!==null&&rawPrice!==undefined&&rawPrice!==""&&Number.isFinite(price)&&price>0;
  const quoteTimestamp=Number(d.quoteTimestamp);
  const quoteAge=Number.isFinite(quoteTimestamp)&&quoteTimestamp>0?Date.now()/1000-quoteTimestamp:null;
+ const quoteFresh=quoteAge!==null&&quoteAge>=-5&&quoteAge<=30;
  return {
   symbol:selectedSymbol||"не выбран",interval:$("interval")?.value||"—",
-  signal:d.signal||"WAIT",strength:d.strength??"—",price:Number.isFinite(price)?fmt(price):"—",
-  quoteAge:Number.isFinite(quoteAge)?quoteAge:null,historyReady:d.historyReady===true,
+  signal:d.signal||"WAIT",strength:d.strength??"—",price:priceValid?fmt(price):"—",
+  quoteAge:Number.isFinite(quoteAge)?quoteAge:null,quoteFresh,historyReady:d.historyReady===true,
   reason:d.reason||d.wait_reason||d.modeGuardReason||"",
   trend:numberText("metricTrend"),rsi:numberText("metricRsi"),atr:numberText("metricAtr"),
   adx:numberText("metricAdx"),macd:numberText("metricMacd"),candles:numberText("metricCandles"),
@@ -1208,9 +1211,9 @@ function currentMarketSnapshot(){
 function botReport(kind){
  const s=currentMarketSnapshot();
  if(!selectedSymbol)return "Сначала выбери актив. Сейчас нет выбранного инструмента.";
- if(!s.historyReady||s.price==="—")return "Недостаточно подтверждённых данных по "+s.symbol+". Дождись свежей котировки и необходимой истории закрытых свечей. Направление не предполагаю.";
+ if(kind==="risk")return "КОНТРОЛЬ УСЛОВИЙ · "+s.symbol+"\nКотировка: "+s.price+"\nСвежесть котировки: "+(s.quoteAge===null?"не подтверждена":s.quoteAge.toFixed(1)+" сек.")+"\nNews Guard: "+s.news+"\n"+s.newsText+"\nЗакрытых свечей: "+s.candles+"\n"+(!s.quoteFresh?"Котировка не подтверждена как свежая — не использовать её для входа.":"Свежесть котировки подтверждена; это не гарантия безопасной сделки.");
+ if(!s.historyReady||s.price==="—"||!s.quoteFresh)return "Недостаточно подтверждённых данных по "+s.symbol+". Дождись свежей котировки и необходимой истории закрытых свечей. Направление не предполагаю.";
  if(kind==="trend")return "ТРЕНД · "+s.symbol+" · "+s.interval+"\nEMA-тренд: "+s.trend+"\nRSI 14: "+s.rsi+"\nMACD: "+s.macd+"\nADX 14: "+s.adx+"\nТекущее направление движка: "+s.signal+" · сила "+s.strength+"/100.\n"+(s.reasons.join(" · ")||"Дополнительные причины не переданы движком.")+"\nСила сигнала не является вероятностью выигрыша.";
- if(kind==="risk")return "КОНТРОЛЬ УСЛОВИЙ · "+s.symbol+"\nКотировка: "+s.price+"\nСвежесть котировки: "+(s.quoteAge===null?"не подтверждена":s.quoteAge.toFixed(1)+" сек.")+"\nNews Guard: "+s.news+"\n"+s.newsText+"\nЗакрытых свечей: "+s.candles+"\nЕсли котировка устарела, история неполная или календарь не подтверждает безопасное окно — не входить; дождаться обновления данных.";
  if(kind==="signal")return "ОБЪЯСНЕНИЕ · "+s.symbol+"\nРезультат движка: "+s.signal+" · сила "+s.strength+"/100.\nПричина/ограничение: "+(s.reason||"Отдельная причина не передана.")+"\nФакторы: "+(s.factors.join(" | ")||"Нет доступных факторов.")+"\nСила факторов — не прогноз доходности. При WAIT нельзя считать предварительное направление подтверждённым сигналом.";
  return "МУЛЬТИАНАЛИЗ\nПерейди к сканеру ниже, выбери категорию и таймфрейм. Сканер последовательно проверяет активы через серверный контроль свежести котировок и выводит BUY / SELL / WAIT / NO DATA без подстановки вымышленных цен.";
 }
@@ -1226,7 +1229,7 @@ function addVisionChatMessage(role,message){
 }
 function answerVisionQuestion(question){
  const q=question.toLowerCase(),s=currentMarketSnapshot();
- if(!selectedSymbol||!s.historyReady||s.price==="—")return "Пока недостаточно подтверждённых данных по выбранному активу. Дождись свежей котировки и закрытых свечей — не буду угадывать направление.";
+ if(!selectedSymbol||!s.historyReady||s.price==="—"||!s.quoteFresh)return "Пока недостаточно подтверждённых свежих данных по выбранному активу. Дождись новой котировки и закрытых свечей — не буду угадывать направление.";
  if(/почему|wait|ожидан|нет сигнал/.test(q)){
   return "Сейчас "+s.signal+" по "+s.symbol+" на "+s.interval+". "+(s.reason||s.reasons.join(" · ")||"Движок не получил достаточного согласия факторов.")+" Если фильтры качества, свежести или новостей не пройдены, результат остаётся WAIT.";
  }
