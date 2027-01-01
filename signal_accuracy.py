@@ -266,8 +266,22 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
 
     oos = _metrics(oos_stats)
     enough_sample = oos["resolved_trades"] >= min_trades
+    # A strong aggregate can hide a strategy that only worked in one market
+    # regime. Require evidence in every chronological OOS fold before PASS.
+    min_fold_resolved = 5
+    min_fold_win_rate = 70.0
+    fold_stability = all(
+        fold["resolved_trades"] >= min_fold_resolved
+        and fold["win_rate"] is not None
+        and fold["win_rate"] >= min_fold_win_rate
+        for fold in fold_rows
+    ) and len(fold_rows) == fold_count
     status = "INSUFFICIENT_SAMPLE" if not enough_sample else (
-        "PASS" if oos["win_rate"] is not None and oos["win_rate"] >= min_win_rate else "WEAK"
+        "PASS" if (
+            oos["win_rate"] is not None
+            and oos["win_rate"] >= min_win_rate
+            and fold_stability
+        ) else "WEAK"
     )
     return {
         "status": status, "sample_count": oos["trades"],
@@ -282,6 +296,9 @@ def walk_forward_validate(rows, signal_fn, min_history=120, min_trades=30,
         "max_historical_samples": historical_cap, "max_oos_samples": oos_cap,
         "cooldown_bars": cooldown_bars,
         "required_win_rate": float(min_win_rate), "minimum_resolved_trades": int(min_trades),
+        "fold_stability": fold_stability,
+        "minimum_resolved_trades_per_fold": min_fold_resolved,
+        "minimum_fold_win_rate": min_fold_win_rate,
         "minimum_quality_score": float(min_score), "minimum_available_factors": int(min_factors),
         "required_side": str(required_side).upper() if required_side else "BOTH",
         "data_valid": True, "data_error": None,
