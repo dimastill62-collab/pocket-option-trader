@@ -1051,13 +1051,20 @@ function assetMatchesMarket(x){
  return true;
 }
 function assetCategory(x){
- const t=(String(x.assetType||"")+" "+String(x.symbol||"")+" "+String(x.name||"")).toUpperCase();
+ const type=String(x.assetType||"").trim().toUpperCase();
+ const t=(type+" "+String(x.symbol||"")+" "+String(x.name||"")).toUpperCase();
+ // Prefer the broker's explicit asset class when it is available.
+ if(/^(CRYPTO|CRYPTocurrency|DIGITAL ASSET)/.test(type))return "CRYPTO";
+ if(/^(STOCKS?|EQUITIES?)$/.test(type))return "STOCKS";
+ if(/^(INDICES|INDEX)$/.test(type))return "INDICES";
+ if(/^(COMMODITIES|COMMODITY)$/.test(type))return "COMMODITIES";
+ if(/^(FOREX|CURRENCY|FX)$/.test(type))return "FOREX";
  if(/CRYPTO|BITCOIN|ETHEREUM|LITECOIN|\b(BTC|ETH|LTC|XRP|ADA|DOGE|SOL|BNB)\b/.test(t))return "CRYPTO";
  if(/STOCK|EQUITY|APPLE|TESLA|AMAZON|GOOGLE|MICROSOFT|\b(AAPL|TSLA|AMZN|GOOGL|MSFT|META|NVDA)\b/.test(t))return "STOCKS";
  if(/INDEX|INDICES|NASDAQ|DOW|S&P|\b(NDX|SPX|DJI|DAX|FTSE|CAC|NIKKEI)\b/.test(t))return "INDICES";
  if(/COMMODIT|GOLD|SILVER|OIL|BRENT|CRUDE|\b(XAU|XAG|WTI)\b/.test(t))return "COMMODITIES";
  if(/FOREX|CURRENCY|FX|EUR|USD|GBP|JPY|CHF|AUD|CAD|NZD/.test(t))return "FOREX";
- return String(x.assetType||"").toUpperCase().includes(selectedCategory)?selectedCategory:"OTHER";
+ return "OTHER";
 }
 function assetMatchesCategory(x){
  return selectedCategory==="ALL"||assetCategory(x)===selectedCategory;
