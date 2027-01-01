@@ -56,6 +56,11 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertFalse(market_feed_ready(503, {"status": "ready", "marketFeedReady": True}))
 
 
+    def test_market_probe_uses_deep_broker_history_for_minute_and_higher_intervals(self):
+        from pathlib import Path
+        source = (Path(__file__).parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn("get_candles(symbol, interval, 60, deep=(seconds >= 60))", source)
+
     def test_live_market_probe_requires_fresh_quote_and_fresh_history(self):
         self.assertEqual(
             classify_market_probe(200, {"quoteReady": True, "historyReady": True}),
