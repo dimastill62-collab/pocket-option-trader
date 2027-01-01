@@ -2268,3 +2268,9 @@ body{background:#050505!important;color:#f0f2f5!important}
 .chart-live-stats b[data-state="up"]{color:#35d69a}
 .chart-live-stats b[data-state="down"]{color:#ff687e}
 @media(max-width:520px){.chart-live-stats{gap:5px}.chart-live-stats>div{padding:7px 6px}.chart-live-stats small{font-size:7px}.chart-live-stats b{font-size:9px}}
+
+
+/* Return-to-live chart action. */
+.chart-reset-view{border:1px solid rgba(83,220,168,.32);background:rgba(35,119,91,.12);color:#72dfb4;border-radius:5px;padding:5px 8px;font:8px var(--mono);letter-spacing:.04em;cursor:pointer;white-space:nowrap}
+.chart-reset-view:hover,.chart-reset-view:focus-visible{background:rgba(35,119,91,.25);border-color:#53dca8;outline:none}
+@media(max-width:680px){.chart-reset-view{font-size:7px;padding:5px 6px}}
