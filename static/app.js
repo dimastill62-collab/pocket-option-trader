@@ -796,32 +796,53 @@ async function loadDashboard(){
 
 
 $("assetSearch").addEventListener("input",renderAssets);
+function syncExpiryButtons(){
+ const select=$("ticketExpiry");if(!select)return;
+ document.querySelectorAll(".reference-expiries button").forEach(button=>{
+  const option=[...select.options].find(x=>x.textContent.trim()===button.dataset.expiry);
+  const active=!!option&&option.value===select.value;
+  button.classList.toggle("active",active);
+  button.setAttribute("aria-pressed",String(active));
+  button.disabled=!option;
+  if(!option)button.title="Этот интервал недоступен в текущем списке экспирации.";
+ });
+}
 document.querySelectorAll(".reference-expiries button").forEach(button=>button.addEventListener("click",()=>{
- document.querySelectorAll(".reference-expiries button").forEach(x=>x.classList.toggle("active",x===button));
- const select=$("ticketExpiry");if(select){const wanted=button.dataset.expiry;const option=[...select.options].find(x=>x.textContent===wanted);if(option){select.value=option.value;select.dispatchEvent(new Event("change"));}}
+ const select=$("ticketExpiry");if(!select)return;
+ const option=[...select.options].find(x=>x.textContent.trim()===button.dataset.expiry);
+ if(!option)return;
+ select.value=option.value;
+ select.dispatchEvent(new Event("change",{bubbles:true}));
+ syncExpiryButtons();
 }));
 document.querySelectorAll(".reference-signal-modes button").forEach(button=>button.addEventListener("click",()=>{
  const mode=button.dataset.mode;const existing=document.querySelector('.mode-tab[data-mode="'+mode+'"]');if(existing)existing.click();
  document.querySelectorAll(".reference-signal-modes button").forEach(x=>x.classList.toggle("active",x===button));
 }));
-document.querySelectorAll(".reference-indicators button[data-indicator]").forEach(button=>button.addEventListener("click",()=>{
+document.querySelectorAll(".reference-indicators button[data-indicator]").forEach(button=>{
  const key=button.dataset.indicator;
- const existing=document.querySelector('.indicator-toggle[data-indicator="'+key+'"]');
- if(existing){
-  existing.click();
-  button.classList.toggle("active",existing.classList.contains("active"));
-  return;
- }
+ const chartControl=document.querySelector('.indicator-toggle[data-indicator="'+key+'"]');
  const metricMap={rsi:"metricRsi",macd:"metricCardMacd",adx:"metricCardAdx",cci:"metricCardCci"};
- const target=$(metricMap[key]);
- if(target){
-  target.scrollIntoView({behavior:"smooth",block:"center"});
-  target.classList.remove("metric-focus");
-  void target.offsetWidth;
-  target.classList.add("metric-focus");
-  button.classList.add("active");
- }
-}));
+ const metric=metricMap[key]?$(metricMap[key]):null;
+ const tile=metric?(metric.classList.contains("market-metric")?metric:metric.closest(".market-metric")):null;
+ if(tile){button.classList.add("active");button.setAttribute("aria-pressed","true");}
+ else if(chartControl){button.classList.toggle("active",chartControl.classList.contains("active"));button.setAttribute("aria-pressed",String(chartControl.classList.contains("active")));}
+ button.addEventListener("click",()=>{
+  if(chartControl){
+   chartControl.click();
+   const active=chartControl.classList.contains("active");
+   button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));
+   return;
+  }
+  if(tile){
+   const visible=!tile.hidden;
+   tile.hidden=visible;
+   button.classList.toggle("active",!visible);
+   button.setAttribute("aria-pressed",String(!visible));
+   button.title=visible?"Показать метрику":"Скрыть метрику";
+  }
+ });
+});
 // The dedicated launch handler below performs one refresh and opens the signal guide.
 
 const referenceAsset=$("referenceAsset");if(referenceAsset)referenceAsset.addEventListener("change",()=>selectAsset(referenceAsset.value));
@@ -831,23 +852,15 @@ $("interval").addEventListener("change",loadDashboard);
 (function initTicketPreferences(){
  const expiry=$("ticketExpiry");
  if(!expiry)return;
- const syncButtons=()=>{
-  const selected=expiry.selectedOptions[0]?.textContent?.trim();
-  document.querySelectorAll(".reference-expiries button").forEach(button=>{
-   const active=button.dataset.expiry===selected;
-   button.classList.toggle("active",active);
-   button.setAttribute("aria-pressed",String(active));
-  });
- };
  try{
   const saved=JSON.parse(localStorage.getItem("poTicketPreferences")||"{}");
   if(saved.expiry&&[...expiry.options].some(option=>option.value===saved.expiry))expiry.value=saved.expiry;
  }catch(e){}
- syncButtons();
  expiry.addEventListener("change",()=>{
   try{localStorage.setItem("poTicketPreferences",JSON.stringify({expiry:expiry.value}));}catch(e){}
-  syncButtons();
+  syncExpiryButtons();
  });
+ syncExpiryButtons();
 })();
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",launchSignalAnalysis);
