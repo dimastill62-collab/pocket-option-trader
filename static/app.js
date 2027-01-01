@@ -1117,7 +1117,9 @@ renderAssets=function(){
  $("assetList").innerHTML="";
  if(!filtered.length){$("assetList").innerHTML='<div class="list-placeholder">Нет инструментов в этой категории.</div>';return;}
  filtered.forEach(x=>{
-  const row=document.createElement("div");row.className="asset-row reference-asset-row"+(x.symbol===selectedSymbol?" selected":"");
+  const row=document.createElement("div");const isSelected=x.symbol===selectedSymbol;row.className="asset-row reference-asset-row"+(isSelected?" selected":"");
+  row.setAttribute("role","button");row.setAttribute("tabindex","0");row.setAttribute("aria-pressed",String(isSelected));row.setAttribute("aria-label","Выбрать актив "+x.name+" ("+x.symbol+")");
+  const activateAsset=()=>selectAsset(x.symbol);row.addEventListener("click",activateAsset);row.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();activateAsset();}});
   const identity=document.createElement("div");identity.className="asset-identity";
   const icon=document.createElement("span");icon.className="asset-flag";icon.textContent=assetIcon(x);
   const name=document.createElement("div");name.className="asset-name-wrap";
@@ -1136,7 +1138,6 @@ renderAssets=function(){
   star.textContent=favouriteSymbols.has(x.symbol)?"★":"☆";star.title=favouriteSymbols.has(x.symbol)?"Убрать из избранного":"Добавить в избранное";star.setAttribute("aria-label",star.title);star.setAttribute("aria-pressed",String(favouriteSymbols.has(x.symbol)));
   star.addEventListener("click",e=>{e.stopPropagation();if(favouriteSymbols.has(x.symbol))favouriteSymbols.delete(x.symbol);else favouriteSymbols.add(x.symbol);saveFavourites();renderAssets();});
   row.append(identity,payout,market,star);
-  row.addEventListener("click",()=>selectAsset(x.symbol));
   $("assetList").appendChild(row);
  });
 };
