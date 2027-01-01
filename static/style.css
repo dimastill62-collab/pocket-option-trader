@@ -2291,3 +2291,13 @@ body{background:#050505!important;color:#f0f2f5!important}
 @media(max-width:560px){.mtf-panel{padding:12px}.mtf-overview{font-size:9px}#mtfTimeframes{width:100%}}
 
 .scan-winner{margin:14px 0;padding:14px;border:1px solid #2a5b47;border-radius:8px;background:#10221d;color:#dcefe7;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.scan-winner:empty{display:none}.scan-winner strong{font-size:12px}.scan-winner p{flex-basis:100%;margin:0;color:#9eb8ac;font-size:10px;line-height:1.6}.scan-winner-direction{font:10px var(--mono);font-weight:800}.scan-winner-direction.buy{color:var(--green)}.scan-winner-direction.sell{color:var(--red)}
+
+
+/* Compact in-product usage guide. */
+.guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.guide-step{min-width:0;padding:13px;border:1px solid var(--border,#263b55);border-radius:8px;background:rgba(13,25,40,.72)}
+.guide-step b{display:block;color:var(--text,#e6eef8);font-size:11px;letter-spacing:.02em}
+.guide-step p{margin:8px 0 0;color:var(--muted,#9aabc0);font-size:10px;line-height:1.65}
+#usageGuide{scroll-margin-top:18px}
+@media(max-width:900px){.guide-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.guide-grid{grid-template-columns:1fr}.guide-step{padding:11px}}
