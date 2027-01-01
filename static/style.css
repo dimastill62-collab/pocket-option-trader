@@ -2470,3 +2470,10 @@ body{overflow-x:hidden;background:#050505!important;color:#eef0f3!important}
  .asset-panel-open>.asset-panel{position:fixed!important;top:58px!important;left:8px!important;width:min(290px,calc(100vw - 24px))!important;height:70vh!important}
  .asset-panel-open:after{inset:52px 0 0!important}
 }
+
+/* Open directly into the live trading desk, as in the OptionVision reference.
+   Keep the existing feature sections in the document for their navigation targets,
+   but remove the marketing/gallery detour from the primary terminal experience. */
+.black-landing,.bot-lobby,.page-heading,.market-strip,.vision-nav{display:none!important}
+.vision-marketbar{margin-top:0!important}
+.workspace{margin-top:10px!important}
