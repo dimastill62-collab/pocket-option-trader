@@ -77,7 +77,7 @@ async function loadOtcMarkets(refresh=false){
  }finally{select.disabled=false}
 }
 function showSignal(d){
- const selected=$('symbol').selectedOptions[0];$('previewAsset').textContent=selected?selected.textContent.split(' [')[0]:'POCKET OPTION OTC';$('previewPair').textContent=(d.symbol||$('symbol').value)+' • '+d.interval;
+ const selected=$('symbol').selectedOptions[0];$('previewAsset').textContent=selected?selected.textContent.split(' [')[0]:'POCKET OPTION OTC';$('previewPair').textContent=(d.symbol||$('symbol').value)+' • '+d.interval;if($('signalAsset'))$('signalAsset').textContent=selected?selected.textContent.split(' [')[0]:'POCKET OPTION OTC';if($('confidenceBar'))$('confidenceBar').style.width=Math.max(0,Math.min(100,Number(d.confidence)||0))+'%';
  $('signal').className='signal '+d.signal.toLowerCase();
  $('signalIcon').textContent=d.signal==='BUY'?'↗':d.signal==='SELL'?'↘':'—';
  $('signalText').textContent=d.signal;$('price').textContent=fmt(d.price);
