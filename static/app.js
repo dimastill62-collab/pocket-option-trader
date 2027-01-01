@@ -848,7 +848,7 @@ $("interval").addEventListener("change",loadDashboard);
   try{localStorage.setItem("poTicketPreferences",JSON.stringify({expiry:expiry.value}));}catch(e){}
   syncButtons();
  });
-})();;
+})();
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",launchSignalAnalysis);
  $("signalLaunchClose")?.addEventListener("click",()=>{$("signalLaunchOverlay").hidden=true;});
