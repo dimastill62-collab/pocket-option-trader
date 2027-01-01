@@ -132,7 +132,7 @@
       <nav class="vision-nav panel" aria-label="Разделы терминала">
         <button class="vision-tab active" data-view="terminal" type="button">Обзор</button>
         <button class="vision-tab" data-view="proDetails" type="button">AI-анализ</button>
-        <button class="vision-tab" data-view="scannerPanel" type="button">Мультианализ активов <i>NEW</i></button>
+        <button class="vision-tab" data-view="scannerPanel" type="button">Мультианализ активов <i>NEW</i></button><button class="vision-tab" data-view="usageGuide" type="button">Руководство</button>
       </nav>
 
       <section class="workspace">
@@ -238,14 +238,26 @@
 
         </aside>
       </section><section class="panel pro-panel" id="proDetails">
-        <div class="section-head"><div><div class="eyebrow">AI PRO · EXPLAINABLE SIGNAL</div><h2>Разбор факторов</h2></div><span class="count-pill" id="proFactorCount">ОЖИДАНИЕ</span></div>
-        <div class="pro-summary" id="proSummary">Выберите актив и дождитесь подтверждённых закрытых свечей. Без данных AI PRO не формирует сигнал.</div>
+        <div class="section-head"><div><div class="eyebrow">EXPLAINABLE SIGNAL</div><h2>Разбор факторов</h2></div><span class="count-pill" id="proFactorCount">ОЖИДАНИЕ</span></div>
+        <div class="pro-summary" id="proSummary">Выберите актив и дождитесь подтверждённых закрытых свечей. Без подтверждённых данных система не формирует сигнал.</div>
         <div class="pro-reasons" id="proReasons"><div class="list-placeholder">Причины сигнала появятся после анализа.</div></div>
         <div class="pro-factors" id="proFactors"></div>
       </section>
 
 
-\n      <section class="vision-tools">
+\n      <section class="panel tool-panel" id="usageGuide">
+        <div class="section-head"><div><div class="eyebrow">QUICK START · READ-ONLY ANALYSIS</div><h2>Руководство по работе</h2></div><span class="count-pill">ИНСТРУКЦИЯ</span></div>
+        <div class="guide-grid">
+          <article class="guide-step"><b>01 · Выберите актив</b><p>Откройте каталог и выберите инструмент. Проверяйте, что символ и тип рынка совпадают с активом в Pocket Option.</p></article>
+          <article class="guide-step"><b>02 · Установите таймфрейм</b><p>Выберите интервал от 3 секунд до 5 часов. Для нестандартных интервалов свечи могут строиться из более частых реальных котировок.</p></article>
+          <article class="guide-step"><b>03 · Выберите режим</b><p>«Скальпинг» — более частые сигналы; «Тренд» — подтверждение направления; «Безопасный» — строгие фильтры; «Снайпер» — наиболее строгий отбор и ожидание точки входа.</p></article>
+          <article class="guide-step"><b>04 · Прочитайте решение</b><p>«Вверх» означает BUY, «Вниз» — SELL. Откройте «Разбор факторов», чтобы увидеть причины. Предварительное направление не является подтверждённым сигналом.</p></article>
+          <article class="guide-step"><b>05 · Используйте мультианализ</b><p>Выберите категорию и таймфрейм. Система последовательно проверит до шести активов и покажет одного кандидата только при наличии свежего подтверждённого сигнала. Иначе результат — WAIT.</p></article>
+          <article class="guide-step"><b>ВАЖНО · Проверяйте свежесть</b><p>Устаревшая котировка, недостаток закрытых свечей или блокировка новостным фильтром отменяют вход. Система только анализирует рынок и не отправляет сделки.</p></article>
+        </div>
+      </section>
+
+      <section class="vision-tools">
         <section class="panel tool-panel" id="scannerPanel">
           <div class="section-head"><div><div class="eyebrow">SINGLE ANALYST · SIX-ASSET CATEGORY SCAN</div><h2>Мультианализ активов</h2></div><span class="count-pill" id="scanProgress">НЕ ЗАПУЩЕН</span></div>
           <div class="tool-controls"><label>Раздел активов<select id="scanCategory"><option value="ALL">Все активы</option><option value="FOREX">Forex</option><option value="OTC">OTC</option><option value="CRYPTO">Crypto</option><option value="STOCKS">Stocks</option><option value="INDICES">Indices</option><option value="COMMODITIES">Commodities</option></select></label><label>Таймфрейм анализа<select id="scanInterval"><option>3s</option><option>5s</option><option>10s</option><option>15s</option><option>30s</option><option selected>1m</option><option>2m</option><option>3m</option><option>5m</option><option>10m</option><option>15m</option><option>20m</option><option>30m</option><option>1h</option><option>2h</option><option>3h</option><option>4h</option><option>5h</option></select></label><button class="primary-button" id="scanButton" type="button">ПРОВЕРИТЬ 6 АКТИВОВ ↗</button><button class="outline-button" id="scanStopButton" type="button" disabled>ОСТАНОВИТЬ</button></div>
