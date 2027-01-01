@@ -2,10 +2,11 @@
 """Read-only full-catalog audit of live quote and recent candle coverage.
 
 The market_probe endpoint checks 50 fresh closed candles. Sub-minute intervals
-use the current tick buffer (deep=False); minute-and-higher intervals use the
-broker history path (deep=True inside get_candles). HISTORY_GAP means the probe
-could not establish 50 fresh closed candles, not that the broker has no data.
-Each symbol is checked sequentially, and the full catalogue is audited with one worker. Concurrent symbol switches can race the broker's single chart stream and produce false NO_FRESH_QUOTE results.
+use the current tick buffer; minute-and-higher intervals use broker history.
+HISTORY_GAP means the probe could not establish 50 fresh closed candles, not
+that the broker has no data. Each symbol is checked sequentially because
+concurrent symbol switches can race the broker's single chart stream and
+produce false NO_FRESH_QUOTE results.
 """
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -114,10 +115,10 @@ def main():
     total = len(unique) * len(INTERVALS)
     report = {
         "audit_version": "1.2",
-        "scope": "Every symbol in the live Pocket Option catalogue × all 18 supported timeframes; shallow live-buffer probe",
-        "history_probe_mode": "sub-minute: live tick buffer (deep=False); 1m and higher: broker history path (deep=True inside get_candles)",
+        "scope": "Every symbol in the live Pocket Option catalogue × all 18 supported timeframes; live tick buffer for sub-minute intervals and broker history for 1m+",
+        "history_probe_mode": "sub-minute: live tick buffer; 1m and higher: broker history path",
         "history_gap_definition": "Fewer than 50 fresh closed candles in the market_probe response; for sub-minute intervals this is a shallow tick-buffer result and does not rule out a deep backfill",
-        "mode": "read-only; no orders placed; two-worker bounded low-load audit with transient retries",
+        "mode": "read-only; no orders placed; single-worker bounded low-load audit with transient retries",
         "base_url": BASE_URL,
         "started_at": started,
         "catalog_total": len(unique),
