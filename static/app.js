@@ -1191,7 +1191,7 @@ function currentMarketSnapshot(){
  const numberText=id=>($(id)?.textContent||"—").trim();
  const news=$("newsGuardStatus")?.dataset.status||"UNKNOWN";
  const price=Number(d.price);
- const quoteAge=Number(d.quoteAge);
+ const quoteAge=Number.isFinite(Number(d.quoteTimestamp))?Date.now()/1000-Number(d.quoteTimestamp):null;
  return {
   symbol:selectedSymbol||"не выбран",interval:$("interval")?.value||"—",
   signal:d.signal||"WAIT",strength:d.strength??"—",price:Number.isFinite(price)?fmt(price):"—",
