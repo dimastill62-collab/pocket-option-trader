@@ -172,6 +172,11 @@ function drawChart(rows){
  const livePrice=chartState.offset===0&&Number.isFinite(chartState.displayPrice??chartState.livePrice)?(chartState.displayPrice??chartState.livePrice):null;
  const lo=Math.min(...rows.map(x=>Number(x.low)),...(livePrice===null?[]:[livePrice])),hi=Math.max(...rows.map(x=>Number(x.high)),...(livePrice===null?[]:[livePrice])),range=hi-lo||Math.max(Math.abs(hi)*.0001,.00001);
  const min=lo-range*.08,max=hi+range*.08,span=max-min;
+ const visibleCount=$("chartVisibleCount"),visibleRange=$("chartVisibleRange"),lastCandle=$("chartLastCandle");
+ if(visibleCount)visibleCount.textContent=String(rows.length);
+ if(visibleRange)visibleRange.textContent=fmt(hi-lo);
+ if(lastCandle){const last=rows[rows.length-1],up=Number(last.close)>=Number(last.open);lastCandle.textContent=up?"BULLISH":"BEARISH";lastCandle.dataset.state=up?"up":"down";}
+
  const y=v=>pad.top+(max-v)/span*ch;
  const step=cw/rows.length,bodyW=Math.max(2,Math.min(10,step*.58));
  const volTop=pad.top+ch*.82,volHeight=ch*.15;
