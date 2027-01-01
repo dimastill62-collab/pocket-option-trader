@@ -203,6 +203,7 @@ ANALYSIS_MODE_RULES = {
     # uses the same causal 50-factor engine and must pass independent OOS validation.
     "scalping": {"quality": 50, "factors": 20, "min_adx": 0, "trend_alignment": False, "max_extension_atr": 2.5},
     "trend": {"quality": 65, "factors": 30, "min_adx": 18, "trend_alignment": True, "max_extension_atr": 2.25},
+    "pro": {"quality": 75, "factors": 35, "min_adx": 20, "trend_alignment": True, "max_extension_atr": 2.0},
     "safe": {"quality": 85, "factors": 40, "min_adx": 22, "trend_alignment": True, "max_extension_atr": 2.0},
     "sniper": {"quality": 92, "factors": 40, "min_adx": 25, "trend_alignment": True, "max_extension_atr": 1.5},
 }
@@ -1696,6 +1697,11 @@ def scan_api():
         items = markets()
         if category != "ALL":
             items = [item for item in items if str(item.get("assetType", "")).upper() == category]
+        requested_symbol = str(request.args.get("symbol", "")).strip()
+        if requested_symbol:
+            items = [item for item in items if item.get("symbol") == requested_symbol]
+            if not items:
+                return jsonify({"error": "Выбранный актив отсутствует в этой категории Pocket Option."}), 404
         # Process the TradingView Forex catalogue in small HTTP pages. A single 114-asset
         # request can exceed the platform request deadline even when WS is healthy.
         # Keep each HTTP page below the browser/proxy deadline. A broker history
