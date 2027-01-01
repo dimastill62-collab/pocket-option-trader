@@ -2282,3 +2282,10 @@ body{background:#050505!important;color:#f0f2f5!important}
 /* Keyboard navigation for the asset directory. */
 .asset-row.reference-asset-row[role="button"]:focus-visible{outline:2px solid #8fc9ff!important;outline-offset:-2px;position:relative;z-index:1}
 .asset-row.reference-asset-row[role="button"]{cursor:pointer}
+
+/* Multi-timeframe summary and selector usability. */
+.mtf-overview{margin:12px 0;padding:12px 14px;border:1px solid #263b55;border-radius:8px;background:linear-gradient(110deg,#101d2d,#111827);color:#c6d5e8;font-size:10px;line-height:1.65;overflow-wrap:anywhere}
+#mtfTimeframes{min-width:190px;min-height:112px;padding:7px;background:#0b1421;color:#dce8f8;border:1px solid #263b55;border-radius:6px}
+#mtfTimeframes option{padding:4px 7px}
+#mtfRunButton:disabled{opacity:.55;cursor:wait}
+@media(max-width:560px){.mtf-panel{padding:12px}.mtf-overview{font-size:9px}#mtfTimeframes{width:100%}}
