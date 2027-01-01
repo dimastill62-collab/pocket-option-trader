@@ -2,47 +2,53 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>POCKET OPTION AI — аналитика и сигналы</title>
+<title>NOVA POCKET AI — торговая аналитика</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header class="topbar"><a class="brand" href="/"><span class="logo">N</span><span>NOVA <b>POCKET AI</b><small>АНАЛИТИКА • ДИСЦИПЛИНА • ПРАКТИКА</small></span></a><nav><a href="#how">Как это работает</a><a href="#briefing">Обзор рынка</a><a href="#workspace">Рабочее пространство</a></nav><a class="nav-cta" href="#workspace">Открыть терминал ↗</a></header>
-<main>
-<section class="hero">
- <div class="hero-copy"><div class="eyebrow"><i></i> НЕЗАВИСИМАЯ АНАЛИТИКА POCKET OPTION</div>
- <h1>Торгуй осознанно,<br><em>а не наугад.</em></h1>
- <p>Рыночные данные, понятные сигналы и история проверки — в одном рабочем пространстве. Только инструменты Pocket Option.</p>
- <div class="hero-actions"><a class="primary-link" href="#workspace">Открыть рабочее пространство <span>↗</span></a><a class="text-link" href="#how">Как это работает ↓</a></div>
- <div class="hero-points"><span><i></i> OTC-каталог Pocket Option</span><span><i></i> Анализ нескольких таймфреймов</span><span><i></i> Ручное открытие сделок</span></div></div>
- <aside class="signal-preview">
-  <div class="preview-top"><span>↗ NOVA / РАБОЧЕЕ ПРОСТРАНСТВО</span><span class="demo-pill">LIVE DATA</span></div>
-  <div class="preview-caption">ТЕКУЩИЙ РЫНОЧНЫЙ СЦЕНАРИЙ</div>
-  <div class="preview-asset"><div><strong id="previewAsset">POCKET OPTION OTC</strong><small id="previewPair">Загрузка выбранного актива</small></div><span class="market-dot">●</span></div>
-  <div class="preview-signal signal hold" id="signal"><span id="signalIcon">—</span><strong id="signalText">ОЖИДАНИЕ</strong></div>
-  <div class="preview-price"><small>ПОСЛЕДНЯЯ ЦЕНА</small><b id="price">—</b></div>
-  <div class="preview-stats"><div><small>ОЦЕНКА СЕТАПА</small><b id="score">—</b></div><div><small>ЭКСПИРАЦИЯ</small><b id="expiry">—</b></div><div><small>ВНУТРЕННЯЯ ОЦЕНКА</small><b id="confidence">—</b></div></div>
-  <div class="preview-foot"><span id="updated">ОЖИДАНИЕ ДАННЫХ</span><span id="payoutBox" hidden>PAYOUT <b id="payout">—</b></span></div>
-  <p class="preview-note">Сигнал рассчитывается по фактическим данным выбранного инструмента. Это аналитическая подсказка, а не гарантия результата.</p>
- </aside>
-</section>
-<section class="trust-strip"><div><b>01</b><span>Данные Pocket Option OTC</span></div><div><b>02</b><span>Объяснение каждого сигнала</span></div><div><b>03</b><span>Проверка на истории</span></div><div><b>04</b><span>Без автоматического открытия сделок</span></div></section>
-<section class="section" id="how"><div class="section-kicker">01 / ПОДХОД</div><div class="section-heading"><div><h2>Сначала понять.<br><em>Потом действовать.</em></h2></div><p>Система собирает рыночный контекст, проверяет несколько индикаторов и показывает, почему сценарий получил то или иное направление.</p></div>
- <div class="steps-grid"><article class="step-card"><span>01</span><h3>Выбери инструмент</h3><p>Каталог активов Pocket Option и доступные интервалы анализа.</p></article><article class="step-card"><span>02</span><h3>Проверь контекст</h3><p>RSI, MACD, EMA и ADX помогают оценить импульс и силу тренда.</p></article><article class="step-card"><span>03</span><h3>Прими решение</h3><p>Посмотри график, причины сигнала и исторический результат. Сделку открываешь самостоятельно.</p></article></div>
-</section>
-<section class="briefing-section" id="briefing"><div class="section-kicker">02 / РЫНОЧНЫЙ БРИФИНГ</div><div class="section-heading"><div><h2>Аналитика<br><em>без лишнего шума.</em></h2></div><p>Важные параметры текущего анализа собраны в одном месте. Значения обновляются после выбора актива и запуска анализа.</p></div>
- <div class="briefing-grid"><article class="brief-card"><small>ИНДИКАТОР RSI (14)</small><b id="rsi">—</b><span>Импульс рынка</span></article><article class="brief-card"><small>СИЛА ТРЕНДА ADX</small><b id="adx">—</b><span>Подтверждение тренда</span></article><article class="brief-card"><small>НАПРАВЛЕНИЕ EMA 9 / 21</small><b id="ema">—</b><span>Краткосрочная динамика</span></article><article class="brief-card"><small>ИМПУЛЬС MACD</small><b id="macd">—</b><span>Сравнение линии и сигнала</span></article></div>
- <div class="reasons-box"><div class="panel-head"><span>ПОЧЕМУ СФОРМИРОВАЛСЯ СЦЕНАРИЙ</span><span class="muted">LIVE ANALYSIS</span></div><div class="reasons" id="reasons"><span class="muted">Запусти анализ, чтобы увидеть объяснение сигнала.</span></div></div>
-</section>
-<section class="workspace-section" id="workspace"><div class="section-kicker">03 / ТВОЁ РАБОЧЕЕ ПРОСТРАНСТВО</div><div class="section-heading"><div><h2>Выбери актив.<br><em>Запусти анализ.</em></h2></div><p>OTC-котировки поступают из OTCFeed. Обычные валютные пары отображаются через официальный график TradingView. Источники не смешиваются.</p></div>
- <div class="controls panel"><div class="field"><label>РЫНОК</label><select id="marketType"><option value="otc">POCKET OPTION OTC</option><option value="forex">FOREX • TRADINGVIEW</option></select><small id="assetCount" class="muted">ЗАГРУЗКА СПИСКА АКТИВОВ...</small></div><div class="field"><label>АКТИВ</label><select id="symbol" disabled><option value="">Загрузка списка активов...</option></select></div><div class="field"><label>ТАЙМФРЕЙМ</label><select id="interval"><option value="3s">3 секунды</option><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="2m">2 минуты</option><option value="3m">3 минуты</option><option value="5m">5 минут</option><option value="10m">10 минут</option><option value="15m">15 минут</option><option value="30m">30 минут</option><option value="1h">1 час</option></select></div><button id="analyze" disabled>ПОЛУЧИТЬ АНАЛИЗ <span>↗</span></button><button id="refreshMarkets" class="secondary" type="button">ОБНОВИТЬ</button></div>
- <div class="workspace-grid"><article class="panel chart-panel"><div class="panel-head"><span>ГРАФИК ЦЕНЫ</span><span class="muted" id="source">ОЖИДАНИЕ ДАННЫХ</span></div><div id="chart" class="chart"><div class="chart-empty">График появится после загрузки свечей</div></div><div id="tvChart" class="tv-chart" hidden></div></article>
- <article class="panel backtest"><div class="panel-head"><span>ПРОВЕРКА НА ИСТОРИИ</span><div class="panel-actions"><button class="secondary" id="scanMarkets" type="button">СКАН ВСЕХ OTC</button><button class="secondary" id="backtest">ЗАПУСТИТЬ ТЕСТ</button></div></div><p class="muted">Хронологическая проверка сигналов на исторических свечах выбранного актива. Прошлый результат не гарантирует будущий.</p><div class="stats"><div><small>СДЕЛОК</small><b id="btTrades">—</b></div><div><small>WIN</small><b id="btWins" class="green">—</b></div><div><small>LOSS</small><b id="btLosses" class="red">—</b></div><div><small>WIN RATE</small><b id="btRate">—</b></div></div><div id="btMethod" class="muted small"></div><div id="scanResults" class="scan-results muted small">Сканер проверяет весь каталог Pocket Option OTC по выбранному таймфрейму.</div></article></div>
-</section>
-<section class="risk-section"><div class="section-kicker">04 / ПЕРЕД КАЖДОЙ СДЕЛКОЙ</div><h2>План важнее<br><em>импульса.</em></h2><div class="risk-list"><div><b>01</b><span><strong>Проверь данные</strong><small>Убедись, что актив и время совпадают с терминалом брокера.</small></span></div><div><b>02</b><span><strong>Оцени риск</strong><small>Не увеличивай размер позиции ради отыгрыша предыдущего убытка.</small></span></div><div><b>03</b><span><strong>Не гонись за сигналом</strong><small>Если данные неполные или сценарий HOLD — пропусти вход.</small></span></div></div></section>
-<section class="faq-section"><div class="section-kicker">05 / ВАЖНО ЗНАТЬ</div><h2>Прозрачно о работе<br><em>сервиса.</em></h2><div class="faq-grid"><article><h3>Сайт открывает сделки?</h3><p>Нет. Сайт только анализирует данные и показывает сигналы. Открытие сделки остаётся за тобой в Pocket Option.</p></article><article><h3>Откуда берутся котировки?</h3><p>OTC — OTCFeed для Pocket Option. Обычный Forex — встроенные графики TradingView. TradingView не предоставляет API для чтения котировок из виджета в наш алгоритм.</p></article><article><h3>Проходимость гарантирована?</h3><p>Нет. На сайте отображается только рассчитанная историческая статистика, когда для неё хватает данных.</p></article><article><h3>Почему может быть HOLD?</h3><p>Когда индикаторы не подтверждают направление или рынок недостаточно выражен, система не выдаёт BUY/SELL.</p></article></div></section>
-<section class="notice"><b>ПРЕДУПРЕЖДЕНИЕ О РИСКАХ</b><p>POCKET OPTION AI — независимый аналитический инструмент, не связанный с Pocket Option. Сигналы не являются гарантией результата или индивидуальной инвестиционной рекомендацией. Котировки могут отличаться от терминала брокера. Торговля бинарными опционами сопряжена с высоким риском потери средств.</p></section>
-</main><footer><a class="brand" href="/"><span class="logo">N</span><span>NOVA <b>POCKET AI</b><small>INDEPENDENT MARKET ANALYTICS</small></span></a><span>АНАЛИТИКА • ПРАКТИКА • КОНТРОЛЬ РИСКА</span></footer>
+<header class="topbar">
+ <a class="brand" href="/"><span class="logo">N</span><span>NOVA <b>POCKET AI</b><small>SMART MARKET TERMINAL</small></span></a>
+ <nav><a class="active" href="#terminal">Терминал</a><a href="#analytics">Аналитика</a><a href="#history">Статистика</a></nav>
+ <div class="top-right"><span class="connection"><i></i> OTCFEED <b>LIVE</b></span><span class="clock" id="clock">--:--:--</span><span class="avatar">N</span></div>
+</header>
+<main class="shell">
+ <section class="welcome"><div><div class="eyebrow"><i></i> POCKET OPTION • AI WORKSPACE</div><h1>Торговый терминал</h1><p>Котировки, график и анализ рынка в одном окне.</p></div><div class="welcome-tag"><span>ENGINE STATUS</span><b><i></i> INTERNAL CORE ONLINE</b></div></section>
+ <section class="toolbar panel" id="terminal">
+  <div class="field market-field"><label>РЫНОК</label><select id="marketType"><option value="otc">POCKET OPTION OTC</option><option value="forex">FOREX • TRADINGVIEW</option></select><small id="assetCount">Загрузка рынка...</small></div>
+  <div class="field asset-field"><label>ТОРГОВЫЙ АКТИВ</label><select id="symbol" disabled><option value="">Загрузка списка активов...</option></select></div>
+  <div class="field timeframe-field"><label>ТАЙМФРЕЙМ</label><select id="interval"><option value="3s">3 сек</option><option value="5s">5 сек</option><option value="10s">10 сек</option><option value="15s">15 сек</option><option value="30s">30 сек</option><option value="1m" selected>1 мин</option><option value="2m">2 мин</option><option value="3m">3 мин</option><option value="5m">5 мин</option><option value="10m">10 мин</option><option value="15m">15 мин</option><option value="30m">30 мин</option><option value="1h">1 час</option></select></div>
+  <button id="analyze" class="primary-btn" disabled><span class="spark">✦</span> ПОЛУЧИТЬ СИГНАЛ</button><button id="refreshMarkets" class="icon-btn" type="button" title="Обновить котировки">↻</button>
+ </section>
+ <section class="terminal-grid">
+  <article class="panel chart-card">
+   <div class="card-top"><div><span class="overline">PRICE CHART</span><h2 id="previewAsset">POCKET OPTION OTC</h2><small id="previewPair">Выберите торговый актив</small></div><div class="chart-meta"><span class="live-pill"><i></i> LIVE</span><span id="source">ОЖИДАНИЕ ДАННЫХ</span></div></div>
+   <div class="chart-tools"><span class="tool-active">Свечи</span><span>Цена</span><span>Индикаторы</span><span class="chart-spacer"></span><span class="muted">OHLC • MARKET DATA</span></div>
+   <div id="chart" class="chart"><div class="chart-empty">График появится после загрузки свечей</div></div><div id="tvChart" class="tv-chart" hidden></div>
+   <div class="chart-bottom"><span>DATA SOURCE <b>POCKET OPTION OTC / OTCFEED</b></span><span id="updated">ОЖИДАНИЕ ДАННЫХ</span></div>
+  </article>
+  <aside class="panel signal-card">
+   <div class="card-top"><div><span class="overline">AI SIGNAL CENTER</span><h2>Торговый сигнал</h2></div><span class="signal-status"><i></i> READY</span></div>
+   <div class="signal-asset"><span>ТЕКУЩИЙ АКТИВ</span><b id="signalAsset">Ожидание актива</b></div>
+   <div class="signal-output signal hold" id="signal"><div class="signal-icon" id="signalIcon">—</div><div><small>РЕЗУЛЬТАТ АНАЛИЗА</small><strong id="signalText">ОЖИДАНИЕ</strong></div></div>
+   <div class="signal-metrics"><div><small>ЦЕНА</small><b id="price">—</b></div><div><small>СИЛА СЕТАПА</small><b id="score">—</b></div><div><small>ЭКСПИРАЦИЯ</small><b id="expiry">—</b></div></div>
+   <div class="confidence"><div><span>ОЦЕНКА СИСТЕМЫ</span><b id="confidence">—</b></div><div class="confidence-track"><i id="confidenceBar"></i></div></div>
+   <div class="signal-actions"><button id="scanMarkets" class="secondary-btn" type="button">СКАН ВСЕХ OTC</button><button id="backtest" class="secondary-btn" type="button">BACKTEST</button></div>
+   <div class="signal-foot"><span>ENGINE</span><b>NOVA INTERNAL ANALYSIS CORE</b></div>
+  </aside>
+ </section>
+ <section class="lower-grid" id="analytics">
+  <article class="panel analytics-card"><div class="card-top"><div><span class="overline">MARKET INTELLIGENCE</span><h2>Параметры рынка</h2></div><span class="subtle">LIVE ANALYSIS</span></div>
+   <div class="indicator-grid"><div class="indicator"><small>RSI (14)</small><b id="rsi">—</b><span>Импульс</span></div><div class="indicator"><small>ADX</small><b id="adx">—</b><span>Сила тренда</span></div><div class="indicator"><small>EMA 9 / 21</small><b id="ema">—</b><span>Направление</span></div><div class="indicator"><small>MACD</small><b id="macd">—</b><span>Импульс</span></div></div>
+   <div class="reason-block"><div class="reason-head"><span>ПОЧЕМУ СФОРМИРОВАЛСЯ СИГНАЛ</span><span class="subtle">ANALYSIS LOG</span></div><div id="reasons" class="reasons">Запусти анализ, чтобы увидеть объяснение сигнала.</div></div>
+  </article>
+  <article class="panel stats-card" id="history"><div class="card-top"><div><span class="overline">PERFORMANCE</span><h2>Проверка на истории</h2></div><span class="subtle">HOLDOUT TEST</span></div>
+   <div class="stats-grid"><div><small>СДЕЛОК</small><b id="btTrades">—</b></div><div><small>WIN</small><b class="green" id="btWins">—</b></div><div><small>LOSS</small><b class="red" id="btLosses">—</b></div><div><small>WIN RATE</small><b id="btRate">—</b></div></div>
+   <p class="method" id="btMethod">Историческая проверка выбранного актива и таймфрейма.</p><div id="scanResults" class="scan-results">Сканер проверяет каталог Pocket Option OTC по выбранному таймфрейму.</div>
+  </article>
+ </section>
+ <footer class="terminal-footer"><span>© NOVA POCKET AI</span><span>КОТИРОВКИ • АНАЛИЗ • КОНТРОЛЬ РИСКА</span><span>СДЕЛКИ ОТКРЫВАЮТСЯ ВРУЧНУЮ</span></footer>
+</main>
 <script src="/static/app.js"></script>
 </body></html>
