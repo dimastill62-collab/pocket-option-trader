@@ -1678,6 +1678,18 @@ def mtf_api():
                 if age > max(15, seconds * 3):
                     raise RuntimeError("Последняя закрытая свеча устарела (" + str(int(age)) + " сек.)")
                 signal = analyze_rows(closed)
+                # A sufficient candle count is not enough: malformed OHLC or
+                # timestamps are rejected by analyze_rows and must not be
+                # represented as a ready timeframe in the MTF response.
+                history_ready = bool(signal.get("historyReady"))
+                if not history_ready:
+                    results.append({
+                        "timeframe": frame, "status": "invalid_history",
+                        "signal": "WAIT", "strength": 0,
+                        "error": (signal.get("reasons") or ["Некорректная история свечей."])[0],
+                        "closedCandles": len(closed), "lastCandleAgeSeconds": round(age)
+                    })
+                    continue
                 results.append({
                     "timeframe": frame, "status": "ready",
                     "signal": signal.get("signal", "WAIT"),
