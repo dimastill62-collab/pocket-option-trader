@@ -12,7 +12,7 @@ from collections import OrderedDict
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from flask import Flask, jsonify, render_template, request, Response, session
+from flask import Flask, jsonify, render_template, request, Response, session, redirect
 
 from signal_outcomes import SignalOutcomeTracker
 from signal_accuracy import walk_forward_validate, attach_payout_metrics
