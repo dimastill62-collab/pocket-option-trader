@@ -382,8 +382,9 @@ function wireReferenceControls(){
   tabs.forEach(x=>x.classList.toggle("active",x===button));
   if(target==="assets"){
    navToView("terminal");
-   const workspace=document.querySelector(".workspace");
-   if(workspace&&!workspace.classList.contains("asset-panel-open"))$("assetPanelToggle")?.click();
+   const panel=$("assetDirectory");
+   if(panel)panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+   $("assetSearch")?.focus({preventScroll:true});
    return;
   }
   if(target==="multi"){
