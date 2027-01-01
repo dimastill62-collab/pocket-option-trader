@@ -39,5 +39,39 @@ class ValidationUiContractTests(unittest.TestCase):
             self.assertIn(mode, source)
 
 
+    def test_video_inspired_workspace_controls_are_wired(self):
+        html = (Path(__file__).parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        for element_id in ("visionChatForm", "visionChatInput", "visionChatLog", "assistantBotOutput"):
+            self.assertIn(f'id="{element_id}"', html)
+        self.assertIn('document.querySelectorAll(".assistant-bot[data-bot]")', source)
+        self.assertIn('$("visionChatForm")?.addEventListener("submit"', source)
+        self.assertIn("function answerVisionQuestion(question)", source)
+
+    def test_expiry_buttons_match_the_supported_expiry_select_options(self):
+        html = (Path(__file__).parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        expiry_labels = (
+            "3 секунды", "5 секунд", "10 секунд", "15 секунд", "30 секунд",
+            "1 минута", "3 минуты", "5 минут", "30 минут", "1 час", "4 часа",
+        )
+        for label in expiry_labels:
+            self.assertIn(f'data-expiry="{label}"', html)
+            self.assertIn(f">{label}</option>", html)
+        self.assertIn("function syncExpiryButtons()", source)
+        self.assertIn("button.disabled=!option", source)
+        self.assertIn('select.dispatchEvent(new Event("change",{bubbles:true}))', source)
+
+    def test_reference_indicator_controls_have_chart_or_metric_actions(self):
+        html = (Path(__file__).parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        for indicator in ("sma20", "ema50", "volume", "rsi", "macd", "band", "adx", "cci"):
+            self.assertIn(f'data-indicator="{indicator}"', html)
+        self.assertIn('document.querySelectorAll(".reference-indicators button[data-indicator]")', source)
+        self.assertIn('chartControl.click()', source)
+        self.assertIn('tile.hidden=visible', source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
