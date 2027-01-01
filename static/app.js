@@ -1231,7 +1231,12 @@ function addVisionChatMessage(role,message){
  log.scrollTop=log.scrollHeight;
 }
 function answerVisionQuestion(question){
- const q=question.toLowerCase(),s=currentMarketSnapshot();
+ const q=String(question||"").trim().toLowerCase(),s=currentMarketSnapshot();
+ if(/новост|news|календар/.test(q))return "News Guard для "+s.symbol+": "+s.news+". "+s.newsText+"\nЭтот статус можно проверить отдельно от наличия свежей котировки.";
+ if(/котиров|цен|данн|свеч/.test(q)){
+  const freshness=s.quoteFresh?"свежесть подтверждена":s.quoteAge===null?"время котировки не подтверждено":"котировка устарела ("+s.quoteAge.toFixed(1)+" сек.)";
+  return "Актив: "+s.symbol+"; таймфрейм: "+s.interval+"; последняя допустимая цена: "+s.price+"; состояние котировки: "+freshness+"; закрытых свечей: "+s.candles+"; история готова: "+(s.historyReady?"да":"нет")+". Источник: Pocket Option. При устаревшей котировке направление не подтверждается.";
+ }
  if(!selectedSymbol||!s.historyReady||s.price==="—"||!s.quoteFresh)return "Пока недостаточно подтверждённых свежих данных по выбранному активу. Дождись новой котировки и закрытых свечей — не буду угадывать направление.";
  if(/почему|wait|ожидан|нет сигнал/.test(q)){
   return "Сейчас "+s.signal+" по "+s.symbol+" на "+s.interval+". "+(s.reason||s.reasons.join(" · ")||"Движок не получил достаточного согласия факторов.")+" Если фильтры качества, свежести или новостей не пройдены, результат остаётся WAIT.";
@@ -1239,8 +1244,6 @@ function answerVisionQuestion(question){
  if(/тренд|куда|направлен|вверх|вниз/.test(q)){
   return "По "+s.symbol+" тренд EMA: "+s.trend+"; RSI 14: "+s.rsi+"; MACD: "+s.macd+"; ADX: "+s.adx+". Решение движка: "+s.signal+" (сила "+s.strength+"/100). Это не гарантия дальнейшего движения.";
  }
- if(/новост|news|календар/.test(q))return "News Guard для "+s.symbol+": "+s.news+". "+s.newsText;
- if(/котиров|цен|данн|свеч/.test(q))return "Актив: "+s.symbol+"; таймфрейм: "+s.interval+"; последняя цена: "+s.price+"; закрытых свечей: "+s.candles+"; история готова: "+(s.historyReady?"да":"нет")+". Используются котировки Pocket Option.";
  if(/фактор|объяс|сигнал|сила/.test(q))return botReport("signal");
  return "Могу объяснить текущий сигнал, тренд EMA, RSI, MACD, ADX, News Guard, свежесть котировок или причины WAIT. Сформулируй вопрос по выбранному активу.";
 }
