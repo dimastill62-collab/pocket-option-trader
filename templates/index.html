@@ -39,7 +39,7 @@
           <span class="live-status" id="liveStatus"><i></i> FEED CHECKING</span>
           <span class="clock" id="clock">--:--:--</span>
           <button class="icon-button" id="refreshMarkets" title="Обновить активы">↻</button>
-          <button class="auth-open-button" id="authOpen" type="button">Войти</button>
+          <button class="auth-open-button" id="accessLogout" type="button" title="Завершить сеанс">Выйти</button>
         </div>
       </header>
 
@@ -270,29 +270,13 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=64"></script>
+  <script src="/static/app.js?v=65"></script>
   
 
   <div class="signal-launch-overlay" id="signalLaunchOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="signalLaunchTitle"><div class="signal-launch-card"><button class="signal-launch-close" id="signalLaunchClose" type="button" aria-label="Закрыть">×</button><div class="signal-launch-icon" id="signalLaunchIcon">◎</div><div class="signal-launch-kicker">POCKET OPTION AI · LIVE ANALYSIS</div><h2 id="signalLaunchTitle">Проверяем условия входа</h2><p id="signalLaunchText">Получаем свежую котировку и проверяем подтверждения.</p><div class="signal-launch-countdown"><strong id="signalLaunchTimer">—</strong><span id="signalLaunchTimerLabel">ожидание лучшей точки входа</span></div><div class="signal-launch-meta"><span id="signalLaunchDirection">НАПРАВЛЕНИЕ: ОЖИДАНИЕ</span><span id="signalLaunchPrice">ЦЕНА: —</span></div><small class="signal-launch-footnote" id="signalLaunchFootnote">Окно ожидания — до 60 секунд. Подтверждение использует три последовательных свежих тика после локального экстремума; это вспомогательная эвристика, а не гарантия выгодной сделки.</small><button class="signal-launch-confirm" id="signalLaunchConfirm" type="button" disabled>ОЖИДАНИЕ РЕЗУЛЬТАТА</button></div></div>
 
 
-  <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle">
-    <form class="auth-card" id="authForm" method="dialog">
-      <button class="auth-close" id="authClose" type="button" aria-label="Закрыть">×</button>
-      <div class="auth-eyebrow">POCKET OPTION AI · ACCOUNT</div>
-      <h2 id="authTitle">Личный аккаунт</h2>
-      <p class="auth-description">Вход и регистрация по электронной почте.</p>
-      <label for="authEmail">Электронная почта</label>
-      <input id="authEmail" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="name@example.com">
-      <label for="authPassword">Пароль</label>
-      <input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required placeholder="Минимум 10 символов">
-      <button class="auth-submit" id="authSubmit" type="submit">Войти</button>
-      <button class="auth-switch" id="authSwitch" type="button">Создать аккаунт</button>
-      <button class="auth-logout" id="authLogout" type="button" hidden>Выйти из аккаунта</button>
-      <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
-      <p class="auth-notice">Важно: бесплатный сервер хранит аккаунты только в оперативной памяти. После перезапуска или обновления сервера потребуется регистрация заново. Подтверждение почты не настроено: для него нужен отдельный почтовый сервис.</p>
-    </form>
-  </dialog>
+
 
 </body>
 </html>
