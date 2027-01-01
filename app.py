@@ -1694,13 +1694,16 @@ def scan_api():
         # parameters must fail cheaply and deterministically.
         offset = max(0, int(request.args.get("offset", 0)))
         items = markets()
-        if category != "ALL":
-            items = [item for item in items if str(item.get("assetType", "")).upper() == category]
         requested_symbol = str(request.args.get("symbol", "")).strip()
         if requested_symbol:
+            # The browser applies the richer asset-class mapping. When scanning
+            # one selected symbol, validate against the broker catalogue itself;
+            # raw broker assetType values (for example OTC) are not UI categories.
             items = [item for item in items if item.get("symbol") == requested_symbol]
             if not items:
-                return jsonify({"error": "Выбранный актив отсутствует в этой категории Pocket Option."}), 404
+                return jsonify({"error": "Выбранный актив отсутствует в каталоге Pocket Option."}), 404
+        elif category != "ALL":
+            items = [item for item in items if str(item.get("assetType", "")).upper() == category]
         # Process the TradingView Forex catalogue in small HTTP pages. A single 114-asset
         # request can exceed the platform request deadline even when WS is healthy.
         # Keep each HTTP page below the browser/proxy deadline. A broker history
