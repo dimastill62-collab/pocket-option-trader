@@ -174,7 +174,7 @@ function drawChart(rows){
  const min=lo-range*.08,max=hi+range*.08,span=max-min;
  const visibleCount=$("chartVisibleCount"),visibleRange=$("chartVisibleRange"),lastCandle=$("chartLastCandle");
  if(visibleCount)visibleCount.textContent=String(rows.length);
- if(visibleRange)visibleRange.textContent=fmt(hi-lo);
+ if(visibleRange)visibleRange.textContent=fmt(hi)+" / "+fmt(lo);
  if(lastCandle){const last=rows[rows.length-1],up=Number(last.close)>=Number(last.open),stamp=new Date(Number(last.time)*1000);lastCandle.textContent=(up?"▲ ":"▼ ")+(Number.isNaN(stamp.getTime())?"":stamp.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}));lastCandle.dataset.state=up?"up":"down";lastCandle.title=up?"Последняя видимая свеча закрылась выше открытия":"Последняя видимая свеча закрылась ниже открытия";}
 
  const y=v=>pad.top+(max-v)/span*ch;
@@ -278,6 +278,21 @@ chartCanvas.addEventListener("pointerup",stopChartDrag);
 chartCanvas.addEventListener("pointercancel",stopChartDrag);
 chartCanvas.addEventListener("pointerleave",()=>{if(!chartDrag){$("chartTooltip").hidden=true;$("chartCrosshair").hidden=true;}});
 chartCanvas.style.cursor="grab";
+const resetChartView=$("chartResetView");
+if(resetChartView)resetChartView.addEventListener("click",()=>{
+ chartState.offset=0;chartState.visibleCount=Math.min(lastCandles.length||100,100);
+ if(lastCandles.length)drawChart(lastCandles);
+ $("chartTooltip").hidden=true;$("chartCrosshair").hidden=true;
+});
+chartCanvas.addEventListener("keydown",event=>{
+ if(!lastCandles.length)return;
+ if(event.key==="Home"){event.preventDefault();chartState.offset=0;drawChart(lastCandles);}
+ else if(event.key==="+"||event.key==="="||event.key==="-"){
+  event.preventDefault();const factor=event.key==="-"?1.2:.83;
+  chartState.visibleCount=Math.max(20,Math.min(lastCandles.length,Math.round(chartState.visibleCount*factor)));
+  chartState.offset=Math.min(chartState.offset,Math.max(0,lastCandles.length-chartState.visibleCount));drawChart(lastCandles);
+ }
+});
 document.querySelectorAll(".indicator-toggle").forEach(button=>button.addEventListener("click",()=>{
  const key=button.dataset.indicator;chartState[key]=!chartState[key];
  button.classList.toggle("active",chartState[key]);button.setAttribute("aria-pressed",String(chartState[key]));
