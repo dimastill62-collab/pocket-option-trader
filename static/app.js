@@ -798,7 +798,7 @@ async function loadDashboard(){
 $("assetSearch").addEventListener("input",renderAssets);
 document.querySelectorAll(".reference-expiries button").forEach(button=>button.addEventListener("click",()=>{
  document.querySelectorAll(".reference-expiries button").forEach(x=>x.classList.toggle("active",x===button));
- const select=$("ticketExpiry");if(select){const wanted=button.dataset.expiry;const option=[...select.options].find(x=>x.textContent===wanted);if(option)select.value=option.value;}
+ const select=$("ticketExpiry");if(select){const wanted=button.dataset.expiry;const option=[...select.options].find(x=>x.textContent===wanted);if(option){select.value=option.value;select.dispatchEvent(new Event("change"));}}
 }));
 document.querySelectorAll(".reference-signal-modes button").forEach(button=>button.addEventListener("click",()=>{
  const mode=button.dataset.mode;const existing=document.querySelector('.mode-tab[data-mode="'+mode+'"]');if(existing)existing.click();
@@ -831,14 +831,24 @@ $("interval").addEventListener("change",loadDashboard);
 (function initTicketPreferences(){
  const expiry=$("ticketExpiry");
  if(!expiry)return;
+ const syncButtons=()=>{
+  const selected=expiry.selectedOptions[0]?.textContent?.trim();
+  document.querySelectorAll(".reference-expiries button").forEach(button=>{
+   const active=button.dataset.expiry===selected;
+   button.classList.toggle("active",active);
+   button.setAttribute("aria-pressed",String(active));
+  });
+ };
  try{
   const saved=JSON.parse(localStorage.getItem("poTicketPreferences")||"{}");
   if(saved.expiry&&[...expiry.options].some(option=>option.value===saved.expiry))expiry.value=saved.expiry;
  }catch(e){}
+ syncButtons();
  expiry.addEventListener("change",()=>{
   try{localStorage.setItem("poTicketPreferences",JSON.stringify({expiry:expiry.value}));}catch(e){}
+  syncButtons();
  });
-})();
+})();;
 $("refreshMarkets").addEventListener("click",()=>loadMarkets(true));
 $("analyzeButton").addEventListener("click",launchSignalAnalysis);
  $("signalLaunchClose")?.addEventListener("click",()=>{$("signalLaunchOverlay").hidden=true;});
