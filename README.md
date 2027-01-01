@@ -29,6 +29,7 @@ Independent, read-only analytics terminal for Pocket Option market data.
 - `APP_SECRET_KEY` is set in Render to keep session signatures stable across restarts and deploys.
 - `/access` is the public password screen; `/healthz` remains public for hosting health checks. Market and analysis APIs require an authenticated session.
 - Anyone who obtains the shared password can enter the terminal. Do not publish or reuse the password.
+- The GitHub Actions live-audit workflow also needs the same password stored as the repository Actions secret `NOVA_ACCESS_PASSWORD`; the workflow submits it to `/access` and keeps the resulting session cookie in memory only. Do not put the password in workflow YAML or source files.
 
 ## Pocket Option session configuration
 The connector requires a private browser session from the user's own Pocket Option account. Never commit credentials or paste them into chat.
