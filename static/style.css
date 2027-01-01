@@ -2289,3 +2289,5 @@ body{background:#050505!important;color:#f0f2f5!important}
 #mtfTimeframes option{padding:4px 7px}
 #mtfRunButton:disabled{opacity:.55;cursor:wait}
 @media(max-width:560px){.mtf-panel{padding:12px}.mtf-overview{font-size:9px}#mtfTimeframes{width:100%}}
+
+.scan-winner{margin:14px 0;padding:14px;border:1px solid #2a5b47;border-radius:8px;background:#10221d;color:#dcefe7;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.scan-winner:empty{display:none}.scan-winner strong{font-size:12px}.scan-winner p{flex-basis:100%;margin:0;color:#9eb8ac;font-size:10px;line-height:1.6}.scan-winner-direction{font:10px var(--mono);font-weight:800}.scan-winner-direction.buy{color:var(--green)}.scan-winner-direction.sell{color:var(--red)}
