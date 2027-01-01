@@ -269,7 +269,7 @@
           <div class="mtf-panel" aria-labelledby="mtfHeading">
             <div class="section-head"><div><div class="eyebrow">MULTI-TIMEFRAME CONFIRMATION</div><h3 id="mtfHeading">Мультианализ выбранного актива</h3></div><span class="count-pill">LIVE DATA</span></div>
             <div class="tool-controls"><label>Таймфреймы для сравнения<select id="mtfTimeframes" multiple size="4" aria-label="Таймфреймы мультианализа"><option value="5s" selected>5 секунд</option><option value="15s" selected>15 секунд</option><option value="30s" selected>30 секунд</option><option value="1m" selected>1 минута</option><option value="5m">5 минут</option><option value="15m">15 минут</option><option value="1h">1 час</option><option value="4h">4 часа</option></select></label><button class="primary-button" id="mtfRunButton" type="button">ЗАПУСТИТЬ МУЛЬТИАНАЛИЗ ↗</button></div>
-            <p class="tool-summary" id="mtfSummary" role="status" aria-live="polite">Выбери таймфреймы и запусти сравнение для текущего актива. Итоговое направление появится только при полном согласии всех доступных таймфреймов.</p>
+            <div class="tool-summary mtf-overview" id="mtfSummary" role="status" aria-live="polite">Выбери таймфреймы и запусти сравнение для текущего актива. Итоговое направление появится только при полном согласии всех доступных таймфреймов.</div>
             <div class="mtf-grid" id="mtfResults"></div>
           </div>
           <div class="scan-stats"><div><small>ПРОВЕРЕНО</small><b id="scanChecked">0 / —</b></div><div><small>BUY</small><b id="scanBuy">0</b></div><div><small>SELL</small><b id="scanSell">0</b></div><div><small>WAIT / НЕТ ДАННЫХ</small><b id="scanWait">0 / 0</b></div></div>
