@@ -20,9 +20,8 @@ from disk_maintenance import disk_usage_snapshot, maintain_disk
 from news_guard import apply_news_guard, get_news_status
 
 app = Flask(__name__)
-# Free, single-process account layer. User records are intentionally kept in
-# memory because this project must not provision paid databases or storage.
-# Set APP_SECRET_KEY in Render to keep signed sessions stable across restarts.
+# Private single-owner access. The password hash and session signing key are
+# supplied through Render environment secrets, never committed to the repository.
 app.secret_key = os.environ.get("APP_SECRET_KEY") or secrets.token_hex(32)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
