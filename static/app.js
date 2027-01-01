@@ -175,7 +175,7 @@ function drawChart(rows){
  const visibleCount=$("chartVisibleCount"),visibleRange=$("chartVisibleRange"),lastCandle=$("chartLastCandle");
  if(visibleCount)visibleCount.textContent=String(rows.length);
  if(visibleRange)visibleRange.textContent=fmt(hi-lo);
- if(lastCandle){const last=rows[rows.length-1],up=Number(last.close)>=Number(last.open);lastCandle.textContent=up?"BULLISH":"BEARISH";lastCandle.dataset.state=up?"up":"down";}
+ if(lastCandle){const last=rows[rows.length-1],up=Number(last.close)>=Number(last.open),stamp=new Date(Number(last.time)*1000);lastCandle.textContent=(up?"▲ ":"▼ ")+(Number.isNaN(stamp.getTime())?"":stamp.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}));lastCandle.dataset.state=up?"up":"down";lastCandle.title=up?"Последняя видимая свеча закрылась выше открытия":"Последняя видимая свеча закрылась ниже открытия";}
 
  const y=v=>pad.top+(max-v)/span*ch;
  const step=cw/rows.length,bodyW=Math.max(2,Math.min(10,step*.58));
@@ -245,7 +245,7 @@ function showChartPoint(event){
  line.hidden=false;line.style.left=px+"px";
  tip.hidden=false;tip.style.left=Math.min(Math.max(8,px+12),rect.width-190)+"px";
  const date=new Date(Number(candle.time)*1000);
- tip.textContent="O "+fmt(candle.open)+" · H "+fmt(candle.high)+" · L "+fmt(candle.low)+" · C "+fmt(candle.close)+" · "+date.toLocaleTimeString();
+ tip.textContent="O "+fmt(candle.open)+" · H "+fmt(candle.high)+" · L "+fmt(candle.low)+" · C "+fmt(candle.close)+" · "+date.toLocaleTimeString()+" · VOL "+(Number.isFinite(Number(candle.volume))?Number(candle.volume).toLocaleString():"—");
 }
 const chartCanvas=$("priceChart");
 let chartDrag=null;
