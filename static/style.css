@@ -2242,3 +2242,10 @@ body{background:#050505!important;color:#f0f2f5!important}
 .bot-feature-card.chosen .bot-feature-info h2,.bot-card.chosen h3{color:#fff;text-shadow:0 0 18px #fff5}
 .mode-tab:focus-visible,.bot-select:focus-visible{outline:2px solid #ddd;outline-offset:3px}
 @media(max-width:760px){.bot-card.chosen,.bot-feature-card.chosen{transform:none}}
+
+
+/* Full timeframe coverage in the reference-style expiry desk: 3 seconds to 5 hours. */
+.reference-expiries{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:5px!important}
+.reference-expiries button{min-height:31px!important;padding:7px 2px!important;font-size:9px!important;white-space:nowrap!important}
+@media(max-width:900px){.reference-expiries{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
+@media(max-width:520px){.reference-expiries{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px!important}.reference-expiries button{min-height:29px!important;font-size:8px!important}}
