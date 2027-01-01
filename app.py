@@ -1098,6 +1098,7 @@ def analyze_rows(rows):
         "macd": macd_series[-1], "macdSignal": macd_signal,
         "atr14": atr14, "atrPercent": atr_percent,
         "trendState": trend_state, "candleCount": len(rows),
+        "historyReady": True,
         "reasons": reasons,
         "candleTime": result.get("candleTime")
     }
@@ -1346,13 +1347,17 @@ def stream_api():
                             last_analysis = analyze_rows(closed_rows)
                             last_analysis_signature = analysis_signature
                         payload.update(last_analysis or {"signal": "WAIT", "strength": 0})
-                        payload["historyReady"] = True
+                        analysis_ready = bool(payload.get("historyReady"))
+                        payload["historyReady"] = analysis_ready
                         payload["lastCandleAgeSeconds"] = round(history_age)
                         payload["price"] = live_price
                         payload["candles"] = chart_rows
-                        payload["outcomes"] = OUTCOME_TRACKER.observe(
-                            symbol, interval, seconds,
-                            payload.get("signal", "WAIT"), closed_rows, now=now
+                        payload["outcomes"] = (
+                            OUTCOME_TRACKER.observe(
+                                symbol, interval, seconds,
+                                payload.get("signal", "WAIT"), closed_rows, now=now
+                            )
+                            if analysis_ready else OUTCOME_TRACKER.summary(symbol, interval)
                         )
                     else:
                         payload.update({
@@ -1411,10 +1416,13 @@ def analyze_api():
         history_fresh, history_age = closed_candle_history_is_fresh(closed_rows, seconds)
         if len(closed_rows) >= 50 and history_fresh:
             result = analyze_rows(closed_rows)
-            result["historyReady"] = True
+            result["historyReady"] = bool(result.get("historyReady"))
             result["lastCandleAgeSeconds"] = round(history_age)
-            result["outcomes"] = OUTCOME_TRACKER.observe(
-                symbol, interval, seconds, result.get("signal", "WAIT"), closed_rows
+            result["outcomes"] = (
+                OUTCOME_TRACKER.observe(
+                    symbol, interval, seconds, result.get("signal", "WAIT"), closed_rows
+                )
+                if result["historyReady"] else OUTCOME_TRACKER.summary(symbol, interval)
             )
         else:
             reason = (
