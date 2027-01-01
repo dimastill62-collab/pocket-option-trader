@@ -105,7 +105,7 @@ class NewsGuardTests(unittest.TestCase):
             patch.object(app_module, "get_fresh_quote", return_value={"time": now, "ageSeconds": 0}),
             patch.object(app_module, "get_candles", return_value=rows),
             patch.object(app_module, "closed_candle_suffix", return_value=rows),
-            patch.object(app_module, "analyze_rows", return_value={"signal": "BUY", "strength": 90}),
+            patch.object(app_module, "analyze_rows", return_value={"signal": "BUY", "strength": 90, "historyReady": True}),
             patch.object(app_module, "apply_news_guard", side_effect=blocked),
         ):
             response = app_module.app.test_client().get("/api/mtf?symbol=EURUSD&timeframes=1m")
