@@ -107,16 +107,22 @@ function renderAssets(){
   row.append(name,payout,type,favorite);row.addEventListener("click",()=>selectAsset(x.symbol));$("assetList").appendChild(row);
  });
 }
-document.querySelectorAll(".asset-filter").forEach(button=>button.addEventListener("click",()=>{
- activeMarketFilter=button.dataset.market||"all";
- document.querySelectorAll(".asset-filter").forEach(item=>item.classList.toggle("active",item===button));
- renderAssets();
-}));
-document.querySelectorAll(".asset-category").forEach(button=>button.addEventListener("click",()=>{
- activeCategoryFilter=button.dataset.category||"ALL";
- document.querySelectorAll(".asset-category").forEach(item=>item.classList.toggle("active",item===button));
- renderAssets();
-}));
+document.querySelectorAll(".asset-filter").forEach(button=>{
+ button.setAttribute("aria-pressed",String(button.classList.contains("active")));
+ button.addEventListener("click",()=>{
+  activeMarketFilter=button.dataset.market||"all";
+  document.querySelectorAll(".asset-filter").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});
+  renderAssets();
+ });
+});
+document.querySelectorAll(".asset-category").forEach(button=>{
+ button.setAttribute("aria-pressed",String(button.classList.contains("active")));
+ button.addEventListener("click",()=>{
+  activeCategoryFilter=button.dataset.category||"ALL";
+  document.querySelectorAll(".asset-category").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});
+  renderAssets();
+ });
+});
 function selectAsset(symbol){
  selectedSymbol=symbol;renderAssets();loadDashboard();
 }
