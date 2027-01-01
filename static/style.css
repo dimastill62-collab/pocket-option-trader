@@ -2249,3 +2249,12 @@ body{background:#050505!important;color:#f0f2f5!important}
 .reference-expiries button{min-height:31px!important;padding:7px 2px!important;font-size:9px!important;white-space:nowrap!important}
 @media(max-width:900px){.reference-expiries{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
 @media(max-width:520px){.reference-expiries{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px!important}.reference-expiries button{min-height:29px!important;font-size:8px!important}}
+
+
+/* Compact live context beneath the signal direction, populated from the active broker stream. */
+.signal-context-strip{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:6px;margin:12px 0 14px;width:100%}
+.signal-context-strip>div{min-width:0;padding:8px 7px;background:#0b0e11;border:1px solid #252b32;border-radius:6px;display:flex;flex-direction:column;gap:5px}
+.signal-context-strip small{font:700 8px var(--mono);letter-spacing:.7px;color:#7f8995}
+.signal-context-strip b{font:600 10px var(--mono);color:#e2e8ed;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.signal-context-strip>div:last-child b{color:#69deb0}
+@media(max-width:520px){.signal-context-strip{gap:4px}.signal-context-strip>div{padding:7px 5px}.signal-context-strip b{font-size:9px}}
