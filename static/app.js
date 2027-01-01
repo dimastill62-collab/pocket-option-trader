@@ -371,11 +371,23 @@ function renderSignalHistory(){
  items.slice(0,12).forEach(item=>{const row=document.createElement("div");row.className="reference-history-row";const left=document.createElement("span");left.textContent=item.symbol+" · "+item.interval;const side=document.createElement("b");side.className=item.signal==="BUY"?"buy":"sell";side.textContent=item.signal==="BUY"?"↑ BUY":"↓ SELL";const time=document.createElement("small");time.textContent=new Date(item.time).toLocaleString();row.append(left,side,time);host.append(row);});
 }
 function wireReferenceControls(){
- document.querySelectorAll(".reference-tool").forEach(button=>button.addEventListener("click",()=>{
+ const chartTools=[...document.querySelectorAll(".reference-tool")];
+ chartTools.forEach(button=>{
   const label=button.textContent.trim();
-  if(label==="Свечи"||label==="Линия"){chartState.chartType=label==="Линия"?"line":"candles";document.querySelectorAll(".reference-tool").forEach(b=>b.classList.toggle("active",b===button));if(lastCandles.length)drawChart(lastCandles);}
-  else openIndicatorSettings();
- }));
+  const active=(label==="Свечи"&&chartState.chartType==="candles")||(label==="Линия"&&chartState.chartType==="line")||label==="Индикаторы";
+  button.setAttribute("aria-pressed",String(active));
+  button.addEventListener("click",()=>{
+   if(label==="Свечи"||label==="Линия"){
+    chartState.chartType=label==="Линия"?"line":"candles";
+    chartTools.forEach(item=>{
+     const selected=item===button;
+     item.classList.toggle("active",selected);
+     item.setAttribute("aria-pressed",String(selected));
+    });
+    if(lastCandles.length)drawChart(lastCandles);
+   }else openIndicatorSettings();
+  });
+ });
  const tabs=document.querySelectorAll(".reference-desk-tabs button");
  tabs.forEach(button=>button.addEventListener("click",()=>{
   const target=button.dataset.deskTab;
