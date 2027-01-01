@@ -1067,8 +1067,10 @@ function assetMatchesMarket(x){
 function assetCategory(x){
  const type=String(x.assetType||"").trim().toUpperCase();
  const t=(type+" "+String(x.symbol||"")+" "+String(x.name||"")).toUpperCase();
+ // Broker OTC is a distinct category: pair names still contain currency codes.
+ if(type==="OTC")return "OTC";
  // Prefer the broker's explicit asset class when it is available.
- if(/^(CRYPTO|CRYPTocurrency|DIGITAL ASSET)/.test(type))return "CRYPTO";
+ if(/^(CRYPTO|CRYPTOCURRENCY|DIGITAL ASSET)/.test(type))return "CRYPTO";
  if(/^(STOCKS?|EQUITIES?)$/.test(type))return "STOCKS";
  if(/^(INDICES|INDEX)$/.test(type))return "INDICES";
  if(/^(COMMODITIES|COMMODITY)$/.test(type))return "COMMODITIES";
