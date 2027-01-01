@@ -1196,3 +1196,73 @@ wireEmailAuth();
   window.selectAsset=function(symbol){setOpen(false);return originalSelectAsset(symbol);};
  }
 })();
+
+
+/* Data-grounded specialist assistants. They never invent quotes or call external models. */
+function currentMarketSnapshot(){
+ const d=currentSignal||{};
+ const numberText=id=>($(id)?.textContent||"—").trim();
+ const news=$("newsGuardStatus")?.dataset.status||"UNKNOWN";
+ const rawPrice=d.price;
+ const price=Number(rawPrice);
+ const priceValid=rawPrice!==null&&rawPrice!==undefined&&rawPrice!==""&&Number.isFinite(price)&&price>0;
+ const quoteTimestamp=Number(d.quoteTimestamp);
+ const quoteAge=Number.isFinite(quoteTimestamp)&&quoteTimestamp>0?Date.now()/1000-quoteTimestamp:null;
+ const quoteFresh=quoteAge!==null&&quoteAge>=-5&&quoteAge<=30;
+ return {
+  symbol:selectedSymbol||"не выбран",interval:$("interval")?.value||"—",
+  signal:d.signal||"WAIT",strength:d.strength??"—",price:priceValid?fmt(price):"—",
+  quoteAge:Number.isFinite(quoteAge)?quoteAge:null,quoteFresh,historyReady:d.historyReady===true,
+  reason:d.reason||d.wait_reason||d.modeGuardReason||"",
+  trend:numberText("metricTrend"),rsi:numberText("metricRsi"),atr:numberText("metricAtr"),
+  adx:numberText("metricAdx"),macd:numberText("metricMacd"),candles:numberText("metricCandles"),
+  news,newsText:$("newsGuardStatus")?.innerText||"Статус календаря не получен.",
+  reasons:Array.from($("proReasons")?.children||[]).map(x=>x.textContent).filter(Boolean).slice(0,8),
+  factors:Array.from($("proFactors")?.children||[]).slice(0,8).map(x=>x.innerText)
+ };
+}
+function botReport(kind){
+ const s=currentMarketSnapshot();
+ if(!selectedSymbol)return "Сначала выбери актив. Сейчас нет выбранного инструмента.";
+ if(kind==="risk")return "КОНТРОЛЬ УСЛОВИЙ · "+s.symbol+"\nКотировка: "+s.price+"\nСвежесть котировки: "+(s.quoteAge===null?"не подтверждена":s.quoteAge.toFixed(1)+" сек.")+"\nNews Guard: "+s.news+"\n"+s.newsText+"\nЗакрытых свечей: "+s.candles+"\n"+(!s.quoteFresh?"Котировка не подтверждена как свежая — не использовать её для входа.":"Свежесть котировки подтверждена; это не гарантия безопасной сделки.");
+ if(!s.historyReady||s.price==="—"||!s.quoteFresh)return "Недостаточно подтверждённых данных по "+s.symbol+". Дождись свежей котировки и необходимой истории закрытых свечей. Направление не предполагаю.";
+ if(kind==="trend")return "ТРЕНД · "+s.symbol+" · "+s.interval+"\nEMA-тренд: "+s.trend+"\nRSI 14: "+s.rsi+"\nMACD: "+s.macd+"\nADX 14: "+s.adx+"\nТекущее направление движка: "+s.signal+" · сила "+s.strength+"/100.\n"+(s.reasons.join(" · ")||"Дополнительные причины не переданы движком.")+"\nСила сигнала не является вероятностью выигрыша.";
+ if(kind==="signal")return "ОБЪЯСНЕНИЕ · "+s.symbol+"\nРезультат движка: "+s.signal+" · сила "+s.strength+"/100.\nПричина/ограничение: "+(s.reason||"Отдельная причина не передана.")+"\nФакторы: "+(s.factors.join(" | ")||"Нет доступных факторов.")+"\nСила факторов — не прогноз доходности. При WAIT нельзя считать предварительное направление подтверждённым сигналом.";
+ return "МУЛЬТИАНАЛИЗ\nПерейди к сканеру ниже, выбери категорию и таймфрейм. Сканер последовательно проверяет активы через серверный контроль свежести котировок и выводит BUY / SELL / WAIT / NO DATA без подстановки вымышленных цен.";
+}
+document.querySelectorAll(".assistant-bot[data-bot]").forEach(button=>button.addEventListener("click",()=>{
+ const kind=button.dataset.bot;
+ if(kind==="multi"){navToView("scannerPanel");return;}
+ const output=$("assistantBotOutput");if(output)output.textContent=botReport(kind);
+}));
+function addVisionChatMessage(role,message){
+ const log=$("visionChatLog");if(!log)return;
+ const item=document.createElement("div");item.className="chat-message "+role;item.textContent=message;
+ log.appendChild(item);
+ // Keep the in-page conversation bounded so a long session cannot grow the DOM indefinitely.
+ while(log.children.length>41)log.removeChild(log.firstElementChild);
+ log.scrollTop=log.scrollHeight;
+}
+function answerVisionQuestion(question){
+ const q=String(question||"").trim().toLowerCase(),s=currentMarketSnapshot();
+ if(/новост|news|календар/.test(q))return "News Guard для "+s.symbol+": "+s.news+". "+s.newsText+"\nЭтот статус можно проверить отдельно от наличия свежей котировки.";
+ if(/котиров|цен|данн|свеч/.test(q)){
+  const freshness=s.quoteFresh?"свежесть подтверждена":s.quoteAge===null?"время котировки не подтверждено":"котировка устарела ("+s.quoteAge.toFixed(1)+" сек.)";
+  return "Актив: "+s.symbol+"; таймфрейм: "+s.interval+"; последняя допустимая цена: "+s.price+"; состояние котировки: "+freshness+"; закрытых свечей: "+s.candles+"; история готова: "+(s.historyReady?"да":"нет")+". Источник: Pocket Option. При устаревшей котировке направление не подтверждается.";
+ }
+ if(!selectedSymbol||!s.historyReady||s.price==="—"||!s.quoteFresh)return "Пока недостаточно подтверждённых свежих данных по выбранному активу. Дождись новой котировки и закрытых свечей — не буду угадывать направление.";
+ if(/почему|wait|ожидан|нет сигнал/.test(q)){
+  return "Сейчас "+s.signal+" по "+s.symbol+" на "+s.interval+". "+(s.reason||s.reasons.join(" · ")||"Движок не получил достаточного согласия факторов.")+" Если фильтры качества, свежести или новостей не пройдены, результат остаётся WAIT.";
+ }
+ if(/тренд|куда|направлен|вверх|вниз/.test(q)){
+  return "По "+s.symbol+" тренд EMA: "+s.trend+"; RSI 14: "+s.rsi+"; MACD: "+s.macd+"; ADX: "+s.adx+". Решение движка: "+s.signal+" (сила "+s.strength+"/100). Это не гарантия дальнейшего движения.";
+ }
+ if(/фактор|объяс|сигнал|сила/.test(q))return botReport("signal");
+ return "Могу объяснить текущий сигнал, тренд EMA, RSI, MACD, ADX, News Guard, свежесть котировок или причины WAIT. Сформулируй вопрос по выбранному активу.";
+}
+$("visionChatForm")?.addEventListener("submit",event=>{
+ event.preventDefault();
+ const input=$("visionChatInput"),question=input?.value.trim();if(!question)return;
+ addVisionChatMessage("user",question);input.value="";
+ addVisionChatMessage("assistant",answerVisionQuestion(question));
+});
