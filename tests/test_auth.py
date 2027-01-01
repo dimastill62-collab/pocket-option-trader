@@ -36,6 +36,10 @@ class SiteAccessTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(self.client.get("/").status_code, 302)
 
+    def test_logout_endpoint_is_not_public(self):
+        response = self.client.post("/api/access/logout", base_url="https://localhost")
+        self.assertEqual(response.status_code, 401)
+
     def test_static_assets_remain_available_before_login(self):
         response = self.client.get("/static/style.css")
         self.assertNotEqual(response.status_code, 401)
