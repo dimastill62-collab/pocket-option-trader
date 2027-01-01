@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=60">
+  <link rel="stylesheet" href="/static/style.css?v=61">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -40,7 +40,6 @@
           <span class="live-status" id="liveStatus"><i></i> FEED CHECKING</span>
           <span class="clock" id="clock">--:--:--</span>
           <button class="icon-button" id="refreshMarkets" title="Обновить активы">↻</button>
-          <button class="auth-open-button" id="authOpen" type="button">Войти</button>
         </div>
       </header>
 
@@ -179,7 +178,7 @@
           <div class="panel reference-desk">
             <div class="reference-desk-tabs"><button class="active" type="button" data-desk-tab="assets">Активы</button><button type="button" data-desk-tab="multi">Мультианализ</button></div>
             <div class="reference-desk-label">ВРЕМЯ ЭКСПИРАЦИИ</div>
-            <div class="reference-expiry-select" hidden><div class="ticket-field"><label for="ticketExpiry">ЭКСПИРАЦИЯ</label><select id="ticketExpiry"><option value="3s">3 секунды</option><option value="5s">5 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="3m">3 минуты</option><option value="5m">5 минут</option><option value="30m">30 минут</option><option value="1h">1 час</option><option value="4h">4 часа</option></select></div></div>
+            <div class="reference-expiry-select" hidden><div class="ticket-field"><label for="ticketExpiry">ЭКСПИРАЦИЯ</label><select id="ticketExpiry"><option value="3s">3 секунды</option><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="3m">3 минуты</option><option value="5m">5 минут</option><option value="30m">30 минут</option><option value="1h">1 час</option><option value="4h">4 часа</option></select></div></div>
             <div class="reference-expiries">
               <button type="button" data-expiry="3 секунды">3с</button><button type="button" data-expiry="5 секунд">5с</button><button type="button" data-expiry="10 секунд">10с</button><button type="button" data-expiry="15 секунд">15с</button><button type="button" data-expiry="30 секунд">30с</button><button type="button" class="active" data-expiry="1 минута">1м</button><button type="button" data-expiry="3 минуты">3м</button><button type="button" data-expiry="5 минут">5м</button><button type="button" data-expiry="30 минут">30м</button><button type="button" data-expiry="1 час">1ч</button><button type="button" data-expiry="4 часа">4ч</button>
             </div>
