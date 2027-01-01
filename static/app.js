@@ -1114,11 +1114,14 @@ renderAssets=function(){
   const badge=document.createElement("em");badge.className="asset-mini-badge";badge.textContent=assetBadge(x);
   name.append(strong,sub);identity.append(icon,name,badge);
   const payout=document.createElement("span");payout.className="asset-payout";
-  payout.textContent=x.payout===null||x.payout===undefined?"—":String(x.payout)+"%";
+  const rawPayout=Number(x.payout);
+  const normalizedPayout=Number.isFinite(rawPayout)&&rawPayout>0?(rawPayout<=1?Math.round(rawPayout*100):Math.round(rawPayout)):null;
+  payout.textContent=normalizedPayout===null?"—":normalizedPayout+"%";
+  payout.title=normalizedPayout===null?"Выплата не предоставлена источником данных":"Выплата из каталога: "+normalizedPayout+"%";
   const market=document.createElement("span");market.className="asset-status";
-  market.textContent=x.assetType==="OTC"?"OTC":"BROKER";
+  market.textContent=String(x.assetType||"").toUpperCase()==="OTC"?"OTC":"BROKER";
   const star=document.createElement("button");star.type="button";star.className="asset-favourite"+(favouriteSymbols.has(x.symbol)?" active":"");
-  star.textContent=favouriteSymbols.has(x.symbol)?"★":"☆";star.title=favouriteSymbols.has(x.symbol)?"Убрать из избранного":"Добавить в избранное";star.setAttribute("aria-label",star.title);
+  star.textContent=favouriteSymbols.has(x.symbol)?"★":"☆";star.title=favouriteSymbols.has(x.symbol)?"Убрать из избранного":"Добавить в избранное";star.setAttribute("aria-label",star.title);star.setAttribute("aria-pressed",String(favouriteSymbols.has(x.symbol)));
   star.addEventListener("click",e=>{e.stopPropagation();if(favouriteSymbols.has(x.symbol))favouriteSymbols.delete(x.symbol);else favouriteSymbols.add(x.symbol);saveFavourites();renderAssets();});
   row.append(identity,payout,market,star);
   row.addEventListener("click",()=>selectAsset(x.symbol));
