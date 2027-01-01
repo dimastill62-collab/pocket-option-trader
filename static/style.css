@@ -2232,3 +2232,13 @@ body{background:#050505!important;color:#f0f2f5!important}
 /* Guarded preliminary direction: visually distinct from confirmed BUY/SELL. */
 .signal-orb.weak{border-color:#80683b;background:radial-gradient(circle,#514126,#292317 70%,#171a20);color:#f0cc83;box-shadow:0 0 28px #d5a84a20}
 .panel-title:has(+ .signal-orb.weak) .signal-state{color:#e8c77f;border-color:#66502d}
+
+
+/* Selected strategy profile — visible state across gallery and analysis controls. */
+.bot-card.chosen,.bot-feature-card.chosen{border-color:#d8d8d8;box-shadow:0 0 0 1px #d8d8d833,0 14px 36px #0008;transform:translateY(-2px)}
+.bot-card.chosen .bot-card-art,.bot-feature-card.chosen .bot-feature-art{background:radial-gradient(ellipse at center,#414141,#101010 70%)}
+.bot-select.chosen{background:#ededed;color:#080808;border-color:#fff;box-shadow:0 0 18px #ddd2}
+.bot-select.chosen:after{content:"✓ ВЫБРАНО";font:8px "DM Mono";letter-spacing:.5px;margin-left:8px}
+.bot-feature-card.chosen .bot-feature-info h2,.bot-card.chosen h3{color:#fff;text-shadow:0 0 18px #fff5}
+.mode-tab:focus-visible,.bot-select:focus-visible{outline:2px solid #ddd;outline-offset:3px}
+@media(max-width:760px){.bot-card.chosen,.bot-feature-card.chosen{transform:none}}
