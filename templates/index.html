@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=57">
+  <link rel="stylesheet" href="/static/style.css?v=58">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -179,9 +179,9 @@
           <div class="panel reference-desk">
             <div class="reference-desk-tabs"><button class="active" type="button" data-desk-tab="assets">Активы</button><button type="button" data-desk-tab="multi">Мультианализ</button></div>
             <div class="reference-desk-label">ВРЕМЯ ЭКСПИРАЦИИ</div>
-            <div class="reference-expiry-select" hidden><div class="ticket-field"><label for="ticketExpiry">ЭКСПИРАЦИЯ</label><select id="ticketExpiry"><option value="3s">3 секунды</option><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="3m">3 минуты</option><option value="5m">5 минут</option><option value="30m">30 минут</option><option value="1h">1 час</option><option value="4h">4 часа</option></select></div></div>
+            <div class="reference-expiry-select" hidden><div class="ticket-field"><label for="ticketExpiry">ЭКСПИРАЦИЯ</label><select id="ticketExpiry"><option value="3s">3 секунды</option><option value="5s">5 секунд</option><option value="10s">10 секунд</option><option value="15s">15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="2m">2 минуты</option><option value="3m">3 минуты</option><option value="5m">5 минут</option><option value="10m">10 минут</option><option value="15m">15 минут</option><option value="20m">20 минут</option><option value="30m">30 минут</option><option value="1h">1 час</option><option value="2h">2 часа</option><option value="3h">3 часа</option><option value="4h">4 часа</option><option value="5h">5 часов</option></select></div></div>
             <div class="reference-expiries">
-              <button type="button" data-expiry="3 секунды">3с</button><button type="button" data-expiry="5 секунд">5с</button><button type="button" data-expiry="10 секунд">10с</button><button type="button" data-expiry="15 секунд">15с</button><button type="button" data-expiry="30 секунд">30с</button><button type="button" class="active" data-expiry="1 минута">1м</button><button type="button" data-expiry="3 минуты">3м</button><button type="button" data-expiry="5 минут">5м</button><button type="button" data-expiry="30 минут">30м</button><button type="button" data-expiry="1 час">1ч</button><button type="button" data-expiry="4 часа">4ч</button>
+              <button type="button" data-expiry="3 секунды">3с</button><button type="button" data-expiry="5 секунд">5с</button><button type="button" data-expiry="10 секунд">10с</button><button type="button" data-expiry="15 секунд">15с</button><button type="button" data-expiry="30 секунд">30с</button><button type="button" class="active" data-expiry="1 минута">1м</button><button type="button" data-expiry="2 минуты">2м</button><button type="button" data-expiry="3 минуты">3м</button><button type="button" data-expiry="5 минут">5м</button><button type="button" data-expiry="10 минут">10м</button><button type="button" data-expiry="15 минут">15м</button><button type="button" data-expiry="20 минут">20м</button><button type="button" data-expiry="30 минут">30м</button><button type="button" data-expiry="1 час">1ч</button><button type="button" data-expiry="2 часа">2ч</button><button type="button" data-expiry="3 часа">3ч</button><button type="button" data-expiry="4 часа">4ч</button><button type="button" data-expiry="5 часов">5ч</button>
             </div>
             <div class="reference-engine"><span class="reference-engine-dot"></span><span><b>NOVA ANALYST</b><small>Единый локальный движок · 50 факторов</small></span><em>LOCAL</em></div>
             <div class="reference-desk-label">РЕЖИМ АНАЛИЗА</div>
@@ -264,7 +264,7 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=61"></script>
+  <script src="/static/app.js?v=62"></script>
   
 
   <div class="signal-launch-overlay" id="signalLaunchOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="signalLaunchTitle"><div class="signal-launch-card"><button class="signal-launch-close" id="signalLaunchClose" type="button" aria-label="Закрыть">×</button><div class="signal-launch-icon" id="signalLaunchIcon">◎</div><div class="signal-launch-kicker">POCKET OPTION AI · LIVE ANALYSIS</div><h2 id="signalLaunchTitle">Проверяем условия входа</h2><p id="signalLaunchText">Получаем свежую котировку и проверяем подтверждения.</p><div class="signal-launch-countdown"><strong id="signalLaunchTimer">—</strong><span id="signalLaunchTimerLabel">ожидание лучшей точки входа</span></div><div class="signal-launch-meta"><span id="signalLaunchDirection">НАПРАВЛЕНИЕ: ОЖИДАНИЕ</span><span id="signalLaunchPrice">ЦЕНА: —</span></div><small class="signal-launch-footnote" id="signalLaunchFootnote">Окно ожидания — до 60 секунд. Подтверждение использует три последовательных свежих тика после локального экстремума; это вспомогательная эвристика, а не гарантия выгодной сделки.</small><button class="signal-launch-confirm" id="signalLaunchConfirm" type="button" disabled>ОЖИДАНИЕ РЕЗУЛЬТАТА</button></div></div>
