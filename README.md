@@ -22,12 +22,13 @@ Independent, read-only analytics terminal for Pocket Option market data.
 - OTC and non-Forex instruments are marked NOT_APPLICABLE; this macro calendar does not claim coverage of OTC quotes.
 - Provider data is best-effort and may be incomplete or change. Attribution: https://showmytrades.com/tools/economic-calendar
 
-## Email accounts (free mode)
-- Email/password registration and login use PBKDF2-HMAC-SHA256 password hashes and signed, HttpOnly, Secure, SameSite=Lax session cookies.
-- Login attempts are rate-limited. Passwords are never stored in plaintext.
-- Account records are held in process memory to keep the service at $0 without a paid database. They are lost on service restart or redeploy; the single-worker Render configuration is required for this in-memory store.
-- Email ownership verification and password-reset emails are not configured. Do not treat an unverified address as proof of identity.
-- Set APP_SECRET_KEY in the Render environment if a stable session-signing key is desired; without it a fresh key is generated at process start.
+## Private single-owner access (free mode)
+- The terminal has no email registration or user accounts. A single shared access password is required before the terminal or any API endpoint can be used.
+- The password is stored only as a PBKDF2-HMAC-SHA256 hash in Render environment secrets (`SITE_ACCESS_PASSWORD_HASH`); it is not present in the repository or browser code.
+- Login uses signed, HttpOnly, Secure, SameSite=Lax session cookies with a 12-hour lifetime. Failed attempts are rate-limited per source address.
+- `APP_SECRET_KEY` is set in Render to keep session signatures stable across restarts and deploys.
+- `/access` is the public password screen; `/healthz` remains public for hosting health checks. Market and analysis APIs require an authenticated session.
+- Anyone who obtains the shared password can enter the terminal. Do not publish or reuse the password.
 
 ## Pocket Option session configuration
 The connector requires a private browser session from the user's own Pocket Option account. Never commit credentials or paste them into chat.
