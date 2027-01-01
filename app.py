@@ -976,11 +976,62 @@ def closed_candle_signature(rows):
 
 
 def analyze_rows(rows):
-    """Use the same 50-factor confluence engine for terminal and read-only scanner."""
+    """Use the same 50-factor engine, rejecting malformed candles before they can create a signal."""
     from nova_auto_agent import DemoAutoAgent
 
+    rows = list(rows or [])
+    if len(rows) < 50:
+        return {
+            "signal": "WAIT", "score": 0, "strength": 0, "quality_score": 0,
+            "available_factors": 0, "indicator_count": 50, "buy_votes": 0,
+            "sell_votes": 0, "neutral_votes": 0, "price": None,
+            "reasons": ["Недостаточно закрытых свечей для анализа: " + str(len(rows)) + "/50."],
+            "candleCount": len(rows), "historyReady": False,
+        }
+
+    previous_stamp = None
+    closes = []
+    for index, candle in enumerate(rows):
+        if not isinstance(candle, dict):
+            return {
+                "signal": "WAIT", "score": 0, "strength": 0, "quality_score": 0,
+                "available_factors": 0, "indicator_count": 50, "buy_votes": 0,
+                "sell_votes": 0, "neutral_votes": 0, "price": None,
+                "reasons": ["Некорректная свеча №" + str(index + 1) + "; сигнал заблокирован."],
+                "candleCount": len(rows), "historyReady": False,
+            }
+        try:
+            stamp = float(candle["time"])
+            open_price, high, low, close = (
+                float(candle[key]) for key in ("open", "high", "low", "close")
+            )
+            volume_raw = candle.get("volume", candle.get("vol"))
+            volume = None if volume_raw in (None, "") else float(volume_raw)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            stamp = open_price = high = low = close = float("nan")
+            volume = None
+        valid_prices = all(math.isfinite(value) and value > 0
+                           for value in (open_price, high, low, close))
+        valid_candle = (
+            math.isfinite(stamp) and stamp > 0 and valid_prices
+            and high >= max(open_price, close, low)
+            and low <= min(open_price, close, high)
+            and (previous_stamp is None or stamp > previous_stamp)
+            and (volume is None or (math.isfinite(volume) and volume >= 0))
+        )
+        if not valid_candle:
+            return {
+                "signal": "WAIT", "score": 0, "strength": 0, "quality_score": 0,
+                "available_factors": 0, "indicator_count": 50, "buy_votes": 0,
+                "sell_votes": 0, "neutral_votes": 0, "price": None,
+                "reasons": ["Обнаружена некорректная или несортированная свеча №" +
+                            str(index + 1) + "; сигнал заблокирован."],
+                "candleCount": len(rows), "historyReady": False,
+            }
+        previous_stamp = stamp
+        closes.append(close)
+
     result = DemoAutoAgent._quality_signal(rows)
-    closes = [float(x["close"]) for x in rows]
 
     def ema_series(values, period):
         alpha = 2.0 / (period + 1.0)
