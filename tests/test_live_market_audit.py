@@ -26,6 +26,10 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         from scripts.live_market_audit import VALIDATION_WORKERS
         self.assertEqual(VALIDATION_WORKERS, 1)
 
+    def test_full_catalogue_audit_uses_one_worker_for_single_broker_chart_stream(self):
+        from scripts.full_catalog_timeframe_audit import MAX_WORKERS
+        self.assertEqual(MAX_WORKERS, 1)
+
     def test_complete_validation_is_complete(self):
         self.assertEqual(classify_validation(200, {"status": "COMPLETE"}), "complete")
 
