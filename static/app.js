@@ -902,7 +902,7 @@ $("analyzeButton").addEventListener("click",launchSignalAnalysis);
 
  $("referenceGenerate")?.addEventListener("click",launchSignalAnalysis);
  setInterval(()=>{updateQuoteFreshness();updateSniperEntryTimer();updateSignalLaunchModal();},1000);
-$("validateButton").addEventListener("click",runHistoricalValidation);
+$("validateButton")?.addEventListener("click",runHistoricalValidation);
 
 
 $("clock").textContent=new Date().toLocaleTimeString();
@@ -1006,7 +1006,7 @@ async function runScanner(){
  if(scannerRunning||!assets.length)return;
  scannerRunning=true;scannerRows=[];scannerOffset=0;
  const category=$("scanCategory").value,interval=$("scanInterval").value,mode=activeMode;
- const pool=assets.filter(x=>category==="ALL"||String(x.assetType||"").toUpperCase()===category);
+ const pool=assets.filter(x=>category==="ALL"||assetCategory(x)===category);
  const candidates=pool.slice();
  for(let i=candidates.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
  const selected=candidates.slice(0,6);
@@ -1016,12 +1016,12 @@ async function runScanner(){
  const winnerHost=$("scanWinner");if(winnerHost)winnerHost.textContent="";
  updateScanStats();
  try{
-  if(selected.length<6)throw new Error("В категории доступно только "+selected.length+" активов; нужно минимум шесть.");
+  if(!selected.length)throw new Error("В этой категории нет доступных активов.");
   for(let i=0;i<selected.length&&scannerRunning;i++){
    const asset=selected[i];
    $("scanMessage").textContent="Проверка "+(i+1)+"/6: "+asset.symbol+" · "+asset.name+" · режим "+mode+" · "+interval+".";
    const d=await scanPage("/api/scan?"+new URLSearchParams({interval,category,mode,symbol:asset.symbol,offset:"0",limit:"1"}));
-   const row=(d.results||[])[0];if(row)scannerRows.push(row);
+   const row=(d.results||[])[0]||{symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:[d.error||"Брокер не вернул данные для этого актива."]};scannerRows.push(row);
    scannerTotals.scanned++;scannerTotals.buy+=row?.signal==="BUY"?1:0;scannerTotals.sell+=row?.signal==="SELL"?1:0;scannerTotals.wait+=row?.signal==="WAIT"?1:0;scannerTotals.no_data+=row?.signal==="NO_DATA"?1:0;
    renderScanRows();updateScanStats();
   }
@@ -1036,8 +1036,8 @@ async function runScanner(){
     const open=document.createElement("button");open.type="button";open.className="outline-button";open.textContent="Открыть актив в терминале";open.addEventListener("click",()=>selectAsset(winner.symbol));
     winnerHost.append(title,direction,detail,open);
    }else if(winnerHost)winnerHost.textContent="ЛУЧШЕГО ПОДТВЕРЖДЁННОГО АКТИВА НЕТ — все шесть проверены, но условия для BUY/SELL не выполнены.";
-   $("scanProgress").textContent="6 / 6 · ГОТОВО";
-   $("scanMessage").textContent=winner?"Шесть активов проверены. Выбран один подтверждённый кандидат; сила сигнала не является вероятностью выигрыша.":"Шесть активов проверены. Надёжного кандидата нет — слабый или устаревший сигнал не выбран.";
+   $("scanProgress").textContent=scannerTotals.scanned+" / "+scannerTotals.total+" · ГОТОВО";
+   $("scanMessage").textContent=winner?scannerTotals.scanned+" активов проверено. Выбран один подтверждённый кандидат; сила сигнала не является вероятностью выигрыша.":scannerTotals.scanned+" активов проверено. Надёжного кандидата нет — слабый или устаревший сигнал не выбран.";
   }else $("scanMessage").textContent="Сканирование остановлено после текущего актива.";
  }catch(e){$("scanMessage").textContent="Мультианализ не завершён: "+e.message;}
  finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
