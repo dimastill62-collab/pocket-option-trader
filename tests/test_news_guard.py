@@ -119,6 +119,36 @@ class NewsGuardTests(unittest.TestCase):
         self.assertEqual(data["newsGuard"]["status"], "BLOCKED")
 
 
+    def test_mtf_does_not_mark_malformed_candle_history_ready(self):
+        now = 2_000_000_000
+        rows = [
+            {"time": now - 60 * (50 - index), "open": 1.1, "high": 1.2,
+             "low": 1.0, "close": 1.15, "volume": 0}
+            for index in range(50)
+        ]
+        with (
+            patch.object(app_module, "_LAST_DISK_GUARD_RUN", now),
+            patch.object(app_module.time, "time", return_value=now),
+            patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD", "assetType": "FOREX"}]),
+            patch.object(app_module, "get_fresh_quote", return_value={"time": now, "ageSeconds": 0}),
+            patch.object(app_module, "get_candles", return_value=rows),
+            patch.object(app_module, "closed_candle_suffix", return_value=rows),
+            patch.object(app_module, "analyze_rows", return_value={
+                "signal": "WAIT", "strength": 0, "historyReady": False,
+                "reasons": ["Обнаружена некорректная свеча; сигнал заблокирован."]
+            }),
+            patch.object(app_module, "apply_news_guard", side_effect=lambda signal, symbol, asset_type: signal),
+        ):
+            response = app_module.app.test_client().get("/api/mtf?symbol=EURUSD&timeframes=1m")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertFalse(data["complete"])
+        self.assertEqual(data["readyCount"], 0)
+        self.assertEqual(data["signal"], "WAIT")
+        self.assertEqual(data["results"][0]["status"], "invalid_history")
+        self.assertIn("некорректная свеча", data["results"][0]["error"].lower())
+
     def test_news_guard_status_endpoint_returns_derived_status_only(self):
         with patch.object(app_module, "get_news_status", return_value={
             "status": "CLEAR", "reason": "No nearby high-impact events",
