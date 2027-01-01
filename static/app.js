@@ -1011,92 +1011,44 @@ function updateScanStats(){
 }
 async function runScanner(){
  if(scannerRunning||!assets.length)return;
- scannerRunning=true;scannerOffset=0;scannerRows=[];
- // Freeze the scan configuration at start so changing a selector or strategy
- // while a broker request is in flight cannot mix unlike results in one report.
- const category=$("scanCategory").value;
- const interval=$("scanInterval").value;
- const mode=activeMode;
- const categoryAssets=assets.filter(x=>category==="ALL"||String(x.assetType||"").toUpperCase()===category);
- scannerTotals={buy:0,sell:0,wait:0,no_data:0,scanned:0,total:categoryAssets.length};
+ scannerRunning=true;scannerRows=[];scannerOffset=0;
+ const category=$("scanCategory").value,interval=$("scanInterval").value,mode=activeMode;
+ const pool=assets.filter(x=>category==="ALL"||String(x.assetType||"").toUpperCase()===category);
+ const candidates=pool.slice();
+ for(let i=candidates.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
+ const selected=candidates.slice(0,6);
+ scannerTotals={buy:0,sell:0,wait:0,no_data:0,scanned:0,total:selected.length};
  $("scanButton").disabled=true;$("scanStopButton").disabled=false;
- $("scanRows").innerHTML='<tr><td colspan="6">Подключаемся к рынку…</td></tr>';
+ $("scanRows").innerHTML='<tr><td colspan="6">Подготавливаем шесть активов…</td></tr>';
+ const winnerHost=$("scanWinner");if(winnerHost)winnerHost.textContent="";
  updateScanStats();
  try{
-  let firstPage=true;
-  while(scannerRunning&&(firstPage||scannerOffset<scannerTotals.total)){
-   firstPage=false;
-   const d=await scanPage("/api/scan?"+new URLSearchParams({interval,category,mode,offset:String(scannerOffset),limit:"1"}));
-   if(d.total!==undefined&&Number.isFinite(Number(d.total)))scannerTotals.total=Number(d.total);
-   scannerTotals.scanned+=Number(d.scanned||0);
-   scannerTotals.buy+=Number(d.buy||0);scannerTotals.sell+=Number(d.sell||0);
-   scannerTotals.wait+=Number(d.wait||0);scannerTotals.no_data+=Number(d.no_data||0);
-   scannerRows.push(...(d.results||[]));scannerRows.sort((a,b)=>(b.strength||0)-(a.strength||0));
-   scannerOffset=Number(d.next_offset??(scannerOffset+(d.scanned||0)));
-   updateScanStats();renderScanRows();
-   $("scanMessage").textContent="Режим: "+mode+" · "+interval+" · "+category+" · проверено "+scannerTotals.scanned+" из "+scannerTotals.total+" · источник: Pocket Option WebSocket · "+(d.freshness_checked?"свежесть котировки проверяется":"свежесть не подтверждена")+".";
-   if(!d.has_more||!d.scanned)break;
+  if(selected.length<6)throw new Error("В категории доступно только "+selected.length+" активов; нужно минимум шесть.");
+  for(let i=0;i<selected.length&&scannerRunning;i++){
+   const asset=selected[i];
+   $("scanMessage").textContent="Проверка "+(i+1)+"/6: "+asset.symbol+" · "+asset.name+" · режим "+mode+" · "+interval+".";
+   const d=await scanPage("/api/scan?"+new URLSearchParams({interval,category,mode,symbol:asset.symbol,offset:"0",limit:"1"}));
+   const row=(d.results||[])[0];if(row)scannerRows.push(row);
+   scannerTotals.scanned++;scannerTotals.buy+=row?.signal==="BUY"?1:0;scannerTotals.sell+=row?.signal==="SELL"?1:0;scannerTotals.wait+=row?.signal==="WAIT"?1:0;scannerTotals.no_data+=row?.signal==="NO_DATA"?1:0;
+   renderScanRows();updateScanStats();
   }
-  $("scanProgress").textContent=scannerRunning?"ЗАВЕРШЁН":"ОСТАНОВЛЕН";
-  $("scanMessage").textContent=(scannerRunning?"Мультианализ категории завершён. ":"Сканирование остановлено пользователем. ")+"Параметры: "+mode+" · "+interval+" · "+category+". Обработано "+scannerTotals.scanned+"/"+scannerTotals.total+". Старые цены отображаются отдельно и не дают BUY/SELL.";
- }catch(e){$("scanMessage").textContent="Сканер остановлен из-за ошибки: "+e.message;}
+  if(scannerRunning){
+   const eligible=scannerRows.filter(x=>(x.signal==="BUY"||x.signal==="SELL")&&x.quote_status==="LIVE"&&Number(x.strength)>=50);
+   eligible.sort((a,b)=>(Number(b.strength)||0)-(Number(a.strength)||0)||(Number(b.buy_votes||0)+Number(b.sell_votes||0))-(Number(a.buy_votes||0)+Number(a.sell_votes||0)));
+   const winner=eligible[0];
+   if(winner&&winnerHost){
+    const title=document.createElement("strong");title.textContent="ЛУЧШИЙ АКТИВ: "+winner.name+" ("+winner.symbol+")";
+    const direction=document.createElement("span");direction.className="scan-winner-direction "+signalClass(winner.signal);direction.textContent=signalLabel(winner.signal);
+    const detail=document.createElement("p");detail.textContent="Сила "+winner.strength+"/100 · цена "+Number(winner.price).toPrecision(8)+" · "+interval+" · свежая котировка "+Number(winner.quote_age_seconds||0).toFixed(1)+"с. "+(winner.reasons||[]).slice(0,2).join(" · ");
+    const open=document.createElement("button");open.type="button";open.className="outline-button";open.textContent="Открыть актив в терминале";open.addEventListener("click",()=>selectAsset(winner.symbol));
+    winnerHost.append(title,direction,detail,open);
+   }else if(winnerHost)winnerHost.textContent="ЛУЧШЕГО ПОДТВЕРЖДЁННОГО АКТИВА НЕТ — все шесть проверены, но условия для BUY/SELL не выполнены.";
+   $("scanProgress").textContent="6 / 6 · ГОТОВО";
+   $("scanMessage").textContent=winner?"Шесть активов проверены. Выбран один подтверждённый кандидат; сила сигнала не является вероятностью выигрыша.":"Шесть активов проверены. Надёжного кандидата нет — слабый или устаревший сигнал не выбран.";
+  }else $("scanMessage").textContent="Сканирование остановлено после текущего актива.";
+ }catch(e){$("scanMessage").textContent="Мультианализ не завершён: "+e.message;}
  finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
 }
-
-/* Multi-timeframe confirmation for the currently selected broker asset. */
-let mtfRunning=false;
-let mtfAbortController=null;
-const mtfNames={BUY:"ВВЕРХ",SELL:"ВНИЗ",WAIT:"ОЖИДАНИЕ"};
-function renderMtfResult(data){
- const host=$("mtfResults"), summary=$("mtfSummary");
- if(!host||!summary)return;
- host.innerHTML="";
- const ready=(data.results||[]).filter(x=>x.status==="ready");
- const buy=ready.filter(x=>x.signal==="BUY").length;
- const sell=ready.filter(x=>x.signal==="SELL").length;
- const wait=ready.filter(x=>x.signal==="WAIT").length;
- const total=(data.results||[]).length;
- const agreement=ready.length?Math.round(Math.max(buy,sell)/ready.length*100):0;
- const overall=data.signal||"WAIT";
- summary.textContent="АКТИВ: "+(data.symbol||selectedSymbol)+" · ИТОГ: "+(mtfNames[overall]||"ОЖИДАНИЕ")+" · СОВПАДЕНИЕ: "+(data.complete?agreement+"%":"НЕТ ПОЛНОГО НАБОРА")+" · BUY "+buy+" / SELL "+sell+" / WAIT "+wait+" · свежая котировка "+Number(data.quoteAgeSeconds||0).toFixed(1)+"с";
- (data.results||[]).forEach(x=>{
-  const card=document.createElement("article");card.className="mtf-card";
-  const head=document.createElement("div");head.className="mtf-card-head";
-  const tf=document.createElement("b");tf.textContent=x.timeframe;
-  const direction=document.createElement("strong");direction.className=signalClass(x.signal);direction.textContent=mtfNames[x.signal]||"НЕТ ДАННЫХ";
-  head.append(tf,direction);
-  const detail=document.createElement("div");detail.className="mtf-card-detail";
-  detail.textContent=x.status==="ready"?"Цена "+(x.price==null?"—":String(x.price))+" · сила "+Number(x.strength||0)+"/100 · BUY/SELL "+Number(x.buyVotes||0)+"/"+Number(x.sellVotes||0)+" · RSI "+(x.rsi==null?"—":Number(x.rsi).toFixed(1))+" · ADX "+(x.adx==null?"—":Number(x.adx).toFixed(1))+" · свечей "+x.closedCandles+" · возраст свечи "+Number(x.lastCandleAgeSeconds||0)+"с"+((Array.isArray(x.reasons)&&x.reasons.length)?" · "+x.reasons.slice(0,2).join("; "):""):"Нет подтверждённых данных: "+(x.error||"недостаточно истории");
-  card.append(head,detail);host.appendChild(card);
- });
-}
-async function runMtfAnalysis(){
- if(mtfRunning)return;
- const symbolAtStart=selectedSymbol;
- const picker=$("mtfTimeframes");
- const frames=[...picker.selectedOptions].map(x=>x.value);
- if(!frames.length){$("mtfSummary").textContent="Выбери хотя бы один таймфрейм.";return;}
- mtfRunning=true;
- const controller=new AbortController();mtfAbortController=controller;
- $("mtfRunButton").disabled=true;
- $("mtfSummary").textContent="Сравниваем закрытые свечи и проверяем свежесть котировки…";
- $("mtfResults").innerHTML="";
- try{
-  const response=await fetch("/api/mtf?"+new URLSearchParams({symbol:symbolAtStart,timeframes:frames.join(",")}),{cache:"no-store",signal:controller.signal});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error||"Мультианализ временно недоступен.");
-  if(symbolAtStart!==selectedSymbol)return;
-  renderMtfResult(data);
-  if(data.newsGuard&&["BLOCKED","UNKNOWN"].includes(data.newsGuard.status))$("mtfSummary").textContent+=" · NEWS GUARD: "+data.newsGuard.status;
-  $("mtfSummary").textContent+=" · "+(data.note||"");
- }catch(error){
-  if(error.name!=="AbortError"&&symbolAtStart===selectedSymbol)$("mtfSummary").textContent="Мультианализ не выполнен: "+error.message;
- }finally{
-  if(mtfAbortController===controller){mtfAbortController=null;mtfRunning=false;$("mtfRunButton").disabled=false;}
- }
-}
-$("mtfRunButton")?.addEventListener("click",runMtfAnalysis);
-
 $("scanButton")?.addEventListener("click",runScanner);
 $("scanStopButton")?.addEventListener("click",()=>{scannerRunning=false;$("scanMessage").textContent="Останавливаем сканирование после текущей страницы…";});
 
