@@ -270,6 +270,32 @@ class WalkForwardTests(unittest.TestCase):
         self.assertLess(result["sample_count"], 30)
 
 
+    def test_pass_requires_minimum_evidence_in_each_oos_fold(self):
+        rows = self.make_rows(1000)
+        first_fold_end = 1_700_000_000 + 720 * 60
+
+        def regime_dependent(prefix):
+            if prefix[-1]["time"] < first_fold_end:
+                return {"signal": "WAIT", "quality_score": 0, "available_factors": 50}
+            return {"signal": "BUY", "quality_score": 99, "available_factors": 50}
+
+        result = walk_forward_validate(rows, regime_dependent, timeframe="1m")
+        self.assertGreaterEqual(result["resolved_trades"], 30)
+        self.assertFalse(result["fold_stability"])
+        self.assertEqual(result["status"], "WEAK")
+
+    def test_consistent_results_pass_all_fold_stability_gates(self):
+        rows = self.make_rows(1000)
+
+        def consistent_buy(prefix):
+            return {"signal": "BUY", "quality_score": 99, "available_factors": 50}
+
+        result = walk_forward_validate(rows, consistent_buy, timeframe="1m")
+        self.assertEqual(result["status"], "PASS")
+        self.assertTrue(result["fold_stability"])
+        self.assertTrue(all(fold["resolved_trades"] >= 5 for fold in result["folds"]))
+        self.assertTrue(all(fold["win_rate"] >= 70 for fold in result["folds"]))
+
     def test_payout_metrics_report_break_even_and_expected_return(self):
         from signal_accuracy import attach_payout_metrics
 
