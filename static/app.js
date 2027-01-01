@@ -1050,7 +1050,7 @@ async function runScanner(){
    const rule=modeRules[mode]||modeRules.scalping;
    const intervalMatch=String(interval).match(/^(\\d+)(s|m|h)$/);
    const intervalSeconds=intervalMatch?Number(intervalMatch[1])*({s:1,m:60,h:3600}[intervalMatch[2]]):60;
-   const finite=(value)=>Number.isFinite(Number(value))?Number(value):null;
+   const finite=(value)=>value===null||value===undefined||value===""?null:(Number.isFinite(Number(value))?Number(value):null);
    const eligible=scannerRows.filter(x=>{
     const strength=finite(x.strength),factors=finite(x.available_factors);
     const quoteAge=finite(x.quote_age_seconds),candleAge=finite(x.candle_age_seconds);
