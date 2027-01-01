@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Read-only full-catalog Pocket Option market coverage audit.
+"""Read-only full-catalog audit of live quote and shallow candle-buffer coverage.
 
-Checks every broker catalogue symbol on all supported timeframes. Symbol
-groups run with bounded concurrency; each symbol is checked sequentially so
-the service is not flooded with an unbounded burst of requests.
+The market_probe endpoint deliberately uses deep=False: HISTORY_GAP means the
+currently available live tick buffer lacks 50 fresh closed candles. It does
+not prove that broker deep-history backfill is unavailable. Each symbol is
+checked sequentially to protect the free single-instance service.
 """
 import json
 import os
@@ -110,7 +111,9 @@ def main():
     total = len(unique) * len(INTERVALS)
     report = {
         "audit_version": "1.2",
-        "scope": "Every symbol in the live Pocket Option catalogue × all 18 supported timeframes",
+        "scope": "Every symbol in the live Pocket Option catalogue × all 18 supported timeframes; shallow live-buffer probe",
+        "history_probe_mode": "shallow live tick buffer (market_probe calls get_candles deep=False)",
+        "history_gap_definition": "Fewer than 50 fresh closed candles in the current shallow buffer; not a deep-history availability verdict",
         "mode": "read-only; no orders placed; single-worker low-load audit with transient retries",
         "base_url": BASE_URL,
         "started_at": started,
