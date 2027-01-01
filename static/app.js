@@ -1064,11 +1064,23 @@ function assetMatchesCategory(x){
 }
 function setAssetFilter(kind,value){
  if(kind==="market")selectedMarket=value;else selectedCategory=value;
- document.querySelectorAll(kind==="market"?".asset-filter":".asset-category").forEach(b=>b.classList.toggle("active",b.dataset[kind==="market"?"market":"category"]===value));
+ const selector=kind==="market"?".asset-filter":".asset-category";
+ const key=kind==="market"?"market":"category";
+ document.querySelectorAll(selector).forEach(button=>{
+  const active=button.dataset[key]===value;
+  button.classList.toggle("active",active);
+  button.setAttribute("aria-pressed",String(active));
+ });
  renderAssets();
 }
-document.querySelectorAll(".asset-filter").forEach(b=>b.addEventListener("click",()=>setAssetFilter("market",b.dataset.market)));
-document.querySelectorAll(".asset-category").forEach(b=>b.addEventListener("click",()=>setAssetFilter("category",b.dataset.category)));
+document.querySelectorAll(".asset-filter").forEach(b=>{
+ b.setAttribute("aria-pressed",String(b.classList.contains("active")));
+ b.addEventListener("click",()=>setAssetFilter("market",b.dataset.market));
+});
+document.querySelectorAll(".asset-category").forEach(b=>{
+ b.setAttribute("aria-pressed",String(b.classList.contains("active")));
+ b.addEventListener("click",()=>setAssetFilter("category",b.dataset.category));
+});
 const originalRenderAssets=renderAssets;
 function assetBadge(x){
  const type=String(x.assetType||"").toUpperCase();
