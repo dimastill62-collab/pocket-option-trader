@@ -681,6 +681,10 @@ function renderSignal(d){
  $("assetSymbol").textContent=selectedSymbol+" · "+(asset?.assetType||"FOREX");
  $("ticketPayout").textContent=d.payout!=null?String(d.payout)+"%":"Не получена";
  $("ticketSession").textContent="Feed only · режим аккаунта не подтверждён";
+ const signalAssetContext=$("signalAssetContext"),signalTimeframeContext=$("signalTimeframeContext"),signalPriceContext=$("signalPriceContext");
+ if(signalAssetContext)signalAssetContext.textContent=selectedSymbol;
+ if(signalTimeframeContext)signalTimeframeContext.textContent=$("interval")?.selectedOptions?.[0]?.textContent?.trim()||$("interval")?.value||"—";
+ if(signalPriceContext)signalPriceContext.textContent=fmt(d.price);
  $("lastPrice").textContent=fmt(d.price);
  $("priceChange").textContent="POCKET OPTION QUOTE";
  $("sourceLabel").textContent="POCKET OPTION WEBSOCKET";
@@ -709,6 +713,7 @@ async function loadDashboard(){
  resetValidation();
  setConnection(true,"Проверяем свежую котировку выбранного актива","checking");
  $("lastPrice").textContent="—";$("confidence").textContent="—";$("confidenceBar").style.width="0%";
+ ["signalAssetContext","signalTimeframeContext","signalPriceContext"].forEach(id=>{const node=$(id);if(node)node.textContent="—";});
  ["metricTrend","metricRsi","metricAtr","metricVolatility","metricMacd","metricAdx","metricCci","metricCandles","metricCandleTime"].forEach(id=>$(id).textContent="—");
  renderSignalOutcomes(null);
  $("signalOrb").className="signal-orb wait";$("signalWord").textContent="ПОИСК СИГНАЛА";
