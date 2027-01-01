@@ -30,99 +30,73 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
 )
-_AUTH_USERS = {}
-_AUTH_LOCK = threading.Lock()
-_AUTH_ATTEMPTS = {}
-_AUTH_EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,63}$")
-_AUTH_PBKDF2_ROUNDS = 310000
+# Single-owner shared-password gate. Only the PBKDF2 hash and signing key live in Render secrets.
+_ACCESS_ATTEMPTS = {}
+_ACCESS_LOCK = threading.Lock()
+_ACCESS_PBKDF2_ROUNDS = 310000
 
 
-def _auth_password_hash(password, salt=None):
-    salt = salt or secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _AUTH_PBKDF2_ROUNDS)
-    return salt.hex(), digest.hex()
-
-
-def _auth_rate_limited(key):
+def _access_rate_limited(key):
     now = time.time()
-    with _AUTH_LOCK:
-        recent = [stamp for stamp in _AUTH_ATTEMPTS.get(key, []) if now - stamp < 900]
+    with _ACCESS_LOCK:
+        recent = [stamp for stamp in _ACCESS_ATTEMPTS.get(key, []) if now - stamp < 900]
         if len(recent) >= 10:
-            _AUTH_ATTEMPTS[key] = recent
+            _ACCESS_ATTEMPTS[key] = recent
             return True
         recent.append(now)
-        _AUTH_ATTEMPTS[key] = recent
+        _ACCESS_ATTEMPTS[key] = recent
         return False
 
 
-@app.get("/api/auth/me")
-def auth_me():
-    email = session.get("user_email")
-    with _AUTH_LOCK:
-        exists = bool(email and email in _AUTH_USERS)
-    if not exists:
-        session.pop("user_email", None)
-        return jsonify({"authenticated": False})
-    return jsonify({"authenticated": True, "email": email})
-
-
-@app.post("/api/auth/register")
-def auth_register():
-    data = request.get_json(silent=True) or {}
-    email = str(data.get("email") or "").strip().lower()
-    password = str(data.get("password") or "")
-    remote = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
-    if _auth_rate_limited("register:" + remote) or _auth_rate_limited("register-email:" + email):
-        return jsonify({"error": "Слишком много попыток. Подожди 15 минут."}), 429
-    if not _AUTH_EMAIL_RE.fullmatch(email):
-        return jsonify({"error": "Укажи корректный адрес электронной почты."}), 400
-    if len(password) < 10 or len(password) > 128:
-        return jsonify({"error": "Пароль должен содержать от 10 до 128 символов."}), 400
-    salt, digest = _auth_password_hash(password)
-    with _AUTH_LOCK:
-        if email in _AUTH_USERS:
-            return jsonify({"error": "Аккаунт с этой почтой уже существует."}), 409
-        _AUTH_USERS[email] = {"salt": salt, "password_hash": digest, "created_at": time.time()}
-    session.clear()
-    session["user_email"] = email
-    session.permanent = True
-    return jsonify({"authenticated": True, "email": email, "emailVerified": False}), 201
-
-
-@app.post("/api/auth/login")
-def auth_login():
-    data = request.get_json(silent=True) or {}
-    email = str(data.get("email") or "").strip().lower()
-    password = str(data.get("password") or "")
-    remote = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
-    if _auth_rate_limited("login:" + remote) or _auth_rate_limited("login-email:" + email):
-        return jsonify({"error": "Слишком много попыток. Подожди 15 минут."}), 429
-    if len(password) > 128:
-        return jsonify({"error": "Пароль не должен превышать 128 символов."}), 400
-    with _AUTH_LOCK:
-        record = _AUTH_USERS.get(email)
-    if not record:
-        _auth_password_hash(password[:128] or "invalid-password")
-        return jsonify({"error": "Неверная почта или пароль."}), 401
+def _verify_site_password(password):
+    encoded = os.environ.get("SITE_ACCESS_PASSWORD_HASH", "")
     try:
-        salt = bytes.fromhex(record["salt"])
-        expected = bytes.fromhex(record["password_hash"])
-        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _AUTH_PBKDF2_ROUNDS)
-    except (ValueError, TypeError):
-        return jsonify({"error": "Неверная почта или пароль."}), 401
-    if not hmac.compare_digest(actual, expected):
-        return jsonify({"error": "Неверная почта или пароль."}), 401
-    session.clear()
-    session["user_email"] = email
-    session.permanent = True
-    return jsonify({"authenticated": True, "email": email, "emailVerified": False})
+        algorithm, rounds_text, salt_hex, digest_hex = encoded.split("$", 3)
+        rounds = int(rounds_text)
+        if algorithm != "pbkdf2_sha256" or rounds < 100000 or rounds > 1000000:
+            return False
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(digest_hex)
+        if len(salt) < 16 or len(expected) != 32:
+            return False
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, rounds)
+        return hmac.compare_digest(actual, expected)
+    except (ValueError, TypeError, UnicodeError):
+        return False
 
 
-@app.post("/api/auth/logout")
-def auth_logout():
+@app.before_request
+def require_site_access():
+    # Keep the hosting health check and the standalone access screen reachable.
+    if request.path == "/healthz" or request.path == "/access" or request.path.startswith("/static/"):
+        return None
+    if session.get("site_access_granted") is True:
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Требуется пароль доступа.", "authenticated": False}), 401
+    return app.make_response(redirect("/access"))
+
+
+@app.route("/access", methods=["GET", "POST"])
+def site_access():
+    if request.method == "POST":
+        password = str(request.form.get("password") or "")
+        remote = request.remote_addr or "unknown"
+        if _access_rate_limited("access:" + remote):
+            return render_template("access.html", error="Слишком много попыток. Попробуйте через 15 минут."), 429
+        if _verify_site_password(password):
+            session.clear()
+            session["site_access_granted"] = True
+            session.permanent = True
+            return redirect("/")
+        return render_template("access.html", error="Неверный пароль. Попробуйте ещё раз."), 401
+    return render_template("access.html", error=None)
+
+
+@app.post("/api/access/logout")
+def site_access_logout():
     session.clear()
     return jsonify({"authenticated": False})
-
 
 
 _DISK_GUARD_LOCK = threading.Lock()
