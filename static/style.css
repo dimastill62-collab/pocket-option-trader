@@ -2278,3 +2278,7 @@ body{background:#050505!important;color:#f0f2f5!important}
 
 /* Accessible keyboard focus for chart navigation. */
 #priceChart:focus-visible{outline:2px solid var(--accent,#35d0a0);outline-offset:3px;border-radius:6px}
+
+/* Keyboard navigation for the asset directory. */
+.asset-row.reference-asset-row[role="button"]:focus-visible{outline:2px solid #8fc9ff!important;outline-offset:-2px;position:relative;z-index:1}
+.asset-row.reference-asset-row[role="button"]{cursor:pointer}
