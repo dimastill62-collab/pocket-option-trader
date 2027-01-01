@@ -1225,7 +1225,10 @@ document.querySelectorAll(".assistant-bot[data-bot]").forEach(button=>button.add
 function addVisionChatMessage(role,message){
  const log=$("visionChatLog");if(!log)return;
  const item=document.createElement("div");item.className="chat-message "+role;item.textContent=message;
- log.appendChild(item);log.scrollTop=log.scrollHeight;
+ log.appendChild(item);
+ // Keep the in-page conversation bounded so a long session cannot grow the DOM indefinitely.
+ while(log.children.length>41)log.removeChild(log.firstElementChild);
+ log.scrollTop=log.scrollHeight;
 }
 function answerVisionQuestion(question){
  const q=question.toLowerCase(),s=currentMarketSnapshot();
