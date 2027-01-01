@@ -123,8 +123,13 @@ document.querySelectorAll(".asset-category").forEach(button=>{
   renderAssets();
  });
 });
+function resetMtfForAsset(){
+ const summary=$("mtfSummary"),host=$("mtfResults");
+ if(summary)summary.textContent="Выбери таймфреймы и запусти мультианализ для текущего актива.";
+ if(host)host.innerHTML="";
+}
 function selectAsset(symbol){
- selectedSymbol=symbol;renderAssets();loadDashboard();
+ selectedSymbol=symbol;resetMtfForAsset();renderAssets();loadDashboard();
 }
 async function loadMarkets(refresh=false){
  $("assetCount").textContent="…";$("assetList").innerHTML='<div class="list-placeholder">Подключение к брокеру…</div>';
@@ -1063,6 +1068,7 @@ function renderMtfResult(data){
 }
 async function runMtfAnalysis(){
  if(mtfRunning)return;
+ const symbolAtStart=selectedSymbol;
  const picker=$("mtfTimeframes");
  const frames=[...picker.selectedOptions].map(x=>x.value);
  if(!frames.length){$("mtfSummary").textContent="Выбери хотя бы один таймфрейм.";return;}
@@ -1073,6 +1079,7 @@ async function runMtfAnalysis(){
   const response=await fetch("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:frames.join(",")}),{cache:"no-store"});
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||"Мультианализ временно недоступен.");
+  if(symbolAtStart!==selectedSymbol)return;
   renderMtfResult(data);
   if(data.newsGuard&&["BLOCKED","UNKNOWN"].includes(data.newsGuard.status))$("mtfSummary").textContent+=" · NEWS GUARD: "+data.newsGuard.status;
   $("mtfSummary").textContent+=" · "+(data.note||"");
