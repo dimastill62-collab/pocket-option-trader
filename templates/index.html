@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=59">
+  <link rel="stylesheet" href="/static/style.css?v=60">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -203,12 +203,12 @@
             <div class="news-guard-status" id="newsGuardStatus" role="status" aria-live="polite"><b>NEWS GUARD · ПРОВЕРКА</b><span>Ожидаем свежие данные календаря.</span><small>Пауза ±5 минут · Forex · <a href="https://showmytrades.com/tools/economic-calendar" target="_blank" rel="noopener noreferrer">источник календаря</a></small></div>
           </div>
           <div class="ticket-panel panel">
-            <div class="panel-title"><span>ПАРАМЕТРЫ СДЕЛКИ</span><span class="signal-state">READ ONLY</span></div>
+            <div class="panel-title"><span>ПАРАМЕТРЫ АНАЛИЗА</span><span class="signal-state">READ ONLY</span></div>
             
             <div class="ticket-field"><label>ВЫПЛАТА БРОКЕРА</label><b id="ticketPayout">Не получена</b></div>
             <div class="sniper-entry-box wait" id="sniperEntryBox"><div><span id="sniperEntryAction">ТОЧКА ВХОДА</span><small id="sniperEntryHint">Ожидание подтверждённого сигнала</small><small id="sniperEntryPrice">Цена входа: —</small></div><strong id="sniperEntryTimer">—</strong></div>
             <div class="ticket-field"><label>ТИП СЕССИИ</label><b id="ticketSession">Не подтверждён</b></div>
-            <div class="ticket-lock"><span>⌑</span><div><b>Исполнение отключено</b><small>Панель показывает параметры анализа. Никакие реальные или демо-сделки не отправляются.</small></div></div>
+            <div class="ticket-lock"><span>⌑</span><div><b>Только аналитика</b><small>Платформа не открывает реальные или демо-сделки и не запрашивает сумму сделки.</small></div></div>
           </div>
 <div class="panel market-metrics-panel">
             <div class="panel-title"><span>АНАЛИЗ РЫНКА</span><span class="signal-state">DATA ONLY</span></div>
@@ -261,7 +261,27 @@
           <div class="data-table-wrap"><table class="vision-table"><thead><tr><th>АКТИВ</th><th>ЦЕНА PO</th><th>НАПРАВЛЕНИЕ</th><th>СИЛА</th><th>BUY / SELL</th><th>ПРИЧИНА / СТАТУС</th></tr></thead><tbody id="scanRows"><tr><td colspan="6">Сканер ещё не запускался</td></tr></tbody></table></div>
         </section>
       </section>
-      <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
+
+      <section class="assistant-workspace">
+        <section class="panel assistant-panel" id="aiBotsPanel">
+          <div class="section-head"><div><div class="eyebrow">SPECIALIST WORKFLOWS · ONE INTERNAL ENGINE</div><h2>AI-помощники</h2></div><span class="count-pill">ЛОКАЛЬНЫЙ АНАЛИЗ</span></div>
+          <p class="assistant-intro">Быстрые специализированные разборы текущего рынка. Все помощники используют один и тот же внутренний движок и реальные данные Pocket Option — без внешних ИИ-моделей.</p>
+          <div class="assistant-bots">
+            <button type="button" class="assistant-bot" data-bot="trend"><span class="assistant-bot-icon">↗</span><b>Тренд-аналитик</b><small>Направление, EMA и сила движения</small><em>ОТКРЫТЬ РАЗБОР</em></button>
+            <button type="button" class="assistant-bot" data-bot="risk"><span class="assistant-bot-icon">◇</span><b>Контроль риска</b><small>Свежесть данных, новости и волатильность</small><em>ПРОВЕРИТЬ УСЛОВИЯ</em></button>
+            <button type="button" class="assistant-bot" data-bot="signal"><span class="assistant-bot-icon">◎</span><b>Объяснение сигнала</b><small>Факторы, подтверждения и причины WAIT</small><em>ПОКАЗАТЬ ПРИЧИНЫ</em></button>
+            <button type="button" class="assistant-bot" data-bot="multi"><span class="assistant-bot-icon">▦</span><b>Мультианализ</b><small>Сканирование выбранной категории активов</small><em>ПЕРЕЙТИ К СКАНЕРУ</em></button>
+          </div>
+          <div class="assistant-output" id="assistantBotOutput" aria-live="polite">Выбери помощника — он разберёт доступные данные текущего актива.</div>
+        </section>
+        <section class="panel assistant-panel vision-chat-panel" id="visionChatPanel">
+          <div class="section-head"><div><div class="eyebrow">VISION CHAT · MARKET Q&amp;A</div><h2>Чат по рынку</h2></div><span class="count-pill">DATA-GROUNDED</span></div>
+          <div class="vision-chat-log" id="visionChatLog" aria-live="polite"><div class="chat-message assistant">Задай вопрос о текущем активе, сигнале, тренде, новостном фильтре или качестве данных. Я отвечаю только по доступным данным терминала.</div></div>
+          <form class="vision-chat-form" id="visionChatForm"><input id="visionChatInput" type="text" maxlength="240" autocomplete="off" placeholder="Например: почему сейчас WAIT?" aria-label="Вопрос о рынке"><button type="submit">ОТПРАВИТЬ ↗</button></form>
+          <p class="assistant-footnote">Это встроенный справочный интерфейс к данным терминала, а не внешний чат-бот. При отсутствии данных ответит, что данных недостаточно.</p>
+        </section>
+      </section>
+      <footer><span>© 2027 POCKET OPTION AI</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
   <script src="/static/app.js?v=61"></script>
