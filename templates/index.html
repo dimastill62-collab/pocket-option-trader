@@ -167,6 +167,11 @@
             <div class="price-meta"><small>DATA SOURCE</small><b id="sourceLabel">POCKET OPTION WEBSOCKET</b></div>
             <div class="price-meta"><small>LAST UPDATE</small><b id="updatedAt">Waiting for feed</b></div>
           </div>
+          <div class="chart-live-stats" aria-label="Параметры видимой области графика">
+            <div><small>СВЕЧЕЙ НА ЭКРАНЕ</small><b id="chartVisibleCount">—</b></div>
+            <div><small>ДИАПАЗОН HIGH / LOW</small><b id="chartVisibleRange">—</b></div>
+            <div><small>ПОСЛЕДНЯЯ СВЕЧА</small><b id="chartLastCandle">—</b></div>
+          </div>
           <div class="chart-wrap">
             <div class="chart-ylabels"><span id="yTop">—</span><span id="yMid">—</span><span id="yLow">—</span></div>
             <canvas id="priceChart" aria-label="График реальных свечей Pocket Option"></canvas><div class="chart-crosshair" id="chartCrosshair" hidden></div><div class="chart-tooltip" id="chartTooltip" hidden></div>
