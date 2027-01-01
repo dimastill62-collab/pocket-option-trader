@@ -2274,3 +2274,7 @@ body{background:#050505!important;color:#f0f2f5!important}
 .chart-reset-view{border:1px solid rgba(83,220,168,.32);background:rgba(35,119,91,.12);color:#72dfb4;border-radius:5px;padding:5px 8px;font:8px var(--mono);letter-spacing:.04em;cursor:pointer;white-space:nowrap}
 .chart-reset-view:hover,.chart-reset-view:focus-visible{background:rgba(35,119,91,.25);border-color:#53dca8;outline:none}
 @media(max-width:680px){.chart-reset-view{font-size:7px;padding:5px 6px}}
+
+
+/* Accessible keyboard focus for chart navigation. */
+#priceChart:focus-visible{outline:2px solid var(--accent,#35d0a0);outline-offset:3px;border-radius:6px}
