@@ -1034,6 +1034,53 @@ async function runScanner(){
  }catch(e){$("scanMessage").textContent="Сканер остановлен из-за ошибки: "+e.message;}
  finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
 }
+
+/* Multi-timeframe confirmation for the currently selected broker asset. */
+let mtfRunning=false;
+const mtfNames={BUY:"ВВЕРХ",SELL:"ВНИЗ",WAIT:"ОЖИДАНИЕ"};
+function renderMtfResult(data){
+ const host=$("mtfResults"), summary=$("mtfSummary");
+ if(!host||!summary)return;
+ host.innerHTML="";
+ const ready=(data.results||[]).filter(x=>x.status==="ready");
+ const buy=ready.filter(x=>x.signal==="BUY").length;
+ const sell=ready.filter(x=>x.signal==="SELL").length;
+ const wait=ready.filter(x=>x.signal==="WAIT").length;
+ const total=(data.results||[]).length;
+ const agreement=ready.length?Math.round(Math.max(buy,sell)/ready.length*100):0;
+ const overall=data.signal||"WAIT";
+ summary.textContent="АКТИВ: "+(data.symbol||selectedSymbol)+" · ИТОГ: "+(mtfNames[overall]||"ОЖИДАНИЕ")+" · СОВПАДЕНИЕ: "+(data.complete?agreement+"%":"НЕТ ПОЛНОГО НАБОРА")+" · BUY "+buy+" / SELL "+sell+" / WAIT "+wait+" · свежая котировка "+Number(data.quoteAgeSeconds||0).toFixed(1)+"с";
+ (data.results||[]).forEach(x=>{
+  const card=document.createElement("article");card.className="mtf-card";
+  const head=document.createElement("div");head.className="mtf-card-head";
+  const tf=document.createElement("b");tf.textContent=x.timeframe;
+  const direction=document.createElement("strong");direction.className=signalClass(x.signal);direction.textContent=mtfNames[x.signal]||"НЕТ ДАННЫХ";
+  head.append(tf,direction);
+  const detail=document.createElement("div");detail.className="mtf-card-detail";
+  detail.textContent=x.status==="ready"?"Сила "+Number(x.strength||0)+"/100 · BUY/SELL "+Number(x.buyVotes||0)+"/"+Number(x.sellVotes||0)+" · RSI "+(x.rsi==null?"—":Number(x.rsi).toFixed(1))+" · ADX "+(x.adx==null?"—":Number(x.adx).toFixed(1))+" · закрытых свечей "+x.closedCandles:"Нет подтверждённых данных: "+(x.error||"недостаточно истории");
+  card.append(head,detail);host.appendChild(card);
+ });
+}
+async function runMtfAnalysis(){
+ if(mtfRunning)return;
+ const picker=$("mtfTimeframes");
+ const frames=[...picker.selectedOptions].map(x=>x.value);
+ if(!frames.length){$("mtfSummary").textContent="Выбери хотя бы один таймфрейм.";return;}
+ mtfRunning=true;$("mtfRunButton").disabled=true;
+ $("mtfSummary").textContent="Сравниваем закрытые свечи и проверяем свежесть котировки…";
+ $("mtfResults").innerHTML="";
+ try{
+  const response=await fetch("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:frames.join(",")}),{cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Мультианализ временно недоступен.");
+  renderMtfResult(data);
+  if(data.newsGuard&&["BLOCKED","UNKNOWN"].includes(data.newsGuard.status))$("mtfSummary").textContent+=" · NEWS GUARD: "+data.newsGuard.status;
+  $("mtfSummary").textContent+=" · "+(data.note||"");
+ }catch(error){$("mtfSummary").textContent="Мультианализ не выполнен: "+error.message;}
+ finally{mtfRunning=false;$("mtfRunButton").disabled=false;}
+}
+$("mtfRunButton")?.addEventListener("click",runMtfAnalysis);
+
 $("scanButton")?.addEventListener("click",runScanner);
 $("scanStopButton")?.addEventListener("click",()=>{scannerRunning=false;$("scanMessage").textContent="Останавливаем сканирование после текущей страницы…";});
 
