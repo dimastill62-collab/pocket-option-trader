@@ -123,16 +123,9 @@ document.querySelectorAll(".asset-category").forEach(button=>{
   renderAssets();
  });
 });
-function resetMtfForAsset(){
- if(mtfAbortController){mtfAbortController.abort();mtfAbortController=null;}
- mtfRunning=false;
- const button=$("mtfRunButton"),summary=$("mtfSummary"),host=$("mtfResults");
- if(button)button.disabled=false;
- if(summary)summary.textContent="Выбери таймфреймы и запусти мультианализ для текущего актива.";
- if(host)host.innerHTML="";
-}
+
 function selectAsset(symbol){
- selectedSymbol=symbol;resetMtfForAsset();renderAssets();loadDashboard();
+ selectedSymbol=symbol;renderAssets();loadDashboard();
 }
 async function loadMarkets(refresh=false){
  $("assetCount").textContent="…";$("assetList").innerHTML='<div class="list-placeholder">Подключение к брокеру…</div>';
@@ -922,6 +915,7 @@ loadMarkets();
 const MODE_COPY={
  scalping:"Скальпинг: быстрый анализ от 3 секунд. Минимальный фильтр качества 50/100 и 20 доступных факторов.",
  trend:"Тренд: поиск устойчивого направления от 3 секунд. Требуется качество 65/100 и минимум 30 доступных факторов.",
+ pro:"PRO: усиленный фильтр тренда и подтверждений. Требуется качество 75/100, минимум 35 доступных факторов и ADX от 20; иначе WAIT.",
  safe:"Безопасный: консервативный фильтр на любом интервале от 3 секунд. Требуется качество 85/100 и минимум 40 факторов; иначе WAIT. Безрисковой торговли не существует.",
  sniper:"Снайпер: точечный анализ от 3 секунд. Требуется качество 92/100 и минимум 40 доступных факторов; иначе WAIT."
 };
