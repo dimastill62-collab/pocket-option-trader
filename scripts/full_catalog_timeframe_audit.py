@@ -5,7 +5,7 @@ The market_probe endpoint checks 50 fresh closed candles. Sub-minute intervals
 use the current tick buffer (deep=False); minute-and-higher intervals use the
 broker history path (deep=True inside get_candles). HISTORY_GAP means the probe
 could not establish 50 fresh closed candles, not that the broker has no data.
-Each symbol is checked sequentially to protect the free single-instance service.
+Each symbol is checked sequentially, and the full catalogue is audited with one worker. Concurrent symbol switches can race the broker's single chart stream and produce false NO_FRESH_QUOTE results.
 """
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -23,7 +23,7 @@ INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15
 TIMEOUT = 20
 PACE_SECONDS = 0.25
 RETRIES = 2
-MAX_WORKERS = 2  # bounded concurrency; keep below the free Render request-thread limit
+MAX_WORKERS = 1  # Pocket Option exposes one chart stream; concurrent symbols race changeSymbol and create false 503s
 REPORT_PATH = Path("artifacts/pocket_option_full_catalog_audit.json")
 
 
