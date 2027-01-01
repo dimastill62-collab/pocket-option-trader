@@ -2463,3 +2463,27 @@ footer{padding:20px 2px!important;color:#6f7d89!important;font:8px var(--mono)!i
  .reference-expiries{grid-template-columns:repeat(4,minmax(0,1fr))!important}
  .market-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+
+/* Specialist assistants and market chat */
+.assistant-workspace{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin-top:14px;align-items:stretch}
+.assistant-panel{padding:16px;min-width:0}
+.assistant-intro{margin:0 0 13px;color:#8e9ba7;font-size:10px;line-height:1.6}
+.assistant-bots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.assistant-bot{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:132px;padding:12px;border:1px solid #25313c;border-radius:9px;background:#0b1117;color:#e3ebf0;text-align:left;cursor:pointer;transition:border-color .18s,transform .18s}
+.assistant-bot:hover{border-color:#3a8b65;transform:translateY(-2px)}
+.assistant-bot-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#14271e;color:#6bdfaa;font-size:15px}
+.assistant-bot b{font-size:10px}
+.assistant-bot small{font-size:8px;line-height:1.5;color:#8795a1}
+.assistant-bot em{margin-top:auto;color:#6ad7a5;font:8px var(--mono);font-style:normal;letter-spacing:.5px}
+.assistant-output{margin-top:10px;min-height:70px;padding:11px;border:1px solid #25313c;border-radius:8px;background:#080e13;color:#b9c6cf;font:9px/1.7 var(--mono);white-space:pre-wrap}
+.vision-chat-log{display:flex;flex-direction:column;gap:8px;height:280px;overflow:auto;padding:10px;border:1px solid #25313c;border-radius:9px;background:#080e13}
+.chat-message{max-width:95%;padding:10px;border-radius:9px;font-size:9px;line-height:1.6;white-space:pre-wrap}
+.chat-message.assistant{align-self:flex-start;border:1px solid #243b31;background:#102019;color:#c4e6d5}
+.chat-message.user{align-self:flex-end;border:1px solid #2b3c4b;background:#121d28;color:#d9e6ef}
+.vision-chat-form{display:flex;gap:7px;margin-top:9px}
+.vision-chat-form input{flex:1;min-width:0;padding:11px;border:1px solid #293844;border-radius:8px;background:#0a1117;color:#edf3f7;font-size:10px}
+.vision-chat-form button{padding:0 12px;border:1px solid #34845f;border-radius:8px;background:#176c4c;color:#f0fff8;font:9px var(--mono);cursor:pointer}
+.assistant-footnote{margin:9px 0 0;color:#788793;font-size:8px;line-height:1.5}
+@media(max-width:850px){.assistant-workspace{grid-template-columns:1fr}}
+@media(max-width:480px){.assistant-bots{grid-template-columns:1fr 1fr}.assistant-bot{min-height:145px;padding:9px}.vision-chat-form{flex-direction:column}.vision-chat-form button{padding:11px}}
