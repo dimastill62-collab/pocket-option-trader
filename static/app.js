@@ -1066,7 +1066,7 @@ function renderMtfResult(data){
   const direction=document.createElement("strong");direction.className=signalClass(x.signal);direction.textContent=mtfNames[x.signal]||"НЕТ ДАННЫХ";
   head.append(tf,direction);
   const detail=document.createElement("div");detail.className="mtf-card-detail";
-  detail.textContent=x.status==="ready"?"Сила "+Number(x.strength||0)+"/100 · BUY/SELL "+Number(x.buyVotes||0)+"/"+Number(x.sellVotes||0)+" · RSI "+(x.rsi==null?"—":Number(x.rsi).toFixed(1))+" · ADX "+(x.adx==null?"—":Number(x.adx).toFixed(1))+" · закрытых свечей "+x.closedCandles:"Нет подтверждённых данных: "+(x.error||"недостаточно истории");
+  detail.textContent=x.status==="ready"?"Цена "+(x.price==null?"—":String(x.price))+" · сила "+Number(x.strength||0)+"/100 · BUY/SELL "+Number(x.buyVotes||0)+"/"+Number(x.sellVotes||0)+" · RSI "+(x.rsi==null?"—":Number(x.rsi).toFixed(1))+" · ADX "+(x.adx==null?"—":Number(x.adx).toFixed(1))+" · свечей "+x.closedCandles+" · возраст свечи "+Number(x.lastCandleAgeSeconds||0)+"с"+((Array.isArray(x.reasons)&&x.reasons.length)?" · "+x.reasons.slice(0,2).join("; "):""):"Нет подтверждённых данных: "+(x.error||"недостаточно истории");
   card.append(head,detail);host.appendChild(card);
  });
 }
