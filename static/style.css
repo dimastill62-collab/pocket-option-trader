@@ -2232,3 +2232,63 @@ body{background:#050505!important;color:#f0f2f5!important}
 /* Guarded preliminary direction: visually distinct from confirmed BUY/SELL. */
 .signal-orb.weak{border-color:#80683b;background:radial-gradient(circle,#514126,#292317 70%,#171a20);color:#f0cc83;box-shadow:0 0 28px #d5a84a20}
 .panel-title:has(+ .signal-orb.weak) .signal-state{color:#e8c77f;border-color:#66502d}
+
+
+/* Video-inspired full-screen trading workspace. Keep POCKET OPTION AI branding. */
+body{background:#050505!important}
+.sidebar{display:none!important}
+.main{margin-left:0!important;max-width:none!important;width:100%!important;padding:0 16px 24px!important}
+.black-landing,.bot-lobby,.vision-marketbar{display:none!important}
+.topbar{height:56px!important;position:sticky;top:0;z-index:20;background:#050505!important;padding:0 4px}
+.topbar .crumb{display:none!important}
+.reference-nav{display:flex!important;align-items:center;gap:6px;margin-right:auto;margin-left:20px}
+.reference-nav button{background:transparent!important;border:1px solid transparent!important;color:#9da3ad!important;border-radius:6px!important;padding:8px 12px!important;font-size:10px!important;cursor:pointer}
+.reference-nav button.active{background:#15171a!important;border-color:#292d33!important;color:#f5f6f7!important}
+.top-actions{gap:12px!important}
+.page-heading{padding:12px 0 10px!important}
+.page-heading h1{font-size:19px!important;margin:3px 0!important}
+.page-heading p,.market-counter{display:none!important}
+.market-strip{margin:0 0 8px!important;display:flex!important;gap:5px!important;overflow-x:auto!important}
+.quick-asset{background:#0b0d10!important;border:1px solid #22262c!important;border-radius:5px!important}
+.quick-asset.active{border-color:#3a9d74!important;background:#101b16!important}
+.mode-toolbar{display:none!important}
+.vision-nav{display:none!important}
+.workspace{display:grid!important;grid-template-columns:minmax(0,1fr) 330px!important;gap:8px!important;align-items:start!important}
+.workspace:not(.asset-panel-open)>.asset-panel{display:none!important}
+.workspace>.chart-panel{grid-column:1!important;grid-row:1!important;min-width:0!important;padding:12px!important}
+.workspace>.right-column{grid-column:2!important;grid-row:1!important;min-width:0!important;max-height:calc(100vh - 74px)!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:thin!important;scrollbar-color:#30343b #08090a!important}
+.workspace.asset-panel-open{grid-template-columns:270px minmax(0,1fr) 330px!important}
+.workspace.asset-panel-open>.asset-panel{display:block!important;grid-column:1!important;grid-row:1!important;max-height:calc(100vh - 80px)!important;overflow:auto!important}
+.workspace.asset-panel-open>.chart-panel{grid-column:2!important}
+.workspace.asset-panel-open>.right-column{grid-column:3!important}
+.asset-panel-toggle{display:inline-flex!important}
+.chart-wrap{height:calc(100vh - 265px)!important;min-height:390px!important;max-height:760px!important;background:#050607!important}
+.chart-panel,.panel{border-radius:7px!important}
+.panel-top{gap:10px!important;flex-wrap:wrap!important}
+.chart-tools{gap:7px!important;flex-wrap:wrap!important}
+.reference-chart-tools{display:flex!important;gap:4px!important}
+.reference-tool,.indicator-toggle{background:#101216!important;border:1px solid #25282e!important;color:#aeb5bf!important;border-radius:4px!important;padding:6px 8px!important;font-size:9px!important;cursor:pointer!important}
+.reference-tool.active,.indicator-toggle.active{background:#17231e!important;border-color:#287c59!important;color:#6ce3af!important}
+.price-strip{margin-top:9px!important;padding:8px 0!important}
+.chart-footer{font-size:8px!important}
+.reference-desk{position:relative!important}
+.reference-generate:hover,.primary-button:hover{filter:brightness(1.12)!important}
+.signal-panel,.ticket-panel,.market-metrics-panel{padding:12px!important}
+.pro-panel,.vision-tools,.method-strip{margin-top:10px!important}
+.pro-panel{display:block!important}
+@media(max-width:1100px){
+ .workspace{grid-template-columns:minmax(0,1fr) 300px!important}
+ .main{padding:0 10px 20px!important}
+ .reference-nav{margin-left:8px!important}
+ .chart-wrap{height:58vh!important}
+}
+@media(max-width:820px){
+ .topbar{height:auto!important;min-height:54px!important;flex-wrap:wrap!important;padding:8px 2px!important}
+ .reference-nav{order:3;width:100%;margin:4px 0 0!important;overflow-x:auto!important}
+ .workspace,.workspace.asset-panel-open{grid-template-columns:minmax(0,1fr)!important}
+ .workspace>.chart-panel,.workspace>.right-column,.workspace.asset-panel-open>.asset-panel,.workspace.asset-panel-open>.chart-panel,.workspace.asset-panel-open>.right-column{grid-column:1!important;grid-row:auto!important}
+ .workspace>.right-column{max-height:none!important;overflow:visible!important}
+ .chart-wrap{height:52vh!important;min-height:280px!important}
+ .workspace.asset-panel-open>.asset-panel{max-height:45vh!important}
+ .top-actions{margin-left:auto!important}
+}
