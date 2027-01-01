@@ -9,9 +9,13 @@ import app as app_module
 
 class SiteAccessTests(unittest.TestCase):
     def setUp(self):
+        app_module.app.config["ENFORCE_ACCESS_IN_TESTS"] = True
         with app_module._ACCESS_LOCK:
             app_module._ACCESS_ATTEMPTS.clear()
         self.client = app_module.app.test_client()
+
+    def tearDown(self):
+        app_module.app.config["ENFORCE_ACCESS_IN_TESTS"] = False
 
     def test_terminal_and_api_are_locked_until_password(self):
         self.assertEqual(self.client.get("/").status_code, 302)
