@@ -2487,3 +2487,6 @@ footer{padding:20px 2px!important;color:#6f7d89!important;font:8px var(--mono)!i
 .assistant-footnote{margin:9px 0 0;color:#788793;font-size:8px;line-height:1.5}
 @media(max-width:850px){.assistant-workspace{grid-template-columns:1fr}}
 @media(max-width:480px){.assistant-bots{grid-template-columns:1fr 1fr}.assistant-bot{min-height:145px;padding:9px}.vision-chat-form{flex-direction:column}.vision-chat-form button{padding:11px}}
+
+/* Make manual expiry semantics explicit in the read-only analysis desk. */
+.expiry-disclaimer{margin:7px 0 0!important;color:#81909d!important;font-size:9px!important;line-height:1.5!important}
