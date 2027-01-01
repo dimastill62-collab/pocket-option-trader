@@ -1496,8 +1496,10 @@ def market_probe_api():
 
         seconds = TIMEFRAMES[interval]
         try:
-            # The audit needs feed/history coverage, not a full signal calculation.
-            rows = get_candles(symbol, interval, 60, deep=False)
+            # Sub-minute candles are built from the live tick buffer. Minute+
+            # intervals must use the broker history path; the shallow buffer
+            # cannot establish reliable long-timeframe coverage.
+            rows = get_candles(symbol, interval, 60, deep=(seconds >= 60))
             closed = closed_candle_suffix(rows, seconds)
             history_fresh, history_age = closed_candle_history_is_fresh(closed, seconds)
             history_ready = len(closed) >= 50 and history_fresh
