@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Read-only full-catalog audit of live quote and shallow candle-buffer coverage.
+"""Read-only full-catalog audit of live quote and recent candle coverage.
 
-The market_probe endpoint deliberately uses deep=False: HISTORY_GAP means the
-currently available live tick buffer lacks 50 fresh closed candles. It does
-not prove that broker deep-history backfill is unavailable. Each symbol is
-checked sequentially to protect the free single-instance service.
+The market_probe endpoint checks 50 fresh closed candles. Sub-minute intervals
+use the current tick buffer (deep=False); minute-and-higher intervals use the
+broker history path (deep=True inside get_candles). HISTORY_GAP means the probe
+could not establish 50 fresh closed candles, not that the broker has no data.
+Each symbol is checked sequentially to protect the free single-instance service.
 """
 import json
 import os
@@ -112,8 +113,8 @@ def main():
     report = {
         "audit_version": "1.2",
         "scope": "Every symbol in the live Pocket Option catalogue × all 18 supported timeframes; shallow live-buffer probe",
-        "history_probe_mode": "shallow live tick buffer (market_probe calls get_candles deep=False)",
-        "history_gap_definition": "Fewer than 50 fresh closed candles in the current shallow buffer; not a deep-history availability verdict",
+        "history_probe_mode": "sub-minute: live tick buffer (deep=False); 1m and higher: broker history path (deep=True inside get_candles)",
+        "history_gap_definition": "Fewer than 50 fresh closed candles in the market_probe response; for sub-minute intervals this is a shallow tick-buffer result and does not rule out a deep backfill",
         "mode": "read-only; no orders placed; single-worker low-load audit with transient retries",
         "base_url": BASE_URL,
         "started_at": started,
