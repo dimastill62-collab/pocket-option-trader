@@ -124,7 +124,10 @@ document.querySelectorAll(".asset-category").forEach(button=>{
  });
 });
 function resetMtfForAsset(){
- const summary=$("mtfSummary"),host=$("mtfResults");
+ if(mtfAbortController){mtfAbortController.abort();mtfAbortController=null;}
+ mtfRunning=false;
+ const button=$("mtfRunButton"),summary=$("mtfSummary"),host=$("mtfResults");
+ if(button)button.disabled=false;
  if(summary)summary.textContent="Выбери таймфреймы и запусти мультианализ для текущего актива.";
  if(host)host.innerHTML="";
 }
@@ -1042,6 +1045,7 @@ async function runScanner(){
 
 /* Multi-timeframe confirmation for the currently selected broker asset. */
 let mtfRunning=false;
+let mtfAbortController=null;
 const mtfNames={BUY:"ВВЕРХ",SELL:"ВНИЗ",WAIT:"ОЖИДАНИЕ"};
 function renderMtfResult(data){
  const host=$("mtfResults"), summary=$("mtfSummary");
@@ -1072,19 +1076,24 @@ async function runMtfAnalysis(){
  const picker=$("mtfTimeframes");
  const frames=[...picker.selectedOptions].map(x=>x.value);
  if(!frames.length){$("mtfSummary").textContent="Выбери хотя бы один таймфрейм.";return;}
- mtfRunning=true;$("mtfRunButton").disabled=true;
+ mtfRunning=true;
+ const controller=new AbortController();mtfAbortController=controller;
+ $("mtfRunButton").disabled=true;
  $("mtfSummary").textContent="Сравниваем закрытые свечи и проверяем свежесть котировки…";
  $("mtfResults").innerHTML="";
  try{
-  const response=await fetch("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:frames.join(",")}),{cache:"no-store"});
+  const response=await fetch("/api/mtf?"+new URLSearchParams({symbol:symbolAtStart,timeframes:frames.join(",")}),{cache:"no-store",signal:controller.signal});
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||"Мультианализ временно недоступен.");
   if(symbolAtStart!==selectedSymbol)return;
   renderMtfResult(data);
   if(data.newsGuard&&["BLOCKED","UNKNOWN"].includes(data.newsGuard.status))$("mtfSummary").textContent+=" · NEWS GUARD: "+data.newsGuard.status;
   $("mtfSummary").textContent+=" · "+(data.note||"");
- }catch(error){$("mtfSummary").textContent="Мультианализ не выполнен: "+error.message;}
- finally{mtfRunning=false;$("mtfRunButton").disabled=false;}
+ }catch(error){
+  if(error.name!=="AbortError"&&symbolAtStart===selectedSymbol)$("mtfSummary").textContent="Мультианализ не выполнен: "+error.message;
+ }finally{
+  if(mtfAbortController===controller){mtfAbortController=null;mtfRunning=false;$("mtfRunButton").disabled=false;}
+ }
 }
 $("mtfRunButton")?.addEventListener("click",runMtfAnalysis);
 
