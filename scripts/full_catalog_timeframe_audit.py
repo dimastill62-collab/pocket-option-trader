@@ -8,6 +8,7 @@ could not establish 50 fresh closed candles, not that the broker has no data.
 Each symbol is checked sequentially to protect the free single-instance service.
 """
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 import time
 import urllib.error
@@ -22,6 +23,7 @@ INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15
 TIMEOUT = 20
 PACE_SECONDS = 0.25
 RETRIES = 2
+MAX_WORKERS = 2  # bounded concurrency; keep below the free Render request-thread limit
 REPORT_PATH = Path("artifacts/pocket_option_full_catalog_audit.json")
 
 
@@ -115,7 +117,7 @@ def main():
         "scope": "Every symbol in the live Pocket Option catalogue × all 18 supported timeframes; shallow live-buffer probe",
         "history_probe_mode": "sub-minute: live tick buffer (deep=False); 1m and higher: broker history path (deep=True inside get_candles)",
         "history_gap_definition": "Fewer than 50 fresh closed candles in the market_probe response; for sub-minute intervals this is a shallow tick-buffer result and does not rule out a deep backfill",
-        "mode": "read-only; no orders placed; single-worker low-load audit with transient retries",
+        "mode": "read-only; no orders placed; two-worker bounded low-load audit with transient retries",
         "base_url": BASE_URL,
         "started_at": started,
         "catalog_total": len(unique),
@@ -138,11 +140,12 @@ def main():
               " assets=" + str(len(report["asset_summary"])) + "/" + str(len(unique)) +
               " statuses=" + json.dumps(dict(counts), ensure_ascii=False), flush=True)
 
-    # The free Render service has one instance and four request threads.
-    # Run a single audit worker to avoid self-induced 502s and request timeouts.
-    for completed_assets, market in enumerate(unique, start=1):
+    # Two symbol workers overlap network waits while staying below the free
+    # Render service's four request threads. Each worker still checks one symbol
+    # sequentially, preserving per-symbol pacing and avoiding the old 6-worker overload.
+    def audit_one(market):
         try:
-            rows, summary = check_symbol(market)
+            return check_symbol(market)
         except Exception as exc:
             symbol = str(market.get("symbol") or "")
             asset_type = market.get("assetType")
@@ -157,19 +160,27 @@ def main():
                 "history_gap": 0, "no_fresh_quote": 0,
                 "errors": len(rows), "checked_timeframes": len(rows),
             }
-        report["results"].extend(rows)
-        report["asset_summary"].append(summary)
-        report["completed_checks"] += len(rows)
-        for row in rows:
-            if row["status"] == "ERROR":
-                report["errors"].append({
-                    "symbol": row["symbol"], "interval": row["interval"],
-                    "http_status": row["http_status"], "error": row.get("error"),
-                })
-        counts = Counter(x["status"] for x in rows)
-        print("ASSET " + str(completed_assets) + "/" + str(len(unique)) + " " +
-              summary["symbol"] + " " + json.dumps(dict(counts), ensure_ascii=False), flush=True)
-        checkpoint()
+            return rows, summary
+
+    completed_assets = 0
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        futures = {pool.submit(audit_one, market): market for market in unique}
+        for future in as_completed(futures):
+            rows, summary = future.result()
+            completed_assets += 1
+            report["results"].extend(rows)
+            report["asset_summary"].append(summary)
+            report["completed_checks"] += len(rows)
+            for row in rows:
+                if row["status"] == "ERROR":
+                    report["errors"].append({
+                        "symbol": row["symbol"], "interval": row["interval"],
+                        "http_status": row["http_status"], "error": row.get("error"),
+                    })
+            counts = Counter(x["status"] for x in rows)
+            print("ASSET " + str(completed_assets) + "/" + str(len(unique)) + " " +
+                  summary["symbol"] + " " + json.dumps(dict(counts), ensure_ascii=False), flush=True)
+            checkpoint()
 
     counts = Counter(x["status"] for x in report["results"])
     report["status_totals"] = dict(counts)
