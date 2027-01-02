@@ -65,6 +65,11 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn('"/api/mtf?"+new URLSearchParams', source)
         self.assertIn('const status=data.complete&&data.signal!=="WAIT"?data.signal:"WAIT";', source)
         self.assertIn('Нет подтверждённого результата — WAIT', source)
+        self.assertIn('data.quoteReady===true', source)
+        self.assertIn('quoteAge<=30', source)
+        self.assertIn('data.results.length===requested.length', source)
+        self.assertIn('data.results.every(item=>item.signal===data.signal)', source)
+        self.assertIn('Нет подтверждённой свежей котировки — BUY/SELL заблокирован.', source)
 
 if __name__ == "__main__":
     unittest.main()
