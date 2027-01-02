@@ -51,6 +51,32 @@ class FreshQuoteGateTests(unittest.TestCase):
         self.assertEqual(response.get_json()["signal"], "WAIT")
         self.assertFalse(response.get_json()["quoteReady"])
 
+    def test_subminute_stream_sends_real_history_before_fresh_quote(self):
+        class Client:
+            def ticks(self, symbol, limit=1):
+                return []
+
+        now = time.time()
+        rows = [{
+            "time": now - 12, "open": 1.08, "high": 1.081,
+            "low": 1.079, "close": 1.0805, "volume": 4
+        }]
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD", "assetType": "FOREX"}]), \
+             patch.object(app_module, "get_client", return_value=Client()), \
+             patch.object(app_module, "get_fresh_quote", return_value=None), \
+             patch.object(app_module, "get_candles", return_value=rows), \
+             patch.object(app_module.time, "sleep"):
+            response = app_module.app.test_client().get(
+                "/api/stream?symbol=EURUSD&interval=3s", buffered=False
+            )
+            try:
+                first_event = next(response.response).decode("utf-8")
+            finally:
+                response.close()
+        self.assertIn("event: chart_data", first_event)
+        self.assertIn('"liveQuoteReady": false', first_event)
+        self.assertIn('"close": 1.0805', first_event)
+
     def test_client_without_fresh_tick_api_is_not_treated_as_live(self):
         class LegacyClient:
             def ticks(self, symbol, limit=1):
