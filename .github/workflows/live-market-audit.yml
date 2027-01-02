@@ -24,7 +24,7 @@ concurrency:
 jobs:
   live-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,12 +34,12 @@ jobs:
         # The free Render instance can take over a minute to finish its deploy.
         # Avoid auditing the previous build while the new commit is still rolling out.
         run: sleep 90
-      - name: Run read-only Pocket Option audit (Forex + OTC samples × all 18 timeframes)
+      - name: Run read-only Pocket Option signal audit (representative Forex + OTC samples × all 18 timeframes)
         env:
           NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
         run: python scripts/live_market_audit.py
-      - name: Run full catalogue × all 18 timeframes audit (read-only)
-        timeout-minutes: 210
+      - name: Run every catalogue asset × all 18 timeframes audit (read-only)
+        timeout-minutes: 300
         env:
           NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
         run: python scripts/full_catalog_timeframe_audit.py
