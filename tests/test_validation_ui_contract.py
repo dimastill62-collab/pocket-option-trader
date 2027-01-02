@@ -44,6 +44,13 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertNotIn('Promise.all(selected.map', source)
         self.assertIn(r'match(/^(\d+)(s|m|h)$/)', source)
 
+    def test_scanner_error_downgrades_partial_signals_and_clears_winner(self):
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("Сканирование завершилось ошибкой до полного сравнения; сигнал не подтверждён.", source)
+        self.assertIn('СРАВНЕНИЕ НЕ ЗАВЕРШЕНО — лучший актив не выбран.', source)
+        self.assertIn('Частичные сигналы переведены в WAIT.', source)
+        self.assertIn(' · ОШИБКА', source)
+
     def test_manual_stop_downgrades_partial_scanner_signals(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("Сканирование остановлено до завершения сравнения всех активов; сигнал не подтверждён.", source)
