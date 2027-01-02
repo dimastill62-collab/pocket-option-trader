@@ -1102,7 +1102,7 @@ async function runScanner(){
    if(winner&&winnerHost){
     const title=document.createElement("strong");title.textContent="ЛУЧШИЙ АКТИВ: "+winner.name+" ("+winner.symbol+")";
     const direction=document.createElement("span");direction.className="scan-winner-direction "+signalClass(winner.signal);direction.textContent=signalLabel(winner.signal);
-    const detail=document.createElement("p");detail.textContent="Сила "+winner.strength+"/100 · цена "+Number(winner.price).toPrecision(8)+" · "+interval+" · свежая котировка "+Number(winner.quote_age_seconds||0).toFixed(1)+"с. "+(winner.reasons||[]).slice(0,2).join(" · ");
+    const detail=document.createElement("p");detail.textContent="Сила "+winner.strength+"/100 · цена "+Number(winner.price).toPrecision(8)+" · "+interval+" · свежая котировка "+Number(currentQuoteAge(winner)||0).toFixed(1)+"с. "+(winner.reasons||[]).slice(0,2).join(" · ");
     const open=document.createElement("button");open.type="button";open.className="outline-button";open.textContent="Открыть актив в терминале";open.addEventListener("click",()=>selectAsset(winner.symbol));
     winnerHost.append(title,direction,detail,open);
    }else if(winnerHost)winnerHost.textContent="ЛУЧШЕГО ПОДТВЕРЖДЁННОГО АКТИВА НЕТ — все "+scannerTotals.scanned+" проверены, но условия для BUY/SELL не выполнены.";
