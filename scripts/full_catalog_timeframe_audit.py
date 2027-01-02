@@ -23,7 +23,7 @@ from pathlib import Path
 BASE_URL = os.environ.get("NOVA_BASE_URL", "https://pocket-option-ai-l7xh.onrender.com").rstrip("/")
 INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
 TIMEOUT = 20
-SLOW_INTERVAL_TIMEOUT = 35  # 2h broker-history requests occasionally exceed the normal socket budget.
+SLOW_INTERVAL_TIMEOUT = 115  # 2h deep history can page for up to 110s inside Gunicorn's 120s worker timeout.
 PACE_SECONDS = 0.25
 RETRIES = 2
 MAX_WORKERS = 1  # Pocket Option exposes one chart stream; concurrent symbols race changeSymbol and create false 503s
