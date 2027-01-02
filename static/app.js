@@ -1105,6 +1105,39 @@ async function runScanner(){
  }catch(e){$("scanMessage").textContent="Мультианализ не завершён: "+e.message;}
  finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
 }
+function renderMtfResult(data){
+ const rows=$("mtfRows");rows.innerHTML="";
+ (Array.isArray(data.results)?data.results:[]).forEach(item=>{
+  const tr=document.createElement("tr");
+  const status=item.status==="ready"?"ГОТОВО":item.status==="invalid_history"?"ОШИБКА СВЕЧЕЙ":"НЕТ ДАННЫХ";
+  const values=[item.timeframe,signalLabel(item.signal),item.strength?String(item.strength)+"/100":"—",item.closedCandles??"—",item.error||status];
+  values.forEach((value,index)=>{const td=document.createElement("td");td.textContent=String(value);if(index===1)td.className=signalClass(item.signal);tr.appendChild(td);});
+  rows.appendChild(tr);
+ });
+ if(!data.results?.length)rows.innerHTML='<tr><td colspan="5">Нет результатов проверки</td></tr>';
+ $("mtfReady").textContent=(data.readyCount??0)+" / "+(data.requestedTimeframes?.length??0);
+ $("mtfBuy").textContent=data.buyCount??0;$("mtfSell").textContent=data.sellCount??0;$("mtfWait").textContent=data.waitCount??0;
+ const status=data.complete&&data.signal!=="WAIT"?data.signal:"WAIT";
+ $("mtfStatus").textContent=status==="BUY"?"ВСЕ ЗА BUY":status==="SELL"?"ВСЕ ЗА SELL":"НЕТ СОГЛАСИЯ";
+ $("mtfMessage").textContent=data.error||("Актив "+data.symbol+" · итог: "+status+" · котировка "+(data.quoteAgeSeconds??"—")+"с. Сила согласования не является вероятностью выигрыша.");
+}
+async function runMtf(){
+ const button=$("mtfRunButton"),select=$("mtfTimeframes");
+ const frames=Array.from(select.selectedOptions).map(option=>option.value);
+ if(!selectedSymbol){$("mtfMessage").textContent="Сначала выберите актив в терминале.";return;}
+ if(!frames.length||frames.length>8){$("mtfMessage").textContent="Выберите от одного до восьми таймфреймов.";return;}
+ button.disabled=true;$("mtfStatus").textContent="ПРОВЕРКА";$("mtfMessage").textContent="Проверяем закрытые свечи и свежесть котировки для "+selectedSymbol+"…";
+ $("mtfRows").innerHTML='<tr><td colspan="5">Получаем данные брокера…</td></tr>';
+ try{
+  const data=await scanPage("/api/mtf?"+new URLSearchParams({symbol:selectedSymbol,timeframes:frames.join(",")}));
+  renderMtfResult(data);
+ }catch(error){
+  $("mtfStatus").textContent="ОШИБКА";$("mtfMessage").textContent="Мультианализ не завершён: "+String(error.message||error);
+  $("mtfRows").innerHTML='<tr><td colspan="5">Нет подтверждённого результата — WAIT</td></tr>';
+  $("mtfReady").textContent="0 / "+frames.length;$("mtfBuy").textContent="0";$("mtfSell").textContent="0";$("mtfWait").textContent=String(frames.length);
+ }finally{button.disabled=false;}
+}
+$("mtfRunButton")?.addEventListener("click",runMtf);
 $("scanButton")?.addEventListener("click",runScanner);
 $("scanStopButton")?.addEventListener("click",()=>{scannerRunning=false;$("scanMessage").textContent="Останавливаем сканирование после текущей страницы…";});
 
