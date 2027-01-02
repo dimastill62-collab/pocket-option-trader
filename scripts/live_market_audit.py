@@ -42,6 +42,10 @@ def retryable_http_error(http_status, payload):
     """Retry transient broker/feed failures, not ordinary request validation errors."""
     if http_status in (502, 504):
         return True
+    if http_status == 503 and isinstance(payload, dict):
+        # A stale/missing tick can recover while the broker stream reconnects.
+        # Retry only this known transient state, not arbitrary service failures.
+        return payload.get("status") == "NO_FRESH_QUOTE" and payload.get("quoteReady") is False
     return http_status == 400 and isinstance(payload, dict) and not str(payload.get("error") or "").strip()
 
 
