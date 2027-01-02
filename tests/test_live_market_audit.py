@@ -202,7 +202,9 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertFalse(retryable_network_error(urllib.error.URLError("name not known")))
 
     def test_only_transient_http_errors_are_retried(self):
-        self.assertFalse(retryable_http_error(503, {"status": "NO_FRESH_QUOTE"}))
+        self.assertTrue(retryable_http_error(503, {"status": "NO_FRESH_QUOTE", "quoteReady": False}))
+        self.assertFalse(retryable_http_error(503, {"status": "ERROR", "quoteReady": False}))
+        self.assertFalse(retryable_http_error(503, {"status": "NO_FRESH_QUOTE", "quoteReady": True}))
         self.assertTrue(retryable_http_error(502, {"error": "bad gateway"}))
         self.assertTrue(retryable_http_error(504, {"error": "gateway timeout"}))
         self.assertTrue(retryable_http_error(400, {"error": ""}))
