@@ -1060,10 +1060,20 @@ async function runScanner(){
      row.strength=Number(candidate.strength);
      row.reasons=Array.isArray(candidate.reasons)?candidate.reasons.filter(reason=>typeof reason==="string").slice(0,8):[];
      if(!["LIVE","STALE","UNAVAILABLE"].includes(row.quote_status))row.quote_status="UNAVAILABLE";
+     const guard=candidate.news_guard;
+     row.news_guard=guard&&typeof guard==="object"&&!Array.isArray(guard)?{
+      status:typeof guard.status==="string"?guard.status.slice(0,40):"UNKNOWN",
+      reason:typeof guard.reason==="string"?guard.reason.slice(0,180):""
+     }:null;
      if(candidate.signal==="BUY"||candidate.signal==="SELL"){
-      const numericFields=["price","quote_timestamp","quote_age_seconds","candle_age_seconds","candles","available_factors"];
-      const malformed=numericFields.some(key=>candidate[key]!==undefined&&candidate[key]!==null&&candidate[key]!==""&&!Number.isFinite(Number(candidate[key])));
-      if(malformed){row.signal="WAIT";row.strength=0;row.reasons.push("Числовые поля ответа повреждены; сигнал переведён в WAIT.");}
+      const requiredNumericFields=["price","quote_timestamp","quote_age_seconds","candle_age_seconds","candles","available_factors"];
+      const malformed=requiredNumericFields.some(key=>candidate[key]===undefined||candidate[key]===null||candidate[key]===""||!Number.isFinite(Number(candidate[key])));
+      const price=Number(candidate.price),timestamp=Number(candidate.quote_timestamp),quoteAge=Number(candidate.quote_age_seconds),candleAge=Number(candidate.candle_age_seconds),candles=Number(candidate.candles),factors=Number(candidate.available_factors);
+      const invalidValues=price<=0||timestamp<=0||quoteAge<0||candleAge<0||candles<50||factors<0;
+      if(malformed||invalidValues||row.quote_status!=="LIVE"){
+       row.signal="WAIT";row.strength=0;
+       row.reasons.push("Не подтверждены обязательные поля или статус LIVE; сигнал переведён в WAIT.");
+      }
      }
     }
    }catch(error){
