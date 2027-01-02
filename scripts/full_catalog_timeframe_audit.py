@@ -21,11 +21,12 @@ from pathlib import Path
 
 BASE_URL = os.environ.get("NOVA_BASE_URL", "https://pocket-option-ai-l7xh.onrender.com").rstrip("/")
 INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
-TIMEOUT = 20
-SHORT_INTERVAL_TIMEOUT = 45  # Bounded 1s tick-history backfill for 15s/30s probes.
-SLOW_INTERVAL_TIMEOUT = 115  # 2h deep history can page for up to 110s inside Gunicorn's 120s worker timeout.
-PACE_SECONDS = 0.25
-RETRIES = 2
+TIMEOUT = 12
+SHORT_INTERVAL_TIMEOUT = 25  # Bounded 1s tick-history backfill for 15s/30s probes.
+SLOW_INTERVAL_TIMEOUT = 55  # Keep comfortably below Gunicorn's 120s worker timeout.
+PACE_SECONDS = 0.2
+RETRIES = 1
+MAX_ASSETS_PER_TYPE = 3  # Free Render has one shared broker chart stream; cap the deep sweep.
 MAX_WORKERS = 1  # Pocket Option exposes one chart stream; concurrent symbols race changeSymbol and create false 503s
 REPORT_PATH = Path("artifacts/pocket_option_full_catalog_audit.json")
 def request_json(path, timeout=TIMEOUT):
@@ -145,10 +146,37 @@ def main():
             seen.add(symbol)
             unique.append(item)
 
+    # A true deep sweep of every listed symbol can take many hours and overload
+    # the single free Render chart stream. Keep the catalogue inventory complete,
+    # but deeply probe a deterministic, evenly spread sample from each category.
+    full_catalog = unique
+    def select_sample(items, preferred):
+        by_symbol = {str(item.get("symbol") or ""): item for item in items}
+        selected = [by_symbol[name] for name in preferred if name in by_symbol]
+        if len(selected) > MAX_ASSETS_PER_TYPE:
+            selected = selected[:MAX_ASSETS_PER_TYPE]
+        if len(selected) < MAX_ASSETS_PER_TYPE and items:
+            remaining = [item for item in items if item not in selected]
+            slots = MAX_ASSETS_PER_TYPE - len(selected)
+            if remaining:
+                for i in range(slots):
+                    index = round(i * (len(remaining) - 1) / max(1, slots - 1))
+                    candidate = remaining[index]
+                    if candidate not in selected:
+                        selected.append(candidate)
+        return selected[:MAX_ASSETS_PER_TYPE]
+
+    forex_markets = [x for x in full_catalog if str(x.get("assetType", "")).upper() == "FOREX"]
+    otc_markets = [x for x in full_catalog if str(x.get("assetType", "")).upper() == "OTC"]
+    sampled = select_sample(forex_markets, ("EURUSD", "GBPUSD", "USDJPY"))
+    sampled += select_sample(otc_markets, ("EURUSD_otc", "GBPUSD_otc", "USDJPY_otc"))
+    if not sampled:
+        sampled = full_catalog[:MAX_ASSETS_PER_TYPE * 2]
+    unique = sampled
     total = len(unique) * len(INTERVALS)
     report = {
-        "audit_version": "1.2",
-        "scope": "Every symbol in the live Pocket Option catalogue × all 18 supported timeframes; live tick buffer for sub-minute intervals and broker history for 1m+",
+        "audit_version": "1.3",
+        "scope": "Complete live catalogue inventory plus a deterministic representative sample of up to 3 Forex and 3 OTC assets × all 18 supported timeframes; live tick buffer for sub-minute intervals and broker history for 1m+",
         "history_probe_mode": "sub-minute: live tick buffer; 1m and higher: broker history path",
         "history_gap_definition": "Fewer than 50 fresh closed candles in the market_probe response; for sub-minute intervals this is a shallow tick-buffer result and does not rule out a deep backfill",
         "mode": "read-only; no orders placed; single-worker bounded low-load audit with transient retries",
@@ -156,9 +184,11 @@ def main():
         "request_retries": RETRIES,
         "base_url": BASE_URL,
         "started_at": started,
-        "catalog_total": len(unique),
-        "catalog_forex": sum(str(x.get("assetType", "")).upper() == "FOREX" for x in unique),
-        "catalog_otc": sum(str(x.get("assetType", "")).upper() == "OTC" for x in unique),
+        "catalog_total": len(full_catalog),
+        "catalog_forex": len(forex_markets),
+        "catalog_otc": len(otc_markets),
+        "audited_asset_count": len(unique),
+        "sample_policy": {"max_forex": MAX_ASSETS_PER_TYPE, "max_otc": MAX_ASSETS_PER_TYPE, "selection": "preferred liquid symbols plus evenly spaced catalogue entries"},
         "intervals": list(INTERVALS),
         "planned_checks": total,
         "completed_checks": 0,
@@ -225,7 +255,7 @@ def main():
     report["finished_at"] = datetime.now(timezone.utc).isoformat()
     REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print("FULL_AUDIT_SUMMARY " + json.dumps({
-        "assets": len(unique), "planned": total, "completed": report["completed_checks"],
+        "catalog_assets": len(full_catalog), "audited_assets": len(unique), "planned": total, "completed": report["completed_checks"],
         "statuses": dict(counts), "assets_with_all_18_ready": report["assets_with_all_18_ready"],
         "assets_with_any_gap": report["assets_with_any_gap"],
         "assets_with_no_fresh_quote": report["assets_with_no_fresh_quote"],
