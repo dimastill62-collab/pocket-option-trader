@@ -266,7 +266,7 @@ class ValidationEndpointTests(unittest.TestCase):
         def rows_for(interval):
             seconds = app_module.TIMEFRAMES[interval]
             count = 60
-            start = int(time.time()) - count * seconds - 20
+            start = int(time.time()) - count * seconds - 2
             return [{
                 "time": start + index * seconds,
                 "open": 1.0 + index * 0.0001,
