@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Read-only live validation of Pocket Option signals on the deployed NOVA API.
 
-This audit never places orders. It checks two representative Forex and two OTC
-instruments across every supported timeframe and records all four walk-forward
-mode results returned by /api/validate.
+This audit never places orders. It validates every catalogue asset on 1m,
+then checks every supported timeframe on representative Forex and OTC assets.
+Each validation records all four walk-forward mode results.
 """
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -153,10 +153,37 @@ def choose_samples(symbols):
     return selected, len(forex), len(otc)
 
 
+def deduplicate_catalog_assets(symbols):
+    """Keep every unique broker catalogue symbol in its original order."""
+    result = []
+    seen = set()
+    for market in symbols or []:
+        if not isinstance(market, dict):
+            continue
+        symbol = str(market.get("symbol") or "").strip()
+        if symbol and symbol not in seen:
+            seen.add(symbol)
+            result.append(market)
+    return result
+
+
+def build_validation_checks(symbols, selected):
+    """Validate 1m on the full catalogue and all frames on representative samples."""
+    all_assets = deduplicate_catalog_assets(symbols)
+    checks = [(market, "1m") for market in all_assets]
+    checks.extend(
+        (market, interval)
+        for market in selected
+        for interval in INTERVALS
+        if interval != "1m"
+    )
+    return checks
+
+
 def main():
     report = {
         "audit_version": "2.8",
-        "audit_scope": "all 18 supported timeframes from 3 seconds through 5 hours on two representative Forex and two OTC samples",
+        "audit_scope": "1m signal validation on every unique catalogue asset plus all 18 timeframes on representative Forex and OTC samples",
         "validation_policy": {
             "max_historical_validation_samples": 30,
             "max_oos_validation_samples": 100,
@@ -227,7 +254,8 @@ def main():
         print("AUDIT_REPORT " + str(REPORT_PATH), flush=True)
         return 2
 
-    selected, forex_count, otc_count = choose_samples(symbols)
+    all_assets = deduplicate_catalog_assets(symbols)
+    selected, forex_count, otc_count = choose_samples(all_assets)
     report["catalog"] = {
         "http_status": status,
         "total": len(symbols),
@@ -257,17 +285,14 @@ def main():
     # (100+ requests) overloaded the free web instance and caused health check
     # timeouts. This expands validation coverage without scanning the full catalogue.
     market_probes = list(selected)
-    validation_checks = [
-        (market, interval)
-        for market in selected
-        for interval in INTERVALS
-    ]
+    validation_checks = build_validation_checks(all_assets, selected)
     total = len(market_probes) + len(market_probes) + len(validation_checks)
     report["coverage_plan"] = {
-        "representative_forex_otc_live_probe": "1m /api/market_probe for two Forex and two OTC samples; full catalogue counts recorded separately",
-        "validation_scope": "all 18 supported timeframes from 3s through 5h; every mode is evaluated on two Forex and two OTC assets",
-        "excluded_catalog_assets": len(symbols) - len(market_probes),
-        "representative_assets_short_timeframes": [x.get("symbol") for x in selected],
+        "representative_forex_otc_live_probe": "1m /api/market_probe for two Forex and two OTC samples; full 18-timeframe data audit runs separately for the complete catalogue",
+        "validation_scope": "1m on every unique catalogue asset plus all 18 supported timeframes on representative Forex and OTC samples; all four modes evaluated",
+        "catalogue_assets_with_1m_validation": len(all_assets),
+        "full_timeframe_sample_exclusions": len(all_assets) - len(selected),
+        "representative_assets_all_timeframes": [x.get("symbol") for x in selected],
         "market_probe_checks": len(market_probes),
         "live_news_guard_checks": len(market_probes),
         "validation_checks": len(validation_checks),
