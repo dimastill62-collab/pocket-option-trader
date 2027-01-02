@@ -104,6 +104,23 @@ class ValidationEndpointTests(unittest.TestCase):
         self.assertFalse(data["historyReady"])
         self.assertEqual(data["candleCount"], 20)
 
+    def test_market_probe_rejects_malformed_ohlc_even_with_50_fresh_candles(self):
+        rows = self.make_rows(60)
+        rows[-1]["high"] = rows[-1]["low"] - 1
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "assetType": "FOREX"
+        }]), patch.object(app_module, "get_fresh_quote", return_value={
+            "time": time.time() - 1, "price": 1.2, "ageSeconds": 1
+        }), patch.object(app_module, "get_candles", return_value=rows):
+            response = app_module.app.test_client().get(
+                "/api/market_probe?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertTrue(data["quoteReady"])
+        self.assertFalse(data["historyReady"])
+        self.assertIn("некорректные OHLCV", data["error"])
+
     def test_validate_rejects_unsupported_timeframe(self):
         response = app_module.app.test_client().get(
             "/api/validate?symbol=EURUSD&interval=45s"
