@@ -9,7 +9,6 @@ concurrent symbol switches can race the broker's single chart stream and
 produce false NO_FRESH_QUOTE results.
 """
 import json
-import http.cookiejar
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 import time
@@ -29,40 +28,6 @@ PACE_SECONDS = 0.25
 RETRIES = 2
 MAX_WORKERS = 1  # Pocket Option exposes one chart stream; concurrent symbols race changeSymbol and create false 503s
 REPORT_PATH = Path("artifacts/pocket_option_full_catalog_audit.json")
-COOKIE_JAR = http.cookiejar.CookieJar()
-HTTP_OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(COOKIE_JAR))
-_AUTHENTICATED = False
-
-
-def ensure_authenticated():
-    """Log in once using a GitHub Actions secret; never print or persist the password."""
-    global _AUTHENTICATED
-    if _AUTHENTICATED:
-        return
-    password = os.environ.get("NOVA_ACCESS_PASSWORD", "")
-    if not password:
-        raise SystemExit("Missing GitHub Actions secret NOVA_ACCESS_PASSWORD; private API audit was not run.")
-    request = urllib.request.Request(
-        BASE_URL + "/access",
-        data=urllib.parse.urlencode({"password": password}).encode("utf-8"),
-        headers={
-            "Accept": "text/html",
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "NOVA-PocketOption-Full-Catalog-Audit/1.2",
-        },
-        method="POST",
-    )
-    try:
-        with HTTP_OPENER.open(request, timeout=15) as response:
-            if response.status != 200 or urllib.parse.urlparse(response.geturl()).path != "/":
-                raise SystemExit("Private site login failed; check NOVA_ACCESS_PASSWORD in GitHub Actions secrets.")
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as exc:
-        raise SystemExit("Private site login failed (" + type(exc).__name__ + "); check the audit secret and deployment.")
-    if not any(cookie.name == "session" for cookie in COOKIE_JAR):
-        raise SystemExit("Private site login did not establish a session; audit stopped.")
-    _AUTHENTICATED = True
-
-
 def request_json(path, timeout=TIMEOUT):
     req = urllib.request.Request(BASE_URL + path, headers={
         "Accept": "application/json",
@@ -71,7 +36,7 @@ def request_json(path, timeout=TIMEOUT):
     last_error = None
     for attempt in range(RETRIES + 1):
         try:
-            with HTTP_OPENER.open(req, timeout=timeout) as response:
+            with urllib.request.urlopen(req, timeout=timeout) as response:
                 return response.status, json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             try:
@@ -143,7 +108,6 @@ def check_symbol(market):
 
 
 def main():
-    ensure_authenticated()
     started = datetime.now(timezone.utc).isoformat()
     code, bootstrap = request_json("/api/bootstrap", timeout=45)
     symbols = bootstrap.get("symbols") if isinstance(bootstrap, dict) else None
