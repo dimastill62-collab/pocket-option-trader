@@ -185,6 +185,42 @@ class ValidationEndpointTests(unittest.TestCase):
         self.assertFalse(data["historyReady"])
         self.assertIn("некорректные OHLCV", data["error"])
 
+    def test_mtf_blocks_consensus_if_quote_expires_during_analysis(self):
+        count = 60
+        start = int(time.time()) - count * 5 - 1
+        rows = [{
+            "time": start + index * 5,
+            "open": 1.0 + index * 0.0001,
+            "high": 1.0 + index * 0.0001 + 0.0002,
+            "low": 1.0 + index * 0.0001,
+            "close": 1.0 + index * 0.0001 + 0.0001,
+            "volume": 0,
+        } for index in range(count)]
+        fresh_quote = {"time": time.time() - 1, "price": 1.2, "ageSeconds": 1}
+        fake_analysis = {
+            "historyReady": True, "signal": "BUY", "strength": 90,
+            "buy_votes": 40, "sell_votes": 0, "price": rows[-1]["close"],
+            "reasons": [],
+        }
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "assetType": "FOREX"
+        }]), patch.object(app_module, "get_fresh_quote", side_effect=[fresh_quote, None]) as quote_check, patch.object(
+            app_module, "get_candles", return_value=rows
+        ), patch.object(app_module, "analyze_rows", return_value=fake_analysis), patch.object(
+            app_module, "apply_news_guard", side_effect=lambda value, *_args: value
+        ):
+            response = app_module.app.test_client().get(
+                "/api/mtf?symbol=EURUSD&timeframes=5s"
+            )
+        self.assertEqual(quote_check.call_count, 2)
+        self.assertEqual(response.status_code, 503)
+        data = response.get_json()
+        self.assertEqual(data["signal"], "WAIT")
+        self.assertFalse(data["quoteReady"])
+        self.assertFalse(data["complete"])
+        self.assertEqual(data["results"][0]["signal"], "WAIT")
+        self.assertEqual(data["results"][0]["strength"], 0)
+
     def test_validate_rejects_unsupported_timeframe(self):
         response = app_module.app.test_client().get(
             "/api/validate?symbol=EURUSD&interval=45s"
