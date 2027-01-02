@@ -120,18 +120,18 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertFalse(market_feed_ready(503, {"status": "ready", "marketFeedReady": True}))
 
 
-    def test_market_probe_uses_deep_broker_history_and_audit_can_backfill_15s_30s(self):
+    def test_market_probe_uses_deep_broker_history_for_every_subminute_interval(self):
         from pathlib import Path
         root = Path(__file__).parents[1]
         app_source = (root / "app.py").read_text(encoding="utf-8")
         audit_source = (root / "scripts" / "full_catalog_timeframe_audit.py").read_text(encoding="utf-8")
         self.assertIn('deep_short_history = seconds < 60 and request.args.get("deep") == "1"', app_source)
         self.assertIn("deep=(seconds >= 60 or deep_short_history)", app_source)
-        self.assertIn('if interval in ("15s", "30s"):', audit_source)
+        self.assertIn('if interval in ("3s", "5s", "10s", "15s", "30s"):', audit_source)
         self.assertIn('params["deep"] = "1"', audit_source)
-        self.assertIn("SHORT_INTERVAL_TIMEOUT = 25", audit_source)
+        self.assertIn("SHORT_INTERVAL_TIMEOUT = 55", audit_source)
         self.assertIn("SLOW_INTERVAL_TIMEOUT = 55", audit_source)
-        self.assertIn("MAX_ASSETS_PER_TYPE = 3", audit_source)
+        self.assertIn('"catalog_policy": "all unique symbols returned by /api/bootstrap; no representative sampling"', audit_source)
         self.assertIn("audited_asset_count", audit_source)
 
     def test_live_market_probe_requires_fresh_quote_and_fresh_history(self):
