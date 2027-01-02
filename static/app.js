@@ -1121,6 +1121,15 @@ function renderMtfResult(data){
  $("mtfStatus").textContent=status==="BUY"?"ВСЕ ЗА BUY":status==="SELL"?"ВСЕ ЗА SELL":"НЕТ СОГЛАСИЯ";
  $("mtfMessage").textContent=data.error||("Актив "+data.symbol+" · итог: "+status+" · котировка "+(data.quoteAgeSeconds??"—")+"с. Сила согласования не является вероятностью выигрыша.");
 }
+function updateMtfSelectionUi(){
+ const select=$("mtfTimeframes"),button=$("mtfRunButton"),counter=$("mtfSelectionCount");
+ if(!select||!button)return;
+ const count=select.selectedOptions.length;
+ if(counter){counter.textContent="Выбрано: "+count+" / 8";counter.classList.toggle("over-limit",count>8);}
+ button.disabled=count===0||count>8;
+}
+$("mtfTimeframes")?.addEventListener("change",updateMtfSelectionUi);
+updateMtfSelectionUi();
 async function runMtf(){
  const button=$("mtfRunButton"),select=$("mtfTimeframes");
  const frames=Array.from(select.selectedOptions).map(option=>option.value);
@@ -1135,7 +1144,7 @@ async function runMtf(){
   $("mtfStatus").textContent="ОШИБКА";$("mtfMessage").textContent="Мультианализ не завершён: "+String(error.message||error);
   $("mtfRows").innerHTML='<tr><td colspan="5">Нет подтверждённого результата — WAIT</td></tr>';
   $("mtfReady").textContent="0 / "+frames.length;$("mtfBuy").textContent="0";$("mtfSell").textContent="0";$("mtfWait").textContent=String(frames.length);
- }finally{button.disabled=false;}
+ }finally{updateMtfSelectionUi();}
 }
 $("mtfRunButton")?.addEventListener("click",runMtf);
 $("scanButton")?.addEventListener("click",runScanner);
