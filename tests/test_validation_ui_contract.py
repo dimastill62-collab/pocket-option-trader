@@ -44,6 +44,14 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertNotIn('Promise.all(selected.map', source)
         self.assertIn(r'match(/^(\d+)(s|m|h)$/)', source)
 
+    def test_scanner_sanitizes_response_fields_before_rendering(self):
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const validStrength=candidate&&Number.isFinite(Number(candidate.strength))", source)
+        self.assertIn("candidate.reasons.filter(reason=>typeof reason===\"string\").slice(0,8)", source)
+        self.assertIn('["LIVE","STALE","UNAVAILABLE"].includes(row.quote_status)', source)
+        self.assertIn('const numericFields=["price","quote_timestamp","quote_age_seconds","candle_age_seconds","candles","available_factors"];', source)
+        self.assertIn("Числовые поля ответа повреждены; сигнал переведён в WAIT.", source)
+
     def test_scanner_rejects_mismatched_or_malformed_asset_responses(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("const candidate=Array.isArray(d?.results)?d.results[0]:null;", source)
