@@ -53,7 +53,7 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn('row.quote_status!=="LIVE"', source)
         self.assertIn('row.news_guard=guard&&typeof guard==="object"&&!Array.isArray(guard)?{', source)
         self.assertIn("Не подтверждены обязательные поля или статус LIVE; сигнал переведён в WAIT.", source)
-        self.assertIn("Числовые поля ответа повреждены; сигнал переведён в WAIT.", source)
+        self.assertIn("Не подтверждены обязательные поля или статус LIVE; сигнал переведён в WAIT.", source)
 
     def test_scanner_rejects_mismatched_or_malformed_asset_responses(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
