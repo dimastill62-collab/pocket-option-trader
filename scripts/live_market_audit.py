@@ -6,7 +6,6 @@ instruments across every supported timeframe and records all four walk-forward
 mode results returned by /api/validate.
 """
 import json
-import http.cookiejar
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 import sys
@@ -26,40 +25,6 @@ REQUEST_TIMEOUT = 45
 PROBE_TIMEOUT = 8
 VALIDATION_WORKERS = 1  # Serialize expensive validations on the free Render instance.
 REPORT_PATH = Path("artifacts/pocket_option_live_audit.json")
-COOKIE_JAR = http.cookiejar.CookieJar()
-HTTP_OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(COOKIE_JAR))
-_AUTHENTICATED = False
-
-
-def ensure_authenticated():
-    """Log in once using a GitHub Actions secret; never print or persist the password."""
-    global _AUTHENTICATED
-    if _AUTHENTICATED:
-        return
-    password = os.environ.get("NOVA_ACCESS_PASSWORD", "")
-    if not password:
-        raise SystemExit("Missing GitHub Actions secret NOVA_ACCESS_PASSWORD; private API audit was not run.")
-    request = urllib.request.Request(
-        BASE_URL + "/access",
-        data=urllib.parse.urlencode({"password": password}).encode("utf-8"),
-        headers={
-            "Accept": "text/html",
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "NOVA-PocketOption-Live-Audit/2.0",
-        },
-        method="POST",
-    )
-    try:
-        with HTTP_OPENER.open(request, timeout=15) as response:
-            if response.status != 200 or urllib.parse.urlparse(response.geturl()).path != "/":
-                raise SystemExit("Private site login failed; check NOVA_ACCESS_PASSWORD in GitHub Actions secrets.")
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as exc:
-        raise SystemExit("Private site login failed (" + type(exc).__name__ + "); check the audit secret and deployment.")
-    if not any(cookie.name == "session" for cookie in COOKIE_JAR):
-        raise SystemExit("Private site login did not establish a session; audit stopped.")
-    _AUTHENTICATED = True
-
-
 HISTORY_GAP_STATUSES = {"INSUFFICIENT_HISTORY", "STALE_HISTORY"}
 
 
@@ -133,7 +98,7 @@ def get_json(path, timeout=REQUEST_TIMEOUT):
             },
         )
         try:
-            with HTTP_OPENER.open(request, timeout=timeout) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
                 return response.status, payload
         except urllib.error.HTTPError as exc:
@@ -185,7 +150,6 @@ def choose_samples(symbols):
 
 
 def main():
-    ensure_authenticated()
     report = {
         "audit_version": "2.8",
         "audit_scope": "all 18 supported timeframes from 3 seconds through 5 hours on two representative Forex and two OTC samples",
