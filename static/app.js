@@ -1052,7 +1052,7 @@ async function runScanner(){
     const d=await scanPage("/api/scan?"+new URLSearchParams({interval,category,mode,symbol:asset.symbol,offset:"0",limit:"1"}));
     const candidate=Array.isArray(d?.results)?d.results[0]:null;
     const validSignals=["BUY","SELL","WAIT","NO_DATA"];
-    const validStrength=candidate&&candidate.strength!==null&&candidate.strength!==undefined&&candidate.strength!==""&&Number.isFinite(Number(candidate.strength))&&Number(candidate.strength)>=0&&Number(candidate.strength)<=100;
+    const validStrength=candidate&&(typeof candidate.strength==="number"||(typeof candidate.strength==="string"&&candidate.strength.trim()!==""))&&Number.isFinite(Number(candidate.strength))&&Number(candidate.strength)>=0&&Number(candidate.strength)<=100;
     if(!candidate||typeof candidate!=="object"||String(candidate.symbol||"").trim()!==String(asset.symbol).trim()||!validSignals.includes(candidate.signal)||!validStrength){
      row={symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:["Ответ сканера не прошёл проверку актива или формата; результат отклонён."]};
     }else{
