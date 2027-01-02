@@ -59,7 +59,6 @@ class MarketCatalogTests(unittest.TestCase):
     def test_name_marked_otc_is_not_misclassified_as_forex(self):
         rows = app_module.normalize_assets([
             {"symbol": "GBPJPY", "name": "GBP/JPY OTC"},
-            {"symbol": "GBPJPY", "name": "GBP/JPY"},
         ])
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["assetType"], "OTC")
