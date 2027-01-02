@@ -1117,9 +1117,15 @@ function renderMtfResult(data){
  if(!data.results?.length)rows.innerHTML='<tr><td colspan="5">Нет результатов проверки</td></tr>';
  $("mtfReady").textContent=(data.readyCount??0)+" / "+(data.requestedTimeframes?.length??0);
  $("mtfBuy").textContent=data.buyCount??0;$("mtfSell").textContent=data.sellCount??0;$("mtfWait").textContent=data.waitCount??0;
- const status=data.complete&&data.signal!=="WAIT"?data.signal:"WAIT";
+ const quoteAge=Number(data.quoteAgeSeconds);
+ const quoteFresh=data.quoteReady===true&&Number.isFinite(quoteAge)&&quoteAge>=0&&quoteAge<=30;
+ const requested=Array.isArray(data.requestedTimeframes)?data.requestedTimeframes:[];
+ const completeRows=Array.isArray(data.results)&&requested.length>0&&data.results.length===requested.length&&data.results.every(item=>item.status==="ready");
+ const unanimous=completeRows&&data.results.every(item=>item.signal===data.signal)&&(data.signal==="BUY"||data.signal==="SELL");
+ const status=data.complete===true&&quoteFresh&&unanimous?data.signal:"WAIT";
  $("mtfStatus").textContent=status==="BUY"?"ВСЕ ЗА BUY":status==="SELL"?"ВСЕ ЗА SELL":"НЕТ СОГЛАСИЯ";
- $("mtfMessage").textContent=data.error||("Актив "+data.symbol+" · итог: "+status+" · котировка "+(data.quoteAgeSeconds??"—")+"с. Сила согласования не является вероятностью выигрыша.");
+ const guardReason=!quoteFresh?"Нет подтверждённой свежей котировки — BUY/SELL заблокирован.":!completeRows?"Не все выбранные таймфреймы получили корректные данные — WAIT.":!unanimous?"Нет единогласия таймфреймов — WAIT.":"";
+ $("mtfMessage").textContent=data.error||guardReason||("Актив "+data.symbol+" · итог: "+status+" · котировка "+quoteAge.toFixed(1)+"с. Сила согласования не является вероятностью выигрыша.");
 }
 function updateMtfSelectionUi(){
  const select=$("mtfTimeframes"),button=$("mtfRunButton"),counter=$("mtfSelectionCount");
