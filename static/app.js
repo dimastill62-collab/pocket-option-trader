@@ -1150,6 +1150,7 @@ async function runScanner(){
    scannerTotals.no_data=scannerRows.filter(x=>x.signal==="NO_DATA").length;
    renderScanRows();updateScanStats();
    if(winnerHost)winnerHost.textContent="СРАВНЕНИЕ НЕ ЗАВЕРШЕНО — лучший актив не выбран.";
+   $("scanProgress").textContent=scannerTotals.scanned+" / "+scannerTotals.total+" · ОСТАНОВЛЕНО";
    $("scanMessage").textContent="Сканирование остановлено. Частичные результаты не считаются подтверждёнными.";
   }
  }catch(e){
