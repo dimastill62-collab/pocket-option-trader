@@ -855,6 +855,36 @@ def closed_candle_history_is_fresh(rows, timeframe_seconds, now=None):
     return age is not None and age <= max(15, int(timeframe_seconds) * 3), age
 
 
+def candle_rows_are_valid(rows):
+    """Validate OHLCV values before a feed probe reports history as usable."""
+    previous_stamp = None
+    for row in rows or []:
+        if not isinstance(row, dict):
+            return False
+        try:
+            stamp = float(row["time"])
+            open_price, high, low, close = (
+                float(row[key]) for key in ("open", "high", "low", "close")
+            )
+            volume_raw = row.get("volume", row.get("vol"))
+            volume = None if volume_raw in (None, "") else float(volume_raw)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return False
+        if not math.isfinite(stamp) or stamp <= 0:
+            return False
+        if not all(math.isfinite(value) and value > 0
+                   for value in (open_price, high, low, close)):
+            return False
+        if high < max(open_price, close, low) or low > min(open_price, close, high):
+            return False
+        if previous_stamp is not None and stamp <= previous_stamp:
+            return False
+        if volume is not None and (not math.isfinite(volume) or volume < 0):
+            return False
+        previous_stamp = stamp
+    return bool(rows)
+
+
 def closed_candle_signature(rows):
     """Stable key for analysis based only on completed broker candles."""
     if not rows:
@@ -1396,9 +1426,11 @@ def market_probe_api():
             rows = get_candles(symbol, interval, 60, deep=(seconds >= 60 or deep_short_history))
             closed = closed_candle_suffix(rows, seconds)
             history_fresh, history_age = closed_candle_history_is_fresh(closed, seconds)
-            history_ready = len(closed) >= 50 and history_fresh
+            history_valid = candle_rows_are_valid(closed)
+            history_ready = len(closed) >= 50 and history_fresh and history_valid
             history_error = None if history_ready else (
                 "История устарела." if len(closed) >= 50 and not history_fresh
+                else "Обнаружены некорректные OHLCV-данные." if len(closed) >= 50 and not history_valid
                 else "Недостаточно закрытых свечей: " + str(len(closed)) + "/50."
             )
         except Exception as history_exc:
