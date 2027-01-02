@@ -710,6 +710,7 @@ function renderSignal(d){
  d.displaySignal=displaySignal;d.preliminaryDirection=preliminary;
  currentSignal=d;
  lastCandles=Array.isArray(d.candles)?d.candles:[];
+ if(lastCandles.length){drawChart(lastCandles);$("chartEmpty").hidden=true;}
  renderProDetails(d);
  renderMarketMetrics(d);
  renderSignalOutcomes(d.outcomes);
