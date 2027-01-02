@@ -1251,7 +1251,8 @@ def stream_api():
                         last_history_refresh = history_clock
                     rows = cached_rows
                     if latest_quote is None:
-                        if seconds >= 60 and rows:
+                        # Keep real broker history visible while live quote warms up, including tick-built sub-minute intervals.
+                        if rows:
                             chart_rows = sorted(
                                 (normalize_candle(row) for row in rows),
                                 key=lambda row: row["time"]
