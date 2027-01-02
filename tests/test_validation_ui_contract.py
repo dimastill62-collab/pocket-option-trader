@@ -44,6 +44,12 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertNotIn('Promise.all(selected.map', source)
         self.assertIn(r'match(/^(\d+)(s|m|h)$/)', source)
 
+    def test_manual_stop_downgrades_partial_scanner_signals(self):
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("Сканирование остановлено до завершения сравнения всех активов; сигнал не подтверждён.", source)
+        self.assertIn('if(winnerHost)winnerHost.textContent="СРАВНЕНИЕ НЕ ЗАВЕРШЕНО — лучший актив не выбран."; ', source)
+        self.assertIn('scannerTotals.buy=scannerRows.filter(x=>x.signal==="BUY").length;', source)
+
     def test_scanner_rechecks_quote_age_after_sequential_asset_scans(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("row._receivedAtMs=Date.now();", source)
