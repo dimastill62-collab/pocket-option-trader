@@ -1337,7 +1337,8 @@ def analyze_api():
         rows = get_candles(symbol, interval, 240, deep=(seconds < 60))
         closed_rows = closed_candle_suffix(rows, seconds)
         history_fresh, history_age = closed_candle_history_is_fresh(closed_rows, seconds)
-        if len(closed_rows) >= 50 and history_fresh:
+        history_valid = candle_rows_are_valid(closed_rows)
+        if len(closed_rows) >= 50 and history_fresh and history_valid:
             result = analyze_rows(closed_rows)
             result["historyReady"] = bool(result.get("historyReady"))
             result["lastCandleAgeSeconds"] = round(history_age)
@@ -1351,6 +1352,8 @@ def analyze_api():
             reason = (
                 "История свечей устарела: " + str(int(history_age)) + " сек."
                 if len(closed_rows) >= 50 and not history_fresh else
+                "Обнаружены некорректные OHLCV-данные; сигнал заблокирован."
+                if len(closed_rows) >= 50 and not history_valid else
                 "Недостаточно закрытых свечей: " + str(len(closed_rows)) + "/50."
             )
             result = {
@@ -1360,6 +1363,16 @@ def analyze_api():
                 "reasons": [reason],
                 "outcomes": OUTCOME_TRACKER.summary(symbol, interval),
             }
+        # Analysis must not publish a signal if the broker tick went stale while
+        # candles and indicators were being processed.
+        final_quote = get_fresh_quote(symbol, max_age=30)
+        if final_quote is None:
+            return jsonify({
+                "signal": "WAIT", "quoteReady": False, "historyReady": False,
+                "symbol": symbol, "interval": interval,
+                "error": "Котировка устарела во время анализа; сигнал заблокирован.",
+            }), 503
+        quote = final_quote
         result.update({
             "symbol": symbol, "interval": interval, "candles": rows[-240:],
             "provider": "Pocket Option WebSocket",
