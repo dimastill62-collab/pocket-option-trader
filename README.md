@@ -22,14 +22,10 @@ Independent, read-only analytics terminal for Pocket Option market data.
 - OTC and non-Forex instruments are marked NOT_APPLICABLE; this macro calendar does not claim coverage of OTC quotes.
 - Provider data is best-effort and may be incomplete or change. Attribution: https://showmytrades.com/tools/economic-calendar
 
-## Private single-owner access (free mode)
-- The terminal has no email registration or user accounts. A single shared access password is required before the terminal or any API endpoint can be used.
-- The password is stored only as a PBKDF2-HMAC-SHA256 hash in Render environment secrets (`SITE_ACCESS_PASSWORD_HASH`); it is not present in the repository or browser code.
-- Login uses signed, HttpOnly, Secure, SameSite=Lax session cookies with a 12-hour lifetime. Failed attempts are rate-limited per source address.
-- `APP_SECRET_KEY` is set in Render to keep session signatures stable across restarts and deploys.
-- `/access` is the public password screen; `/healthz` remains public for hosting health checks. Market and analysis APIs require an authenticated session.
-- Anyone who obtains the shared password can enter the terminal. Do not publish or reuse the password.
-- The GitHub Actions live-audit workflow also needs the same password stored as the repository Actions secret `NOVA_ACCESS_PASSWORD`; the workflow submits it to `/access` and keeps the resulting session cookie in memory only. Do not put the password in workflow YAML or source files.
+## Public terminal access
+- The terminal opens directly without registration, accounts, login, or a shared password.
+- The root page (`/`) and read-only market APIs are public; `/healthz` remains available for hosting health checks.
+- GitHub Actions live market audits call the read-only API directly and do not require an access-password secret.
 
 ## Pocket Option session configuration
 The connector requires a private browser session from the user's own Pocket Option account. Never commit credentials or paste them into chat.
