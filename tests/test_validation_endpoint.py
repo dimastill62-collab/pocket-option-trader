@@ -56,6 +56,29 @@ class ValidationEndpointTests(unittest.TestCase):
         self.assertEqual(response.get_json()["status"], "NO_FRESH_QUOTE")
         candle_fetch.assert_not_called()
 
+    def test_validate_rechecks_live_quote_after_walk_forward_analysis(self):
+        rows = self.make_rows()
+        fake_analysis = {
+            "signal": "BUY", "quality_score": 99, "available_factors": 50,
+            "adx": 30, "extension_atr": 0.5, "trendState": "UP",
+            "buy_votes": 40, "sell_votes": 0, "price": rows[-1]["close"],
+        }
+        fresh_quote = {"time": time.time() - 1, "price": 1.2, "ageSeconds": 1}
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "assetType": "FOREX"
+        }]), patch.object(app_module, "get_fresh_quote", side_effect=[fresh_quote, None]) as quote_check, patch.object(
+            app_module, "get_candles", return_value=rows
+        ), patch.object(app_module, "analyze_rows", return_value=fake_analysis):
+            response = app_module.app.test_client().get(
+                "/api/validate?symbol=EURUSD&interval=1m"
+            )
+        self.assertEqual(quote_check.call_count, 2)
+        self.assertEqual(response.status_code, 503)
+        data = response.get_json()
+        self.assertEqual(data["status"], "NO_FRESH_QUOTE")
+        self.assertFalse(data["quoteReady"])
+        self.assertEqual(data["modes"], {})
+
     def test_market_probe_checks_real_quote_and_history_without_signal_analysis(self):
         rows = self.make_rows(60)
         with patch.object(app_module, "markets", return_value=[{
