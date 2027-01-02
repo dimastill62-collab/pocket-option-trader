@@ -1152,7 +1152,24 @@ async function runScanner(){
    if(winnerHost)winnerHost.textContent="СРАВНЕНИЕ НЕ ЗАВЕРШЕНО — лучший актив не выбран.";
    $("scanMessage").textContent="Сканирование остановлено. Частичные результаты не считаются подтверждёнными.";
   }
- }catch(e){$("scanMessage").textContent="Мультианализ не завершён: "+e.message;}
+ }catch(e){
+  // Unexpected UI/API failure also makes the comparison incomplete. Never
+  // leave any partial BUY/SELL rows visible as confirmed recommendations.
+  scannerRows.forEach(x=>{
+   if(x.signal==="BUY"||x.signal==="SELL"){
+    x.signal="WAIT";x.strength=0;
+    x.reasons=[...(x.reasons||[]),"Сканирование завершилось ошибкой до полного сравнения; сигнал не подтверждён."];
+   }
+  });
+  scannerTotals.buy=scannerRows.filter(x=>x.signal==="BUY").length;
+  scannerTotals.sell=scannerRows.filter(x=>x.signal==="SELL").length;
+  scannerTotals.wait=scannerRows.filter(x=>x.signal==="WAIT").length;
+  scannerTotals.no_data=scannerRows.filter(x=>x.signal==="NO_DATA").length;
+  renderScanRows();updateScanStats();
+  if(winnerHost)winnerHost.textContent="СРАВНЕНИЕ НЕ ЗАВЕРШЕНО — лучший актив не выбран.";
+  $("scanProgress").textContent=scannerTotals.scanned+" / "+scannerTotals.total+" · ОШИБКА";
+  $("scanMessage").textContent="Мультианализ не завершён: "+String(e.message||e)+" Частичные сигналы переведены в WAIT.";
+ }
  finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
 }
 function renderMtfResult(data){
