@@ -112,6 +112,41 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(TIMEFRAME_SECONDS["5s"], 5)
         self.assertEqual(TIMEFRAME_SECONDS["5h"], 18000)
 
+    def test_walk_forward_uses_real_interval_spacing_for_every_timeframe(self):
+        for timeframe, seconds in TIMEFRAME_SECONDS.items():
+            with self.subTest(timeframe=timeframe):
+                rows = [
+                    {
+                        "time": 1_700_000_000 + index * seconds,
+                        "open": 100.0 + index,
+                        "high": 102.0 + index,
+                        "low": 99.0 + index,
+                        "close": 101.5 + index,
+                    }
+                    for index in range(180)
+                ]
+                observed_deltas = []
+
+                def consistent_buy(prefix):
+                    observed_deltas.extend(
+                        right["time"] - left["time"]
+                        for left, right in zip(prefix, prefix[1:])
+                    )
+                    return {
+                        "signal": "BUY", "quality_score": 99,
+                        "available_factors": 50,
+                    }
+
+                result = walk_forward_validate(
+                    rows, consistent_buy, min_history=40, min_trades=1,
+                    min_win_rate=0, folds=1, timeframe=timeframe,
+                    max_oos_samples=80,
+                )
+                self.assertTrue(result["data_valid"])
+                self.assertNotEqual(result["status"], "INVALID_TIMEFRAME")
+                self.assertTrue(observed_deltas)
+                self.assertTrue(all(delta == seconds for delta in observed_deltas))
+
     def test_gap_between_candles_is_not_scored_or_used_in_indicator_prefix(self):
         rows = self.make_rows(240)
         seen_prefixes = []
