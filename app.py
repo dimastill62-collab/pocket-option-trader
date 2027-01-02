@@ -1683,6 +1683,19 @@ def mtf_api():
             buys = sum(x["signal"] == "BUY" for x in ready)
             sells = sum(x["signal"] == "SELL" for x in ready)
             waits = sum(x["signal"] == "WAIT" for x in ready)
+        # Multi-timeframe analysis can take long enough for the initial quote
+        # to expire. Never publish a consensus based on a stale final quote.
+        final_quote = get_fresh_quote(symbol, max_age=30)
+        if final_quote is None:
+            return jsonify({
+                "symbol": symbol, "signal": "WAIT", "complete": False,
+                "quoteReady": False, "results": [
+                    {**item, "signal": "WAIT", "strength": 0}
+                    for item in results
+                ],
+                "error": "Котировка устарела во время мультианализа; согласованный сигнал заблокирован.",
+            }), 503
+        quote = final_quote
         return jsonify({
             "symbol": symbol, "assetType": market_info.get("assetType"),
             "provider": "Pocket Option WebSocket",
