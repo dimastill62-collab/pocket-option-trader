@@ -51,3 +51,14 @@ class ValidationUiContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_multi_timeframe_workspace_calls_broker_mtf_endpoint_and_defaults_to_wait(self):
+        html = (Path(__file__).parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="mtfTimeframes" multiple', html)
+        self.assertIn('id="mtfRunButton"', html)
+        self.assertIn('id="mtfRows"', html)
+        self.assertIn('"/api/mtf?"+new URLSearchParams', source)
+        self.assertIn('const status=data.complete&&data.signal!=="WAIT"?data.signal:"WAIT";', source)
+        self.assertIn('Нет подтверждённого результата — WAIT', source)
+
