@@ -1522,6 +1522,16 @@ def validate_api():
                 closed, mode_signal, min_history=120, min_trades=30,
                 min_win_rate=85.0, min_score=0, min_factors=0, timeframe=interval,
             )
+        # The walk-forward run can take long enough for the opening quote to go stale.
+        # Recheck the live broker stream before publishing a completed validation.
+        final_quote = get_fresh_quote(symbol, max_age=30)
+        if final_quote is None:
+            return jsonify({
+                "status": "NO_FRESH_QUOTE", "symbol": symbol, "interval": interval,
+                "signal": "WAIT", "quoteReady": False, "modes": {},
+                "message": "Котировка устарела во время проверки; результат не опубликован.",
+            }), 503
+        quote = final_quote
         broker_payout = broker_payout_for_market(symbol, market_info)
         modes = {
             mode: attach_payout_metrics(result, broker_payout)
