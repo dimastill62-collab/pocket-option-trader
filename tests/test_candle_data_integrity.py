@@ -351,5 +351,58 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
                 self.assertEqual(app_module.validation_history_limit(interval), count)
 
 
+    def test_all_subminute_timeframes_use_real_ticks_and_exclude_open_bucket(self):
+        frames = (3, 5, 10, 15, 30)
+        for seconds in frames:
+            with self.subTest(seconds=seconds):
+                current_bucket = 300
+                ticks = []
+                for index in range(3):
+                    start = current_bucket - (3 - index) * seconds
+                    ticks.extend([
+                        (start + 0.1, 1.1000 + index / 1000),
+                        (start + min(1.5, seconds - 0.1), 1.1005 + index / 1000),
+                    ])
+                # This tick belongs to the currently-forming bucket and must
+                # never leak into a chart candle or signal input.
+                ticks.append((current_bucket + 0.1, 1.2000))
+
+                rows = app_module._short_candles_from_ticks(
+                    ticks, seconds, now=current_bucket + 0.5
+                )
+
+                self.assertEqual(len(rows), 3)
+                self.assertEqual(
+                    [row["time"] for row in rows],
+                    [current_bucket - 3 * seconds,
+                     current_bucket - 2 * seconds,
+                     current_bucket - seconds],
+                )
+                self.assertTrue(all(row["volume"] == 0 for row in rows))
+                self.assertNotIn(current_bucket, [row["time"] for row in rows])
+                self.assertAlmostEqual(rows[0]["open"], 1.1000)
+                self.assertAlmostEqual(rows[0]["close"], 1.1005)
+                self.assertAlmostEqual(rows[0]["high"], 1.1005)
+                self.assertAlmostEqual(rows[0]["low"], 1.1000)
+
+    def test_short_tick_candles_normalize_milliseconds_and_ignore_invalid_ticks(self):
+        now = 120.0
+        rows = app_module._short_candles_from_ticks([
+            (100000, 1.1000),       # 100 seconds in milliseconds
+            (101000, 1.1005),
+            (102000, float("nan")),
+            (103000, -1.0),
+            (9999999999999, 1.3000),  # implausible future timestamp
+        ], 5, now=now)
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["time"], 100)
+        self.assertEqual(rows[0]["open"], 1.1000)
+        self.assertEqual(rows[0]["close"], 1.1005)
+        self.assertEqual(rows[0]["high"], 1.1005)
+        self.assertEqual(rows[0]["low"], 1.1000)
+        self.assertEqual(rows[0]["volume"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
