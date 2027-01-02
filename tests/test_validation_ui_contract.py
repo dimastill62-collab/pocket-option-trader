@@ -44,6 +44,13 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertNotIn('Promise.all(selected.map', source)
         self.assertIn(r'match(/^(\d+)(s|m|h)$/)', source)
 
+    def test_scanner_rejects_mismatched_or_malformed_asset_responses(self):
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const candidate=Array.isArray(d?.results)?d.results[0]:null;", source)
+        self.assertIn('String(candidate.symbol||"").trim()!==String(asset.symbol).trim()', source)
+        self.assertIn('!validSignals.includes(candidate.signal)', source)
+        self.assertIn("Ответ сканера не прошёл проверку актива или формата; результат отклонён.", source)
+
     def test_scanner_does_not_retry_broker_http_errors(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn('if(!r.ok){const error=new Error(d.error||"Ошибка сканера HTTP "+r.status);error.retryable=false;throw error;}', source)
