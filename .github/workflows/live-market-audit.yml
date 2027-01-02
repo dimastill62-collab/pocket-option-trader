@@ -18,12 +18,13 @@ permissions:
 
 concurrency:
   group: nova-pocketoption-live-audit-v3
-  cancel-in-progress: false
+  # A newer audit supersedes a stale run; never let an old full-catalog sweep block the queue.
+  cancel-in-progress: true
 
 jobs:
   live-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,6 +39,7 @@ jobs:
           NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
         run: python scripts/live_market_audit.py
       - name: Run full catalogue × all 18 timeframes audit (read-only)
+        timeout-minutes: 210
         env:
           NOVA_BASE_URL: https://pocket-option-ai-l7xh.onrender.com
         run: python scripts/full_catalog_timeframe_audit.py
