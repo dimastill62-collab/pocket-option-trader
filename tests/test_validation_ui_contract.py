@@ -44,6 +44,11 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertNotIn('Promise.all(selected.map', source)
         self.assertIn(r'match(/^(\d+)(s|m|h)$/)', source)
 
+    def test_scanner_does_not_retry_broker_http_errors(self):
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('if(!r.ok){const error=new Error(d.error||"Ошибка сканера HTTP "+r.status);error.retryable=false;throw error;}', source)
+        self.assertIn("if(error.name===\"AbortError\"||error.retryable===false||attempt===2)break;", source)
+
     def test_scanner_error_downgrades_partial_signals_and_clears_winner(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("Сканирование завершилось ошибкой до полного сравнения; сигнал не подтверждён.", source)
