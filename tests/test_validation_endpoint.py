@@ -185,6 +185,44 @@ class ValidationEndpointTests(unittest.TestCase):
         self.assertFalse(data["historyReady"])
         self.assertIn("некорректные OHLCV", data["error"])
 
+    def test_scan_blocks_signal_if_quote_expires_during_analysis(self):
+        count = 60
+        start = int(time.time()) - count * 5 - 1
+        rows = [{
+            "time": start + index * 5,
+            "open": 1.0 + index * 0.0001,
+            "high": 1.0 + index * 0.0001 + 0.0002,
+            "low": 1.0 + index * 0.0001,
+            "close": 1.0 + index * 0.0001 + 0.0001,
+            "volume": 0,
+        } for index in range(count)]
+        fresh_quote = {"time": time.time() - 1, "price": 1.2, "ageSeconds": 1}
+        fake_analysis = {
+            "signal": "BUY", "strength": 95, "score": 90,
+            "available_factors": 50, "candleTime": rows[-1]["time"],
+            "reasons": ["test signal"],
+        }
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "name": "EUR/USD", "assetType": "FOREX"
+        }]), patch.object(
+            app_module, "get_fresh_quote", side_effect=[fresh_quote, None]
+        ) as quote_check, patch.object(
+            app_module, "get_candles", return_value=rows
+        ), patch.object(
+            app_module, "analyze_rows", return_value=fake_analysis
+        ), patch.object(
+            app_module, "apply_news_guard", side_effect=lambda value, *_args: value
+        ):
+            response = app_module.app.test_client().get(
+                "/api/scan?symbol=EURUSD&interval=5s&mode=scalping"
+            )
+        self.assertEqual(quote_check.call_count, 2)
+        self.assertEqual(response.status_code, 200)
+        result = response.get_json()["results"][0]
+        self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["strength"], 0)
+        self.assertIn("устарела во время сканирования", result["error"])
+
     def test_mtf_blocks_consensus_if_quote_expires_during_analysis(self):
         count = 60
         start = int(time.time()) - count * 5 - 1
