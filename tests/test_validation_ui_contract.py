@@ -57,6 +57,10 @@ class ValidationUiContractTests(unittest.TestCase):
         for timeframe in ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h"):
             self.assertIn(f'value="{timeframe}"', html)
         self.assertIn('id="mtfRunButton"', html)
+        self.assertIn('id="mtfSelectionCount"', html)
+        self.assertIn("function updateMtfSelectionUi()", source)
+        self.assertIn('button.disabled=count===0||count>8;', source)
+        self.assertIn('"Выбрано: "+count+" / 8"', source)
         self.assertIn('id="mtfRows"', html)
         self.assertIn('"/api/mtf?"+new URLSearchParams', source)
         self.assertIn('const status=data.complete&&data.signal!=="WAIT"?data.signal:"WAIT";', source)
