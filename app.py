@@ -1476,7 +1476,10 @@ def market_probe_api():
             # Sub-minute candles are built from the live tick buffer. Minute+
             # intervals must use the broker history path; the shallow buffer
             # cannot establish reliable long-timeframe coverage.
-            rows = get_candles(symbol, interval, 60, deep=(seconds >= 60))
+            # The audit can explicitly request bounded real-tick history for 15s/30s.
+        # Normal UI probes stay lightweight; no prices are interpolated or synthesized.
+        deep_short_history = seconds < 60 and request.args.get("deep") == "1"
+        rows = get_candles(symbol, interval, 60, deep=(seconds >= 60 or deep_short_history))
             closed = closed_candle_suffix(rows, seconds)
             history_fresh, history_age = closed_candle_history_is_fresh(closed, seconds)
             history_ready = len(closed) >= 50 and history_fresh
