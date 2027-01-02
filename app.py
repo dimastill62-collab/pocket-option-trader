@@ -1808,6 +1808,8 @@ def scan_api():
                     raise RuntimeError(
                         "Недостаточно закрытых свечей для анализа: " + str(len(closed_rows)) + "/50"
                     )
+                if not candle_rows_are_valid(closed_rows):
+                    raise RuntimeError("Обнаружены некорректные OHLCV-данные; сигнал заблокирован.")
                 last_closed = closed_rows[-1]
                 candle_age = max(0.0, time.time() - (float(last_closed["time"]) + seconds))
                 max_age = max(15, seconds * 3)
@@ -1817,6 +1819,21 @@ def scan_api():
                     raise RuntimeError("Цена Pocket Option устарела на " + str(int(quote_age)) + " сек.; сигнал заблокирован.")
                 signal = apply_analysis_mode(analyze_rows(closed_rows), mode)
                 signal = apply_news_guard(signal, symbol, item.get("assetType"))
+                # Analysis can take long enough for the live tick to expire. Recheck
+                # after all computation so a stale quote can never leave as BUY/SELL.
+                final_quote = get_fresh_quote(symbol, max_age=30)
+                final_quote_age = max(0.0, time.time() - float(final_quote["time"])) if final_quote else float("inf")
+                if final_quote is None or final_quote_age > 30 or final_quote.get("stale", False):
+                    raise RuntimeError("Котировка устарела во время сканирования; сигнал заблокирован.")
+                quote = final_quote
+                quote_age = final_quote_age
+                base.update({
+                    "price": float(final_quote["price"]),
+                    "quote_timestamp": final_quote["time"],
+                    "quote_age_seconds": round(final_quote_age, 2),
+                    "quote_status": "LIVE",
+                    "quote_source": final_quote.get("source", "Pocket Option tick"),
+                })
                 app.logger.info(
                     "NOVA scan asset=%s interval=%s mode=%s signal=%s candles=%s quote_age_s=%.1f candle_age_s=%.1f",
                     symbol, interval, mode, signal.get("signal"), len(closed_rows), quote_age, candle_age
