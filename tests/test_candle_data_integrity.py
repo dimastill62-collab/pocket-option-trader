@@ -327,5 +327,29 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
                 self.assertTrue(all(row["volume"] == 0 for row in rows))
 
 
+    def test_validation_history_budget_covers_every_supported_timeframe(self):
+        from signal_accuracy import TIMEFRAME_SECONDS
+
+        self.assertEqual(app_module.TIMEFRAMES, TIMEFRAME_SECONDS)
+        self.assertEqual(len(app_module.TIMEFRAMES), 18)
+        for interval in app_module.TIMEFRAMES:
+            with self.subTest(interval=interval):
+                requested = app_module.validation_history_limit(interval)
+                self.assertGreaterEqual(requested, 123)
+                self.assertLessEqual(requested, 1600)
+
+    def test_validation_history_budget_preserves_short_frame_cooldown_depth(self):
+        expected = {
+            "3s": 1600,
+            "5s": 1170,
+            "10s": 630,
+            "15s": 450,
+            "30s": 270,
+        }
+        for interval, count in expected.items():
+            with self.subTest(interval=interval):
+                self.assertEqual(app_module.validation_history_limit(interval), count)
+
+
 if __name__ == "__main__":
     unittest.main()
