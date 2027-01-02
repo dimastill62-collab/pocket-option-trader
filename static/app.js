@@ -49,7 +49,7 @@ async function scanPage(url){
   try{
    const r=await fetch(url,{signal:controller.signal,cache:"no-store"});
    let d={};try{d=await r.json()}catch(e){}
-   if(!r.ok){const error=new Error(d.error||"Ошибка сканера HTTP "+r.status);error.retryable=[408,429,500,502,503,504].includes(r.status);throw error;}
+   if(!r.ok){const error=new Error(d.error||"Ошибка сканера HTTP "+r.status);error.retryable=false;throw error;}
    return d;
   }catch(error){
    lastError=error;
