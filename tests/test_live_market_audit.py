@@ -146,6 +146,44 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
 
 
 
+
+    def test_market_probe_api_does_not_request_history_without_a_fresh_quote(self):
+        import app as app_module
+
+        client = app_module.app.test_client()
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD", "assetType": "FOREX"}]), \
+             patch.object(app_module, "get_fresh_quote", return_value=None), \
+             patch.object(app_module, "get_candles") as candles:
+            response = client.get("/api/market_probe?symbol=EURUSD&interval=1m")
+
+        self.assertEqual(response.status_code, 503)
+        payload = response.get_json()
+        self.assertFalse(payload["quoteReady"])
+        self.assertFalse(payload["historyReady"])
+        candles.assert_not_called()
+
+    def test_market_probe_api_reports_quote_and_history_readiness_separately(self):
+        import app as app_module
+
+        client = app_module.app.test_client()
+        quote = {"time": 1700000000, "ageSeconds": 1}
+        closed = [{"time": 1699999000, "open": 1.1, "high": 1.2,
+                   "low": 1.0, "close": 1.15, "volume": 0}]
+        with patch.object(app_module, "markets", return_value=[{"symbol": "EURUSD", "assetType": "FOREX"}]), \
+             patch.object(app_module, "get_fresh_quote", return_value=quote), \
+             patch.object(app_module, "get_candles", return_value=closed), \
+             patch.object(app_module, "closed_candle_suffix", return_value=closed), \
+             patch.object(app_module, "closed_candle_history_is_fresh", return_value=(False, 90)):
+            response = client.get("/api/market_probe?symbol=EURUSD&interval=1m")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertTrue(payload["quoteReady"])
+        self.assertFalse(payload["historyReady"])
+        self.assertEqual(payload["candleCount"], 1)
+        self.assertEqual(payload["status"], "HISTORY_UNAVAILABLE")
+
+
     def test_forex_news_guard_requires_live_calendar_status(self):
         self.assertEqual(classify_news_guard(200, {"newsGuard": {"status": "CLEAR"}}, "FOREX"), "available")
         self.assertEqual(classify_news_guard(200, {"newsGuard": {"status": "BLOCKED"}}, "FOREX"), "available")
