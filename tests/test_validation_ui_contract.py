@@ -33,6 +33,16 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn('newsGuard?.status||"UNKNOWN"', source)
 
 
+    def test_six_asset_scanner_uses_one_category_and_sequential_unique_assets(self):
+        html = (Path(__file__).parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('<option value="FOREX" selected>Forex</option>', html)
+        self.assertIn('const selected=candidates.slice(0,6);', source)
+        self.assertIn('for(let i=0;i<selected.length&&scannerRunning;i++)', source)
+        self.assertIn('seenSymbols.has(symbol)', source)
+        self.assertIn('await scanPage("/api/scan?"+new URLSearchParams', source)
+        self.assertNotIn('Promise.all(selected.map', source)
+
     def test_validation_ui_keeps_all_four_analysis_modes(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         for mode in ("scalping", "trend", "safe", "sniper"):
