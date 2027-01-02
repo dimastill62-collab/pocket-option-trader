@@ -1050,7 +1050,11 @@ async function runScanner(){
    let row;
    try{
     const d=await scanPage("/api/scan?"+new URLSearchParams({interval,category,mode,symbol:asset.symbol,offset:"0",limit:"1"}));
-    row=(d.results||[])[0]||{symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:[d.error||"Брокер не вернул данные для этого актива."]};
+    const candidate=Array.isArray(d?.results)?d.results[0]:null;
+    const validSignals=["BUY","SELL","WAIT","NO_DATA"];
+    if(!candidate||typeof candidate!=="object"||String(candidate.symbol||"").trim()!==String(asset.symbol).trim()||!validSignals.includes(candidate.signal)){
+     row={symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:["Ответ сканера не прошёл проверку актива или формата; результат отклонён."]};
+    }else row=candidate;
    }catch(error){
     row={symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:[String(error.message||error).slice(0,160)]};
    }
