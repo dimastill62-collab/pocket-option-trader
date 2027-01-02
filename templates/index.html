@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=61">
+  <link rel="stylesheet" href="/static/style.css?v=62">
 </head>
 <body class="nova-frost">
   <div class="frost-snow" aria-hidden="true"></div>
@@ -260,6 +260,16 @@
       <section class="vision-tools">
         <section class="panel tool-panel" id="scannerPanel">
           <div class="section-head"><div><div class="eyebrow">SINGLE ANALYST · SIX-ASSET CATEGORY SCAN</div><h2>Мультианализ активов</h2></div><span class="count-pill" id="scanProgress">НЕ ЗАПУЩЕН</span></div>
+          <div class="mtf-workspace" id="mtfWorkspace">
+            <div class="mtf-heading"><div><b>СОГЛАСОВАНИЕ ТАЙМФРЕЙМОВ</b><small>Проверка выбранного актива по реальным закрытым свечам Pocket Option</small></div><span class="count-pill" id="mtfStatus">НЕ ПРОВЕРЕН</span></div>
+            <div class="tool-controls mtf-controls">
+              <label>ТАЙМФРЕЙМЫ<select id="mtfTimeframes" multiple size="4" aria-label="Таймфреймы мультианализа"><option value="5s" selected>5 секунд</option><option value="15s" selected>15 секунд</option><option value="1m" selected>1 минута</option><option value="5m" selected>5 минут</option><option value="15m">15 минут</option><option value="1h">1 час</option><option value="4h">4 часа</option><option value="5h">5 часов</option></select></label>
+              <button class="primary-button" id="mtfRunButton" type="button">СРАВНИТЬ ТАЙМФРЕЙМЫ ↗</button>
+            </div>
+            <p class="tool-summary" id="mtfMessage" role="status" aria-live="polite">Выберите актив в терминале, отметьте от одного до восьми интервалов и запустите проверку. BUY/SELL появится только при полном согласии всех интервалов.</p>
+            <div class="mtf-stats"><div><small>ГОТОВО</small><b id="mtfReady">—</b></div><div><small>BUY</small><b id="mtfBuy">—</b></div><div><small>SELL</small><b id="mtfSell">—</b></div><div><small>WAIT</small><b id="mtfWait">—</b></div></div>
+            <div class="data-table-wrap"><table class="vision-table"><thead><tr><th>ТАЙМФРЕЙМ</th><th>НАПРАВЛЕНИЕ</th><th>СИЛА</th><th>ЗАКРЫТЫХ СВЕЧЕЙ</th><th>СТАТУС</th></tr></thead><tbody id="mtfRows"><tr><td colspan="5">Проверка ещё не запускалась</td></tr></tbody></table></div>
+          </div>
           <div class="tool-controls"><label>Раздел активов<select id="scanCategory"><option value="FOREX" selected>Forex</option><option value="ALL">Все активы</option><option value="OTC">OTC</option><option value="CRYPTO">Crypto</option><option value="STOCKS">Stocks</option><option value="INDICES">Indices</option><option value="COMMODITIES">Commodities</option></select></label><label>Таймфрейм анализа<select id="scanInterval"><option>3s</option><option>5s</option><option>10s</option><option>15s</option><option>30s</option><option selected>1m</option><option>2m</option><option>3m</option><option>5m</option><option>10m</option><option>15m</option><option>20m</option><option>30m</option><option>1h</option><option>2h</option><option>3h</option><option>4h</option><option>5h</option></select></label><button class="primary-button" id="scanButton" type="button">ПРОВЕРИТЬ 6 АКТИВОВ ↗</button><button class="outline-button" id="scanStopButton" type="button" disabled>ОСТАНОВИТЬ</button></div>
           <div class="scan-winner" id="scanWinner" role="status" aria-live="polite"></div>
           <div class="scan-stats"><div><small>ПРОВЕРЕНО</small><b id="scanChecked">0 / —</b></div><div><small>BUY</small><b id="scanBuy">0</b></div><div><small>SELL</small><b id="scanSell">0</b></div><div><small>WAIT / НЕТ ДАННЫХ</small><b id="scanWait">0 / 0</b></div></div>
@@ -270,7 +280,7 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=67"></script>
+  <script src="/static/app.js?v=68"></script>
   
 
   <div class="signal-launch-overlay" id="signalLaunchOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="signalLaunchTitle"><div class="signal-launch-card"><button class="signal-launch-close" id="signalLaunchClose" type="button" aria-label="Закрыть">×</button><div class="signal-launch-icon" id="signalLaunchIcon">◎</div><div class="signal-launch-kicker">POCKET OPTION AI · LIVE ANALYSIS</div><h2 id="signalLaunchTitle">Проверяем условия входа</h2><p id="signalLaunchText">Получаем свежую котировку и проверяем подтверждения.</p><div class="signal-launch-countdown"><strong id="signalLaunchTimer">—</strong><span id="signalLaunchTimerLabel">ожидание лучшей точки входа</span></div><div class="signal-launch-meta"><span id="signalLaunchDirection">НАПРАВЛЕНИЕ: ОЖИДАНИЕ</span><span id="signalLaunchPrice">ЦЕНА: —</span></div><small class="signal-launch-footnote" id="signalLaunchFootnote">Окно ожидания — до 60 секунд. Подтверждение использует три последовательных свежих тика после локального экстремума; это вспомогательная эвристика, а не гарантия выгодной сделки.</small><button class="signal-launch-confirm" id="signalLaunchConfirm" type="button" disabled>ОЖИДАНИЕ РЕЗУЛЬТАТА</button></div></div>
