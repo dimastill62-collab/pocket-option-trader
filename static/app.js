@@ -1085,10 +1085,14 @@ async function runScanner(){
    };
    // Re-evaluate every displayed signal after the full sequential scan.
    scannerRows.forEach(x=>{
-    if(x.signal!=="BUY"&&x.signal!=="SELL")return;
     const quoteAge=currentQuoteAge(x),baseCandleAge=finite(x.candle_age_seconds);
     const received=finite(x._receivedAtMs);
     const candleAge=baseCandleAge===null||received===null?null:baseCandleAge+Math.max(0,Date.now()-received)/1000;
+    // Keep the displayed age aligned with the final eligibility check for
+    // every row, including WAIT and NO_DATA results.
+    if(quoteAge!==null&&quoteAge>=0)x.quote_age_seconds=quoteAge;
+    if(candleAge!==null&&candleAge>=0)x.candle_age_seconds=candleAge;
+    if(x.signal!=="BUY"&&x.signal!=="SELL")return;
     if(quoteAge===null||quoteAge<0||quoteAge>30||candleAge===null||candleAge<0||candleAge>Math.max(15,intervalSeconds*3)){
      x.signal="WAIT";x.strength=0;
      x.reasons=[...(x.reasons||[]),"Сигнал устарел во время сканирования; переведён в WAIT."];
