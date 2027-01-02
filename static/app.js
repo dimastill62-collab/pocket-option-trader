@@ -1052,9 +1052,20 @@ async function runScanner(){
     const d=await scanPage("/api/scan?"+new URLSearchParams({interval,category,mode,symbol:asset.symbol,offset:"0",limit:"1"}));
     const candidate=Array.isArray(d?.results)?d.results[0]:null;
     const validSignals=["BUY","SELL","WAIT","NO_DATA"];
-    if(!candidate||typeof candidate!=="object"||String(candidate.symbol||"").trim()!==String(asset.symbol).trim()||!validSignals.includes(candidate.signal)){
+    const validStrength=candidate&&Number.isFinite(Number(candidate.strength))&&Number(candidate.strength)>=0&&Number(candidate.strength)<=100;
+    if(!candidate||typeof candidate!=="object"||String(candidate.symbol||"").trim()!==String(asset.symbol).trim()||!validSignals.includes(candidate.signal)||!validStrength){
      row={symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:["Ответ сканера не прошёл проверку актива или формата; результат отклонён."]};
-    }else row=candidate;
+    }else{
+     row={...candidate};
+     row.strength=Number(candidate.strength);
+     row.reasons=Array.isArray(candidate.reasons)?candidate.reasons.filter(reason=>typeof reason==="string").slice(0,8):[];
+     if(!["LIVE","STALE","UNAVAILABLE"].includes(row.quote_status))row.quote_status="UNAVAILABLE";
+     if(candidate.signal==="BUY"||candidate.signal==="SELL"){
+      const numericFields=["price","quote_timestamp","quote_age_seconds","candle_age_seconds","candles","available_factors"];
+      const malformed=numericFields.some(key=>candidate[key]!==undefined&&candidate[key]!==null&&candidate[key]!==""&&!Number.isFinite(Number(candidate[key])));
+      if(malformed){row.signal="WAIT";row.strength=0;row.reasons.push("Числовые поля ответа повреждены; сигнал переведён в WAIT.");}
+     }
+    }
    }catch(error){
     row={symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:[String(error.message||error).slice(0,160)]};
    }
