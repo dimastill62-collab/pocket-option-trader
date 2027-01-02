@@ -17,10 +17,10 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertIn('"required_candles": payload.get("requiredCandles")', source)
         self.assertIn('"required_candles": row["required_candles"]', source)
 
-    def test_new_commits_cancel_stale_audits_to_free_the_validation_queue(self):
+    def test_new_commits_do_not_cancel_running_long_market_audits(self):
         from pathlib import Path
         workflow = (Path(__file__).parents[1] / ".github" / "workflows" / "live-market-audit.yml").read_text(encoding="utf-8")
-        self.assertIn("cancel-in-progress: true", workflow)
+        self.assertIn("cancel-in-progress: false", workflow)
 
     def test_validation_sweep_serializes_requests_on_the_free_render_instance(self):
         from scripts.live_market_audit import VALIDATION_WORKERS
