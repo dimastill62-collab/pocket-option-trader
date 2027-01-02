@@ -386,17 +386,17 @@ class BrokerCandleIntegrityTests(unittest.TestCase):
                 self.assertAlmostEqual(rows[0]["low"], 1.1000)
 
     def test_short_tick_candles_normalize_milliseconds_and_ignore_invalid_ticks(self):
-        now = 120.0
+        now = 1_700_000_120.0
         rows = app_module._short_candles_from_ticks([
-            (100000, 1.1000),       # 100 seconds in milliseconds
-            (101000, 1.1005),
-            (102000, float("nan")),
-            (103000, -1.0),
-            (9999999999999, 1.3000),  # implausible future timestamp
+            (1_700_000_100_000, 1.1000),  # epoch milliseconds
+            (1_700_000_101_000, 1.1005),
+            (1_700_000_102_000, float("nan")),
+            (1_700_000_103_000, -1.0),
+            (1_700_000_999_999, 1.3000),  # implausible future timestamp
         ], 5, now=now)
 
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["time"], 100)
+        self.assertEqual(rows[0]["time"], 1_700_000_100)
         self.assertEqual(rows[0]["open"], 1.1000)
         self.assertEqual(rows[0]["close"], 1.1005)
         self.assertEqual(rows[0]["high"], 1.1005)
