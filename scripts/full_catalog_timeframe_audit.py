@@ -22,11 +22,10 @@ from pathlib import Path
 BASE_URL = os.environ.get("NOVA_BASE_URL", "https://pocket-option-ai-l7xh.onrender.com").rstrip("/")
 INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
 TIMEOUT = 12
-SHORT_INTERVAL_TIMEOUT = 25  # Bounded 1s tick-history backfill for 15s/30s probes.
+SHORT_INTERVAL_TIMEOUT = 55  # Bounded 1s tick-history backfill for all sub-minute probes.
 SLOW_INTERVAL_TIMEOUT = 55  # Keep comfortably below Gunicorn's 120s worker timeout.
 PACE_SECONDS = 0.2
 RETRIES = 1
-MAX_ASSETS_PER_TYPE = 3  # Free Render has one shared broker chart stream; cap the deep sweep.
 MAX_WORKERS = 1  # Pocket Option exposes one chart stream; concurrent symbols race changeSymbol and create false 503s
 REPORT_PATH = Path("artifacts/pocket_option_full_catalog_audit.json")
 def request_json(path, timeout=TIMEOUT):
@@ -70,14 +69,14 @@ def check_symbol(market):
 
     def probe(interval):
         params = {"symbol": symbol, "interval": interval}
-        if interval in ("15s", "30s"):
-            # Request broker-backed tick history for the two shallowest
-            # timeframes; this is still real data and remains single-worker.
+        if interval in ("3s", "5s", "10s", "15s", "30s"):
+            # Request real broker 1s tick-history backfill for every sub-minute
+            # interval; otherwise the audit only measures the short-lived live buffer.
             params["deep"] = "1"
         query = urllib.parse.urlencode(params)
         request_timeout = (
             SLOW_INTERVAL_TIMEOUT if interval == "2h"
-            else SHORT_INTERVAL_TIMEOUT if interval in ("15s", "30s")
+            else SHORT_INTERVAL_TIMEOUT if interval in ("3s", "5s", "10s", "15s", "30s")
             else TIMEOUT
         )
         http_code, payload = request_json("/api/market_probe?" + query, timeout=request_timeout)
@@ -131,6 +130,20 @@ def check_symbol(market):
     return rows, summary
 
 
+def deduplicate_catalog_assets(symbols):
+    """Return every unique, non-empty broker catalogue symbol in source order."""
+    unique = []
+    seen = set()
+    for item in symbols or []:
+        if not isinstance(item, dict):
+            continue
+        symbol = str(item.get("symbol") or "").strip()
+        if symbol and symbol not in seen:
+            seen.add(symbol)
+            unique.append(item)
+    return unique
+
+
 def main():
     started = datetime.now(timezone.utc).isoformat()
     code, bootstrap = request_json("/api/bootstrap", timeout=45)
@@ -138,49 +151,18 @@ def main():
     if code != 200 or not isinstance(symbols, list) or not symbols:
         raise SystemExit("Cannot load broker catalogue: " + str(bootstrap)[:500])
 
-    unique = []
-    seen = set()
-    for item in symbols:
-        symbol = str(item.get("symbol") or "").strip()
-        if symbol and symbol not in seen:
-            seen.add(symbol)
-            unique.append(item)
-
-    # A true deep sweep of every listed symbol can take many hours and overload
-    # the single free Render chart stream. Keep the catalogue inventory complete,
-    # but deeply probe a deterministic, evenly spread sample from each category.
-    full_catalog = unique
-    def select_sample(items, preferred):
-        by_symbol = {str(item.get("symbol") or ""): item for item in items}
-        selected = [by_symbol[name] for name in preferred if name in by_symbol]
-        if len(selected) > MAX_ASSETS_PER_TYPE:
-            selected = selected[:MAX_ASSETS_PER_TYPE]
-        if len(selected) < MAX_ASSETS_PER_TYPE and items:
-            remaining = [item for item in items if item not in selected]
-            slots = MAX_ASSETS_PER_TYPE - len(selected)
-            if remaining:
-                for i in range(slots):
-                    index = round(i * (len(remaining) - 1) / max(1, slots - 1))
-                    candidate = remaining[index]
-                    if candidate not in selected:
-                        selected.append(candidate)
-        return selected[:MAX_ASSETS_PER_TYPE]
-
+    full_catalog = deduplicate_catalog_assets(symbols)
+    unique = full_catalog
     forex_markets = [x for x in full_catalog if str(x.get("assetType", "")).upper() == "FOREX"]
     otc_markets = [x for x in full_catalog if str(x.get("assetType", "")).upper() == "OTC"]
-    sampled = select_sample(forex_markets, ("EURUSD", "GBPUSD", "USDJPY"))
-    sampled += select_sample(otc_markets, ("EURUSD_otc", "GBPUSD_otc", "USDJPY_otc"))
-    if not sampled:
-        sampled = full_catalog[:MAX_ASSETS_PER_TYPE * 2]
-    unique = sampled
     total = len(unique) * len(INTERVALS)
     report = {
         "audit_version": "1.3",
-        "scope": "Complete live catalogue inventory plus a deterministic representative sample of up to 3 Forex and 3 OTC assets × all 18 supported timeframes; live tick buffer for sub-minute intervals and broker history for 1m+",
-        "history_probe_mode": "sub-minute: live tick buffer; 1m and higher: broker history path",
-        "history_gap_definition": "Fewer than 50 fresh closed candles in the market_probe response; for sub-minute intervals this is a shallow tick-buffer result and does not rule out a deep backfill",
+        "scope": "Every unique asset in the complete live broker catalogue × all 18 supported timeframes; real broker 1s tick-history backfill for sub-minute intervals and broker history for 1m+",
+        "history_probe_mode": "sub-minute: deep real broker 1s tick-history backfill; 1m and higher: broker history path",
+        "history_gap_definition": "Fewer than 50 fresh closed candles after the requested broker-backed history path; no synthetic candles are created",
         "mode": "read-only; no orders placed; single-worker bounded low-load audit with transient retries",
-        "request_timeout_seconds": {"default": TIMEOUT, "15s/30s": SHORT_INTERVAL_TIMEOUT, "2h": SLOW_INTERVAL_TIMEOUT},
+        "request_timeout_seconds": {"default": TIMEOUT, "all_sub_minute": SHORT_INTERVAL_TIMEOUT, "2h": SLOW_INTERVAL_TIMEOUT},
         "request_retries": RETRIES,
         "base_url": BASE_URL,
         "started_at": started,
