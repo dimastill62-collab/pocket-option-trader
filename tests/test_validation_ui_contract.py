@@ -49,7 +49,10 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn("const validStrength=candidate&&Number.isFinite(Number(candidate.strength))", source)
         self.assertIn("candidate.reasons.filter(reason=>typeof reason===\"string\").slice(0,8)", source)
         self.assertIn('["LIVE","STALE","UNAVAILABLE"].includes(row.quote_status)', source)
-        self.assertIn('const numericFields=["price","quote_timestamp","quote_age_seconds","candle_age_seconds","candles","available_factors"];', source)
+        self.assertIn('const requiredNumericFields=["price","quote_timestamp","quote_age_seconds","candle_age_seconds","candles","available_factors"];', source)
+        self.assertIn('row.quote_status!=="LIVE"', source)
+        self.assertIn('row.news_guard=guard&&typeof guard==="object"&&!Array.isArray(guard)?{', source)
+        self.assertIn("Не подтверждены обязательные поля или статус LIVE; сигнал переведён в WAIT.", source)
         self.assertIn("Числовые поля ответа повреждены; сигнал переведён в WAIT.", source)
 
     def test_scanner_rejects_mismatched_or_malformed_asset_responses(self):
