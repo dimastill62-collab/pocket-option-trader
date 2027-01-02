@@ -1135,7 +1135,23 @@ async function runScanner(){
    }else if(winnerHost)winnerHost.textContent="ЛУЧШЕГО ПОДТВЕРЖДЁННОГО АКТИВА НЕТ — все "+scannerTotals.scanned+" проверены, но условия для BUY/SELL не выполнены.";
    $("scanProgress").textContent=scannerTotals.scanned+" / "+scannerTotals.total+" · ГОТОВО";
    $("scanMessage").textContent=winner?scannerTotals.scanned+" активов проверено. Выбран один подтверждённый кандидат; сила сигнала не является вероятностью выигрыша.":scannerTotals.scanned+" активов проверено. Надёжного кандидата нет — слабый или устаревший сигнал не выбран.";
-  }else $("scanMessage").textContent="Сканирование остановлено после текущего актива.";
+  }else{
+   // A stopped scan is partial, so never leave an earlier BUY/SELL visible
+   // as though the complete candidate comparison had finished.
+   scannerRows.forEach(x=>{
+    if(x.signal==="BUY"||x.signal==="SELL"){
+     x.signal="WAIT";x.strength=0;
+     x.reasons=[...(x.reasons||[]),"Сканирование остановлено до завершения сравнения всех активов; сигнал не подтверждён."];
+    }
+   });
+   scannerTotals.buy=scannerRows.filter(x=>x.signal==="BUY").length;
+   scannerTotals.sell=scannerRows.filter(x=>x.signal==="SELL").length;
+   scannerTotals.wait=scannerRows.filter(x=>x.signal==="WAIT").length;
+   scannerTotals.no_data=scannerRows.filter(x=>x.signal==="NO_DATA").length;
+   renderScanRows();updateScanStats();
+   if(winnerHost)winnerHost.textContent="СРАВНЕНИЕ НЕ ЗАВЕРШЕНО — лучший актив не выбран.";
+   $("scanMessage").textContent="Сканирование остановлено. Частичные результаты не считаются подтверждёнными.";
+  }
  }catch(e){$("scanMessage").textContent="Мультианализ не завершён: "+e.message;}
  finally{scannerRunning=false;$("scanButton").disabled=false;$("scanStopButton").disabled=true;updateScanStats();}
 }
