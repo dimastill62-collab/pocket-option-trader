@@ -49,8 +49,6 @@ class ValidationUiContractTests(unittest.TestCase):
             self.assertIn(mode, source)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_multi_timeframe_workspace_calls_broker_mtf_endpoint_and_defaults_to_wait(self):
         html = (Path(__file__).parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
@@ -62,3 +60,5 @@ if __name__ == "__main__":
         self.assertIn('const status=data.complete&&data.signal!=="WAIT"?data.signal:"WAIT";', source)
         self.assertIn('Нет подтверждённого результата — WAIT', source)
 
+if __name__ == "__main__":
+    unittest.main()
