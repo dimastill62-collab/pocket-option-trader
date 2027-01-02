@@ -23,6 +23,7 @@ from pathlib import Path
 BASE_URL = os.environ.get("NOVA_BASE_URL", "https://pocket-option-ai-l7xh.onrender.com").rstrip("/")
 INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
 TIMEOUT = 20
+SLOW_INTERVAL_TIMEOUT = 35  # 2h broker-history requests occasionally exceed the normal socket budget.
 PACE_SECONDS = 0.25
 RETRIES = 2
 MAX_WORKERS = 1  # Pocket Option exposes one chart stream; concurrent symbols race changeSymbol and create false 503s
@@ -103,7 +104,8 @@ def check_symbol(market):
     # must not suppress checks for other intervals.
     for interval in INTERVALS:
         query = urllib.parse.urlencode({"symbol": symbol, "interval": interval})
-        http_code, payload = request_json("/api/market_probe?" + query)
+        request_timeout = SLOW_INTERVAL_TIMEOUT if interval == "2h" else TIMEOUT
+        http_code, payload = request_json("/api/market_probe?" + query, timeout=request_timeout)
         status = classify(http_code, payload)
         row = {
             "symbol": symbol, "asset_type": asset_type, "interval": interval,
@@ -153,6 +155,8 @@ def main():
         "history_probe_mode": "sub-minute: live tick buffer; 1m and higher: broker history path",
         "history_gap_definition": "Fewer than 50 fresh closed candles in the market_probe response; for sub-minute intervals this is a shallow tick-buffer result and does not rule out a deep backfill",
         "mode": "read-only; no orders placed; single-worker bounded low-load audit with transient retries",
+        "request_timeout_seconds": {"default": TIMEOUT, "2h": SLOW_INTERVAL_TIMEOUT},
+        "request_retries": RETRIES,
         "base_url": BASE_URL,
         "started_at": started,
         "catalog_total": len(unique),
@@ -175,9 +179,8 @@ def main():
               " assets=" + str(len(report["asset_summary"])) + "/" + str(len(unique)) +
               " statuses=" + json.dumps(dict(counts), ensure_ascii=False), flush=True)
 
-    # Two symbol workers overlap network waits while staying below the free
-    # Render service's four request threads. Each worker still checks one symbol
-    # sequentially, preserving per-symbol pacing and avoiding the old 6-worker overload.
+    # Keep one worker: Pocket Option has a shared chart stream, so even two
+    # simultaneous symbol changes can race and create false missing-quote results.
     def audit_one(market):
         try:
             return check_symbol(market)
