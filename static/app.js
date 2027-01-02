@@ -1246,21 +1246,6 @@ setInterval(()=>{updateQuoteFreshness();updateSniperEntryTimer();},1000);
 wireReferenceControls();
 
 
-/* End the private site session. */
-$("accessLogout")?.addEventListener("click",async()=>{
- const button=$("accessLogout");
- button.disabled=true;
- try{
-  const response=await fetch("/api/access/logout",{method:"POST",cache:"no-store"});
-  if(!response.ok)throw new Error("Не удалось завершить сеанс.");
-  window.location.replace("/access");
- }catch(error){
-  button.disabled=false;
-  button.textContent="Повторить выход";
- }
-});
-
-
 /* Compact broker-style asset drawer used by the reference terminal. */
 (function wireAssetDrawer(){
  const workspace=document.querySelector(".workspace");
