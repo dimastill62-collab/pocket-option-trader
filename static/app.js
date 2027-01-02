@@ -1068,7 +1068,7 @@ async function runScanner(){
     sniper:{quality:92,factors:40}
    };
    const rule=modeRules[mode]||modeRules.scalping;
-   const intervalMatch=String(interval).match(/^(\\d+)(s|m|h)$/);
+   const intervalMatch=String(interval).match(/^(\d+)(s|m|h)$/);
    const intervalSeconds=intervalMatch?Number(intervalMatch[1])*({s:1,m:60,h:3600}[intervalMatch[2]]):60;
    const finite=(value)=>value===null||value===undefined||value===""?null:(Number.isFinite(Number(value))?Number(value):null);
    const eligible=scannerRows.filter(x=>{
