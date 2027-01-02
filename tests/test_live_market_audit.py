@@ -86,6 +86,22 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 360", workflow)
         self.assertIn("timeout-minutes: 300", workflow)
 
+
+    def test_signal_validation_covers_every_catalogue_asset_at_one_minute(self):
+        from scripts.live_market_audit import build_validation_checks, INTERVALS
+        catalogue = [
+            {"symbol": "EURUSD", "assetType": "FOREX"},
+            {"symbol": "GBPUSD", "assetType": "FOREX"},
+            {"symbol": "EURUSD_otc", "assetType": "OTC"},
+            {"symbol": "EURUSD", "assetType": "FOREX"},
+        ]
+        samples = catalogue[:2] + [catalogue[2]]
+        checks = build_validation_checks(catalogue, samples)
+        one_minute = [market["symbol"] for market, interval in checks if interval == "1m"]
+        self.assertEqual(one_minute, ["EURUSD", "GBPUSD", "EURUSD_otc"])
+        self.assertEqual(len(checks), 3 + 3 * (len(INTERVALS) - 1))
+        self.assertEqual(len({(market["symbol"], interval) for market, interval in checks}), len(checks))
+
     def test_validation_sweep_serializes_requests_on_the_free_render_instance(self):
         from scripts.live_market_audit import VALIDATION_WORKERS
         self.assertEqual(VALIDATION_WORKERS, 1)
