@@ -1076,7 +1076,12 @@ async function runScanner(){
    // scanning subsequent assets before selecting the final candidate.
    const currentQuoteAge=(x)=>{
     const age=finite(x.quote_age_seconds),received=finite(x._receivedAtMs);
-    return age===null||received===null?null:age+Math.max(0,Date.now()-received)/1000;
+    if(age===null||received===null)return null;
+    const elapsedAge=age+Math.max(0,Date.now()-received)/1000;
+    // Server timestamp also captures response transit time.
+    const stamp=finite(x.quote_timestamp);
+    const timestampAge=stamp===null?null:Date.now()/1000-stamp;
+    return timestampAge===null?elapsedAge:Math.max(elapsedAge,timestampAge);
    };
    const eligible=scannerRows.filter(x=>{
     const strength=finite(x.strength),factors=finite(x.available_factors);
