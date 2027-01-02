@@ -57,6 +57,14 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn("const quoteAge=currentQuoteAge(x)", source)
         self.assertIn("(currentQuoteAge(a)||0)-(currentQuoteAge(b)||0)", source)
 
+
+    def test_scanner_renders_final_quote_and_candle_ages_after_full_scan(self):
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("if(quoteAge!==null&&quoteAge>=0)x.quote_age_seconds=quoteAge;", source)
+        self.assertIn("if(candleAge!==null&&candleAge>=0)x.candle_age_seconds=candleAge;", source)
+        self.assertIn("scannerRows.forEach(x=>{", source)
+        self.assertIn("renderScanRows();updateScanStats();", source)
+
     def test_validation_ui_keeps_all_four_analysis_modes(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         for mode in ("scalping", "trend", "safe", "sniper"):
