@@ -36,5 +36,34 @@ class MarketCatalogTests(unittest.TestCase):
         self.assertEqual(rows[0]["quoteSource"], "Pocket Option")
 
 
+    def test_scan_category_filter_uses_normalized_market_types(self):
+        items = [
+            {"symbol": "EURUSD", "name": "EUR/USD", "assetType": "FOREX"},
+            {"symbol": "EURUSD_otc", "name": "EUR/USD OTC", "assetType": "OTC"},
+            {"symbol": "BTCUSD", "name": "Bitcoin", "assetType": "CRYPTO"},
+        ]
+        client = app_module.app.test_client()
+
+        with patch.object(app_module, "markets", return_value=items):
+            forex = client.get("/api/scan?category=FOREX&offset=100")
+            otc = client.get("/api/scan?category=OTC&offset=100")
+            crypto = client.get("/api/scan?category=CRYPTO&offset=100")
+
+        self.assertEqual(forex.status_code, 200)
+        self.assertEqual(otc.status_code, 200)
+        self.assertEqual(crypto.status_code, 200)
+        self.assertEqual(forex.get_json()["total"], 1)
+        self.assertEqual(otc.get_json()["total"], 1)
+        self.assertEqual(crypto.get_json()["total"], 1)
+
+    def test_name_marked_otc_is_not_misclassified_as_forex(self):
+        rows = app_module.normalize_assets([
+            {"symbol": "GBPJPY", "name": "GBP/JPY OTC"},
+            {"symbol": "GBPJPY", "name": "GBP/JPY"},
+        ])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["assetType"], "OTC")
+
+
 if __name__ == "__main__":
     unittest.main()
