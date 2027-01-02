@@ -49,6 +49,8 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn("row._receivedAtMs=Date.now();", source)
         self.assertIn("const currentQuoteAge=(x)=>", source)
         self.assertIn("age+Math.max(0,Date.now()-received)/1000", source)
+        self.assertIn("const timestampAge=stamp===null?null:Date.now()/1000-stamp;", source)
+        self.assertIn("Math.max(elapsedAge,timestampAge)", source)
         self.assertIn("const quoteAge=currentQuoteAge(x)", source)
         self.assertIn("(currentQuoteAge(a)||0)-(currentQuoteAge(b)||0)", source)
 
