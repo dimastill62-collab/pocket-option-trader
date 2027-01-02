@@ -709,8 +709,14 @@ function renderSignal(d){
  }
  d.displaySignal=displaySignal;d.preliminaryDirection=preliminary;
  currentSignal=d;
- lastCandles=Array.isArray(d.candles)?d.candles:[];
- if(lastCandles.length){drawChart(lastCandles);$("chartEmpty").hidden=true;}
+ const incomingCandles=Array.isArray(d.candles)?d.candles:[];
+ if(incomingCandles.length){
+  lastCandles=incomingCandles;drawChart(lastCandles);$("chartEmpty").hidden=true;
+ }else if(!lastCandles.length){
+  $("chartEmpty").hidden=false;
+  $("chartEmpty").querySelector("b").textContent="История свечей ещё загружается";
+  $("chartEmpty").querySelector("small").textContent="Свежая котировка получена, но свечи брокера пока не пришли.";
+ }
  renderProDetails(d);
  renderMarketMetrics(d);
  renderSignalOutcomes(d.outcomes);
@@ -742,7 +748,7 @@ function renderSignal(d){
 
  $("confidenceBar").style.width=(d.strength??0)+"%";
 
- $("chartEmpty").hidden=true;animateLivePrice();updateSniperEntryTimer();updateSignalLaunchModal();
+ if(lastCandles.length)$("chartEmpty").hidden=true;animateLivePrice();updateSniperEntryTimer();updateSignalLaunchModal();
 }
 async function loadDashboard(){
  if(!selectedSymbol)return;
