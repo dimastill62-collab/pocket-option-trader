@@ -264,7 +264,7 @@
             <div class="mtf-heading"><div><b>СОГЛАСОВАНИЕ ТАЙМФРЕЙМОВ</b><small>Проверка выбранного актива по реальным закрытым свечам Pocket Option</small></div><span class="count-pill" id="mtfStatus">НЕ ПРОВЕРЕН</span></div>
             <div class="tool-controls mtf-controls">
               <label>ТАЙМФРЕЙМЫ<select id="mtfTimeframes" multiple size="6" aria-label="Таймфреймы мультианализа"><option value="3s">3 секунды</option><option value="5s" selected>5 секунд</option><option value="10s">10 секунд</option><option value="15s" selected>15 секунд</option><option value="30s">30 секунд</option><option value="1m" selected>1 минута</option><option value="2m">2 минуты</option><option value="3m">3 минуты</option><option value="5m" selected>5 минут</option><option value="10m">10 минут</option><option value="15m">15 минут</option><option value="20m">20 минут</option><option value="30m">30 минут</option><option value="1h">1 час</option><option value="2h">2 часа</option><option value="3h">3 часа</option><option value="4h">4 часа</option><option value="5h">5 часов</option></select></label>
-              <button class="primary-button" id="mtfRunButton" type="button">СРАВНИТЬ ТАЙМФРЕЙМЫ ↗</button>
+              <div class="mtf-run-wrap"><span id="mtfSelectionCount" class="mtf-selection-count" aria-live="polite">Выбрано: 4 / 8</span><button class="primary-button" id="mtfRunButton" type="button">СРАВНИТЬ ТАЙМФРЕЙМЫ ↗</button></div>
             </div>
             <p class="tool-summary" id="mtfMessage" role="status" aria-live="polite">Выберите актив в терминале, отметьте от одного до восьми интервалов и запустите проверку. BUY/SELL появится только при полном согласии всех интервалов.</p>
             <div class="mtf-stats"><div><small>ГОТОВО</small><b id="mtfReady">—</b></div><div><small>BUY</small><b id="mtfBuy">—</b></div><div><small>SELL</small><b id="mtfSell">—</b></div><div><small>WAIT</small><b id="mtfWait">—</b></div></div>
@@ -280,7 +280,7 @@
       <footer><span>© 2026 NOVA MARKET INTELLIGENCE</span><span>Independent analytics · Not an official Pocket Option product</span></footer>
     </main>
   </div>
-  <script src="/static/app.js?v=68"></script>
+  <script src="/static/app.js?v=69"></script>
   
 
   <div class="signal-launch-overlay" id="signalLaunchOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="signalLaunchTitle"><div class="signal-launch-card"><button class="signal-launch-close" id="signalLaunchClose" type="button" aria-label="Закрыть">×</button><div class="signal-launch-icon" id="signalLaunchIcon">◎</div><div class="signal-launch-kicker">POCKET OPTION AI · LIVE ANALYSIS</div><h2 id="signalLaunchTitle">Проверяем условия входа</h2><p id="signalLaunchText">Получаем свежую котировку и проверяем подтверждения.</p><div class="signal-launch-countdown"><strong id="signalLaunchTimer">—</strong><span id="signalLaunchTimerLabel">ожидание лучшей точки входа</span></div><div class="signal-launch-meta"><span id="signalLaunchDirection">НАПРАВЛЕНИЕ: ОЖИДАНИЕ</span><span id="signalLaunchPrice">ЦЕНА: —</span></div><small class="signal-launch-footnote" id="signalLaunchFootnote">Окно ожидания — до 60 секунд. Подтверждение использует три последовательных свежих тика после локального экстремума; это вспомогательная эвристика, а не гарантия выгодной сделки.</small><button class="signal-launch-confirm" id="signalLaunchConfirm" type="button" disabled>ОЖИДАНИЕ РЕЗУЛЬТАТА</button></div></div>
