@@ -1054,6 +1054,7 @@ async function runScanner(){
    }catch(error){
     row={symbol:asset.symbol,name:asset.name,signal:"NO_DATA",strength:0,quote_status:"UNAVAILABLE",reasons:[String(error.message||error).slice(0,160)]};
    }
+   row._receivedAtMs=Date.now();
    scannerRows.push(row);
    scannerTotals.scanned++;scannerTotals.buy+=row?.signal==="BUY"?1:0;scannerTotals.sell+=row?.signal==="SELL"?1:0;scannerTotals.wait+=row?.signal==="WAIT"?1:0;scannerTotals.no_data+=row?.signal==="NO_DATA"?1:0;
    renderScanRows();updateScanStats();
@@ -1071,9 +1072,15 @@ async function runScanner(){
    const intervalMatch=String(interval).match(/^(\d+)(s|m|h)$/);
    const intervalSeconds=intervalMatch?Number(intervalMatch[1])*({s:1,m:60,h:3600}[intervalMatch[2]]):60;
    const finite=(value)=>value===null||value===undefined||value===""?null:(Number.isFinite(Number(value))?Number(value):null);
+   // Quote age in the API response is only a snapshot. Account for time spent
+   // scanning subsequent assets before selecting the final candidate.
+   const currentQuoteAge=(x)=>{
+    const age=finite(x.quote_age_seconds),received=finite(x._receivedAtMs);
+    return age===null||received===null?null:age+Math.max(0,Date.now()-received)/1000;
+   };
    const eligible=scannerRows.filter(x=>{
     const strength=finite(x.strength),factors=finite(x.available_factors);
-    const quoteAge=finite(x.quote_age_seconds),candleAge=finite(x.candle_age_seconds);
+    const quoteAge=currentQuoteAge(x),candleAge=finite(x.candle_age_seconds);
     const price=finite(x.price),candles=finite(x.candles);
     return (x.signal==="BUY"||x.signal==="SELL")
      &&x.quote_status==="LIVE"&&quoteAge!==null&&quoteAge>=0&&quoteAge<=30
@@ -1089,7 +1096,7 @@ async function runScanner(){
     if(factors)return factors;
     const margin=(Math.abs((finite(b.buy_votes)||0)-(finite(b.sell_votes)||0)))-(Math.abs((finite(a.buy_votes)||0)-(finite(a.sell_votes)||0)));
     if(margin)return margin;
-    return (finite(a.quote_age_seconds)||0)-(finite(b.quote_age_seconds)||0);
+    return (currentQuoteAge(a)||0)-(currentQuoteAge(b)||0);
    });
    const winner=eligible[0];
    if(winner&&winnerHost){
