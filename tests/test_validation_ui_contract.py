@@ -63,7 +63,7 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn('"Выбрано: "+count+" / 8"', source)
         self.assertIn('id="mtfRows"', html)
         self.assertIn('"/api/mtf?"+new URLSearchParams', source)
-        self.assertIn('const status=data.complete&&data.signal!=="WAIT"?data.signal:"WAIT";', source)
+        self.assertIn('const status=data.complete===true&&quoteFresh&&unanimous?data.signal:"WAIT";', source)
         self.assertIn('Нет подтверждённого результата — WAIT', source)
         self.assertIn('data.quoteReady===true', source)
         self.assertIn('quoteAge<=30', source)
