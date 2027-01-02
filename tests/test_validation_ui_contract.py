@@ -54,6 +54,8 @@ class ValidationUiContractTests(unittest.TestCase):
         html = (Path(__file__).parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="mtfTimeframes" multiple', html)
+        for timeframe in ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h"):
+            self.assertIn(f'value="{timeframe}"', html)
         self.assertIn('id="mtfRunButton"', html)
         self.assertIn('id="mtfRows"', html)
         self.assertIn('"/api/mtf?"+new URLSearchParams', source)
