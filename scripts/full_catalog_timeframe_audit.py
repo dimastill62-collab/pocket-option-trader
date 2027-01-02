@@ -65,10 +65,9 @@ def classify(code, payload):
 def check_symbol(market):
     symbol = str(market.get("symbol") or "")
     asset_type = market.get("assetType")
-    rows = []
-    # Each timeframe is tested independently. A missing quote at one interval
-    # must not suppress checks for other intervals.
-    for interval in INTERVALS:
+    rows_by_interval = {}
+
+    def probe(interval):
         params = {"symbol": symbol, "interval": interval}
         if interval in ("15s", "30s"):
             # Request broker-backed tick history for the two shallowest
@@ -82,7 +81,7 @@ def check_symbol(market):
         )
         http_code, payload = request_json("/api/market_probe?" + query, timeout=request_timeout)
         status = classify(http_code, payload)
-        row = {
+        return {
             "symbol": symbol, "asset_type": asset_type, "interval": interval,
             "http_status": http_code, "status": status,
             "quote_ready": payload.get("quoteReady") is True if isinstance(payload, dict) else False,
@@ -92,9 +91,33 @@ def check_symbol(market):
             "last_candle_age_seconds": payload.get("lastCandleAgeSeconds") if isinstance(payload, dict) else None,
             "error": payload.get("error") if isinstance(payload, dict) else "Invalid JSON response",
         }
-        rows.append(row)
-        time.sleep(PACE_SECONDS)
 
+    # Quote readiness is independent of timeframe. Probe it once first; if
+    # the broker has no fresh tick for this asset, repeating the same 6-second
+    # subscription wait 18 times adds load but cannot make its candles usable.
+    first = probe("1m")
+    rows_by_interval["1m"] = first
+    time.sleep(PACE_SECONDS)
+    if first["status"] == "NO_FRESH_QUOTE":
+        for interval in INTERVALS:
+            if interval == "1m":
+                continue
+            rows_by_interval[interval] = {
+                "symbol": symbol, "asset_type": asset_type, "interval": interval,
+                "http_status": None, "status": "NO_FRESH_QUOTE",
+                "quote_ready": False, "history_ready": False,
+                "closed_candles": None, "quote_age_seconds": None,
+                "last_candle_age_seconds": None,
+                "error": "Skipped: the initial 1m probe found no fresh broker tick for this asset.",
+            }
+    else:
+        for interval in INTERVALS:
+            if interval == "1m":
+                continue
+            rows_by_interval[interval] = probe(interval)
+            time.sleep(PACE_SECONDS)
+
+    rows = [rows_by_interval[interval] for interval in INTERVALS]
     counts = Counter(x["status"] for x in rows)
     summary = {
         "symbol": symbol, "asset_type": asset_type,
