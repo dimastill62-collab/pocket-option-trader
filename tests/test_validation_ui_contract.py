@@ -44,6 +44,14 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertNotIn('Promise.all(selected.map', source)
         self.assertIn(r'match(/^(\d+)(s|m|h)$/)', source)
 
+    def test_scanner_rechecks_quote_age_after_sequential_asset_scans(self):
+        source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("row._receivedAtMs=Date.now();", source)
+        self.assertIn("const currentQuoteAge=(x)=>", source)
+        self.assertIn("age+Math.max(0,Date.now()-received)/1000", source)
+        self.assertIn("const quoteAge=currentQuoteAge(x)", source)
+        self.assertIn("(currentQuoteAge(a)||0)-(currentQuoteAge(b)||0)", source)
+
     def test_validation_ui_keeps_all_four_analysis_modes(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         for mode in ("scalping", "trend", "safe", "sniper"):
