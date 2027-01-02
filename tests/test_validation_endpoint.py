@@ -262,6 +262,51 @@ class ValidationEndpointTests(unittest.TestCase):
         self.assertEqual(data["freshQuoteSymbols"], 2)
 
 
+    def test_mtf_success_response_matches_frontend_contract_and_requires_full_consensus(self):
+        def rows_for(interval):
+            seconds = app_module.TIMEFRAMES[interval]
+            count = 60
+            start = int(time.time()) - count * seconds - 20
+            return [{
+                "time": start + index * seconds,
+                "open": 1.0 + index * 0.0001,
+                "high": 1.0 + index * 0.0001 + 0.0002,
+                "low": 1.0 + index * 0.0001,
+                "close": 1.0 + index * 0.0001 + 0.0001,
+                "volume": 0,
+            } for index in range(count)]
+
+        fresh_quote = {"time": time.time() - 1, "price": 1.2, "ageSeconds": 1}
+        fake_analysis = {
+            "historyReady": True, "signal": "BUY", "strength": 88,
+            "buy_votes": 36, "sell_votes": 4, "price": 1.006,
+            "reasons": ["trend aligned"],
+        }
+        with patch.object(app_module, "markets", return_value=[{
+            "symbol": "EURUSD", "assetType": "FOREX"
+        }]), patch.object(app_module, "get_fresh_quote", return_value=fresh_quote), patch.object(
+            app_module, "get_candles", side_effect=lambda _symbol, interval, *_args, **_kwargs: rows_for(interval)
+        ), patch.object(app_module, "analyze_rows", return_value=fake_analysis), patch.object(
+            app_module, "apply_news_guard", side_effect=lambda value, *_args: value
+        ):
+            response = app_module.app.test_client().get(
+                "/api/mtf?symbol=EURUSD&timeframes=5s,1m"
+            )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["requestedTimeframes"], ["5s", "1m"])
+        self.assertEqual(data["readyCount"], 2)
+        self.assertEqual(data["buyCount"], 2)
+        self.assertEqual(data["sellCount"], 0)
+        self.assertEqual(data["waitCount"], 0)
+        self.assertTrue(data["complete"])
+        self.assertTrue(data["quoteReady"])
+        self.assertEqual(data["signal"], "BUY")
+        self.assertEqual([item["status"] for item in data["results"]], ["ready", "ready"])
+        self.assertTrue(all(item["closedCandles"] >= 50 for item in data["results"]))
+
+
 
 class AnalysisModeGateTests(unittest.TestCase):
     def test_scanner_mode_gate_keeps_or_blocks_signal_by_mode(self):
