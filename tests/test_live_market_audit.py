@@ -52,6 +52,27 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertTrue(all(row["status"] == "READY" for row in rows))
         self.assertEqual(summary["ready"], 18)
 
+
+    def test_full_catalogue_continues_other_timeframes_when_quote_is_fresh_but_history_is_missing(self):
+        from scripts import full_catalog_timeframe_audit as audit
+
+        calls = []
+
+        def missing_history(path, timeout=20):
+            calls.append(path)
+            return 200, {"quoteReady": True, "historyReady": False, "candleCount": 12}
+
+        with patch.object(audit, "request_json", side_effect=missing_history), \
+             patch.object(audit.time, "sleep"):
+            rows, summary = audit.check_symbol({"symbol": "EURUSD", "assetType": "FOREX"})
+
+        self.assertEqual(len(calls), 18)
+        self.assertEqual(len(rows), 18)
+        self.assertTrue(all(row["status"] == "HISTORY_GAP" for row in rows))
+        self.assertEqual(summary["history_gap"], 18)
+        self.assertEqual(summary["no_fresh_quote"], 0)
+
+
     def test_validation_audit_preserves_required_candle_count(self):
         from pathlib import Path
         source = (Path(__file__).parents[1] / "scripts" / "live_market_audit.py").read_text(encoding="utf-8")
