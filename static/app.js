@@ -1069,7 +1069,7 @@ async function runScanner(){
       const requiredNumericFields=["price","quote_timestamp","quote_age_seconds","candle_age_seconds","candles","available_factors"];
       const malformed=requiredNumericFields.some(key=>candidate[key]===undefined||candidate[key]===null||candidate[key]===""||!Number.isFinite(Number(candidate[key])));
       const price=Number(candidate.price),timestamp=Number(candidate.quote_timestamp),quoteAge=Number(candidate.quote_age_seconds),candleAge=Number(candidate.candle_age_seconds),candles=Number(candidate.candles),factors=Number(candidate.available_factors);
-      const invalidValues=price<=0||timestamp<=0||quoteAge<0||candleAge<0||candles<50||factors<0;
+      const invalidValues=price<=0||timestamp<=0||timestamp>Date.now()/1000+5||quoteAge<0||candleAge<0||candles<50||factors<0;
       if(malformed||invalidValues||row.quote_status!=="LIVE"){
        row.signal="WAIT";row.strength=0;
        row.reasons.push("Не подтверждены обязательные поля или статус LIVE; сигнал переведён в WAIT.");
