@@ -83,8 +83,8 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         from pathlib import Path
         workflow = (Path(__file__).parents[1] / ".github" / "workflows" / "live-market-audit.yml").read_text(encoding="utf-8")
         self.assertIn("cancel-in-progress: true", workflow)
-        self.assertIn("timeout-minutes: 240", workflow)
-        self.assertIn("timeout-minutes: 210", workflow)
+        self.assertIn("timeout-minutes: 360", workflow)
+        self.assertIn("timeout-minutes: 300", workflow)
 
     def test_validation_sweep_serializes_requests_on_the_free_render_instance(self):
         from scripts.live_market_audit import VALIDATION_WORKERS
