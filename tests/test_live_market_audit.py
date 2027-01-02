@@ -1,5 +1,6 @@
 import unittest
 import urllib.error
+from unittest.mock import patch
 
 from scripts.live_market_audit import INTERVALS, classify_market_probe, classify_news_guard, classify_validation, market_feed_ready, retryable_http_error, retryable_network_error
 
@@ -10,6 +11,46 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
             "3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m",
             "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h",
         ))
+
+    def test_full_catalogue_skips_repeated_probes_after_asset_has_no_fresh_quote(self):
+        from scripts import full_catalog_timeframe_audit as audit
+
+        calls = []
+
+        def no_quote(path, timeout=20):
+            calls.append(path)
+            return 503, {"quoteReady": False, "error": "No fresh quote"}
+
+        with patch.object(audit, "request_json", side_effect=no_quote), \
+             patch.object(audit.time, "sleep"):
+            rows, summary = audit.check_symbol({"symbol": "CLOSED_otc", "assetType": "OTC"})
+
+        self.assertEqual(len(calls), 1)
+        self.assertIn("interval=1m", calls[0])
+        self.assertEqual(len(rows), 18)
+        self.assertEqual([row["interval"] for row in rows], list(audit.INTERVALS))
+        self.assertTrue(all(row["status"] == "NO_FRESH_QUOTE" for row in rows))
+        self.assertEqual(summary["no_fresh_quote"], 18)
+        self.assertIsNone(next(row for row in rows if row["interval"] == "3s")["http_status"])
+
+    def test_full_catalogue_checks_every_timeframe_when_initial_quote_is_fresh(self):
+        from scripts import full_catalog_timeframe_audit as audit
+
+        calls = []
+
+        def fresh_quote(path, timeout=20):
+            calls.append(path)
+            return 200, {"quoteReady": True, "historyReady": True, "candleCount": 60}
+
+        with patch.object(audit, "request_json", side_effect=fresh_quote), \
+             patch.object(audit.time, "sleep"):
+            rows, summary = audit.check_symbol({"symbol": "EURUSD", "assetType": "FOREX"})
+
+        self.assertEqual(len(calls), 18)
+        self.assertIn("interval=1m", calls[0])
+        self.assertEqual(len(rows), 18)
+        self.assertTrue(all(row["status"] == "READY" for row in rows))
+        self.assertEqual(summary["ready"], 18)
 
     def test_validation_audit_preserves_required_candle_count(self):
         from pathlib import Path
