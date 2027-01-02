@@ -42,6 +42,7 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn('seenSymbols.has(symbol)', source)
         self.assertIn('await scanPage("/api/scan?"+new URLSearchParams', source)
         self.assertNotIn('Promise.all(selected.map', source)
+        self.assertIn(r'match(/^(\d+)(s|m|h)$/)', source)
 
     def test_validation_ui_keeps_all_four_analysis_modes(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
