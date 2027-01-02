@@ -52,6 +52,7 @@ class ValidationUiContractTests(unittest.TestCase):
         self.assertIn('["LIVE","STALE","UNAVAILABLE"].includes(row.quote_status)', source)
         self.assertIn('const requiredNumericFields=["price","quote_timestamp","quote_age_seconds","candle_age_seconds","candles","available_factors"];', source)
         self.assertIn('row.quote_status!=="LIVE"', source)
+        self.assertIn("timestamp>Date.now()/1000+5", source)
         self.assertIn('row.news_guard=guard&&typeof guard==="object"&&!Array.isArray(guard)?{', source)
         self.assertIn("Не подтверждены обязательные поля или статус LIVE; сигнал переведён в WAIT.", source)
         self.assertIn("Не подтверждены обязательные поля или статус LIVE; сигнал переведён в WAIT.", source)
