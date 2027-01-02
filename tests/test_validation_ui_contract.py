@@ -46,7 +46,7 @@ class ValidationUiContractTests(unittest.TestCase):
 
     def test_scanner_sanitizes_response_fields_before_rendering(self):
         source = (Path(__file__).parents[1] / "static" / "app.js").read_text(encoding="utf-8")
-        self.assertIn("const validStrength=candidate&&Number.isFinite(Number(candidate.strength))", source)
+        self.assertIn('const validStrength=candidate&&(typeof candidate.strength==="number"||(typeof candidate.strength==="string"&&candidate.strength.trim()!==""))', source)
         self.assertIn("candidate.strength!==null&&candidate.strength!==undefined&&candidate.strength!==\"\"", source)
         self.assertIn('typeof candidate.strength==="number"||(typeof candidate.strength==="string"&&candidate.strength.trim()!=="")', source)
         self.assertIn("candidate.reasons.filter(reason=>typeof reason===\"string\").slice(0,8)", source)
