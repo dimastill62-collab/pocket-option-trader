@@ -129,7 +129,10 @@ class LiveMarketAuditClassificationTests(unittest.TestCase):
         self.assertIn("deep=(seconds >= 60 or deep_short_history)", app_source)
         self.assertIn('if interval in ("15s", "30s"):', audit_source)
         self.assertIn('params["deep"] = "1"', audit_source)
-        self.assertIn("SHORT_INTERVAL_TIMEOUT = 45", audit_source)
+        self.assertIn("SHORT_INTERVAL_TIMEOUT = 25", audit_source)
+        self.assertIn("SLOW_INTERVAL_TIMEOUT = 55", audit_source)
+        self.assertIn("MAX_ASSETS_PER_TYPE = 3", audit_source)
+        self.assertIn("audited_asset_count", audit_source)
 
     def test_live_market_probe_requires_fresh_quote_and_fresh_history(self):
         self.assertEqual(
