@@ -2,9 +2,9 @@
 """Read-only full-catalog audit of live quote and recent candle coverage.
 
 The market_probe endpoint checks 50 fresh closed candles. Sub-minute intervals
-use the current tick buffer; minute-and-higher intervals use broker history.
-HISTORY_GAP means the probe could not establish 50 fresh closed candles, not
-that the broker has no data. Each symbol is checked sequentially because
+request deep real broker 1s tick-history backfill; minute-and-higher intervals
+use broker history. HISTORY_GAP means the broker-backed path could not establish
+50 fresh closed candles, not that the broker has no data. Each symbol is checked sequentially because
 concurrent symbol switches can race the broker's single chart stream and
 produce false NO_FRESH_QUOTE results.
 """
@@ -170,7 +170,7 @@ def main():
         "catalog_forex": len(forex_markets),
         "catalog_otc": len(otc_markets),
         "audited_asset_count": len(unique),
-        "sample_policy": {"max_forex": MAX_ASSETS_PER_TYPE, "max_otc": MAX_ASSETS_PER_TYPE, "selection": "preferred liquid symbols plus evenly spaced catalogue entries"},
+        "catalog_policy": "all unique symbols returned by /api/bootstrap; no representative sampling",
         "intervals": list(INTERVALS),
         "planned_checks": total,
         "completed_checks": 0,
