@@ -23,6 +23,7 @@ from pathlib import Path
 BASE_URL = os.environ.get("NOVA_BASE_URL", "https://pocket-option-ai-l7xh.onrender.com").rstrip("/")
 INTERVALS = ("3s", "5s", "10s", "15s", "30s", "1m", "2m", "3m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "5h")
 TIMEOUT = 20
+SHORT_INTERVAL_TIMEOUT = 45  # Bounded 1s tick-history backfill for 15s/30s probes.
 SLOW_INTERVAL_TIMEOUT = 115  # 2h deep history can page for up to 110s inside Gunicorn's 120s worker timeout.
 PACE_SECONDS = 0.25
 RETRIES = 2
@@ -103,8 +104,17 @@ def check_symbol(market):
     # Each timeframe is tested independently. A missing quote at one interval
     # must not suppress checks for other intervals.
     for interval in INTERVALS:
-        query = urllib.parse.urlencode({"symbol": symbol, "interval": interval})
-        request_timeout = SLOW_INTERVAL_TIMEOUT if interval == "2h" else TIMEOUT
+        params = {"symbol": symbol, "interval": interval}
+        if interval in ("15s", "30s"):
+            # Request broker-backed tick history for the two shallowest
+            # timeframes; this is still real data and remains single-worker.
+            params["deep"] = "1"
+        query = urllib.parse.urlencode(params)
+        request_timeout = (
+            SLOW_INTERVAL_TIMEOUT if interval == "2h"
+            else SHORT_INTERVAL_TIMEOUT if interval in ("15s", "30s")
+            else TIMEOUT
+        )
         http_code, payload = request_json("/api/market_probe?" + query, timeout=request_timeout)
         status = classify(http_code, payload)
         row = {
@@ -155,7 +165,7 @@ def main():
         "history_probe_mode": "sub-minute: live tick buffer; 1m and higher: broker history path",
         "history_gap_definition": "Fewer than 50 fresh closed candles in the market_probe response; for sub-minute intervals this is a shallow tick-buffer result and does not rule out a deep backfill",
         "mode": "read-only; no orders placed; single-worker bounded low-load audit with transient retries",
-        "request_timeout_seconds": {"default": TIMEOUT, "2h": SLOW_INTERVAL_TIMEOUT},
+        "request_timeout_seconds": {"default": TIMEOUT, "15s/30s": SHORT_INTERVAL_TIMEOUT, "2h": SLOW_INTERVAL_TIMEOUT},
         "request_retries": RETRIES,
         "base_url": BASE_URL,
         "started_at": started,
