@@ -1,18 +1,15 @@
 import os
 import re
-import hmac
-import hashlib
-import secrets
 import json
 import math
 import time
 import threading
 import urllib.request
 from collections import OrderedDict
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from flask import Flask, jsonify, render_template, request, Response, session, redirect
+from flask import Flask, jsonify, render_template, request, Response
 
 from signal_outcomes import SignalOutcomeTracker
 from signal_accuracy import walk_forward_validate, attach_payout_metrics
@@ -20,88 +17,6 @@ from disk_maintenance import disk_usage_snapshot, maintain_disk
 from news_guard import apply_news_guard, get_news_status
 
 app = Flask(__name__)
-# Private single-owner access. The password hash and session signing key are
-# supplied through Render environment secrets, never committed to the repository.
-app.secret_key = os.environ.get("APP_SECRET_KEY") or secrets.token_hex(32)
-app.config.update(
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SECURE=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
-)
-# Single-owner shared-password gate. Only the PBKDF2 hash and signing key live in Render secrets.
-_ACCESS_ATTEMPTS = {}
-_ACCESS_LOCK = threading.Lock()
-_ACCESS_PBKDF2_ROUNDS = 310000
-
-
-def _access_rate_limited(key):
-    now = time.time()
-    with _ACCESS_LOCK:
-        recent = [stamp for stamp in _ACCESS_ATTEMPTS.get(key, []) if now - stamp < 900]
-        if len(recent) >= 10:
-            _ACCESS_ATTEMPTS[key] = recent
-            return True
-        recent.append(now)
-        _ACCESS_ATTEMPTS[key] = recent
-        return False
-
-
-def _verify_site_password(password):
-    encoded = os.environ.get("SITE_ACCESS_PASSWORD_HASH", "")
-    try:
-        algorithm, rounds_text, salt_hex, digest_hex = encoded.split("$", 3)
-        rounds = int(rounds_text)
-        if algorithm != "pbkdf2_sha256" or rounds < 100000 or rounds > 1000000:
-            return False
-        salt = bytes.fromhex(salt_hex)
-        expected = bytes.fromhex(digest_hex)
-        if len(salt) < 16 or len(expected) != 32:
-            return False
-        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, rounds)
-        return hmac.compare_digest(actual, expected)
-    except (ValueError, TypeError, UnicodeError):
-        return False
-
-
-@app.before_request
-def require_site_access():
-    # GitHub Actions exercises the legacy API unit suite without a browser session.
-    # Dedicated access-gate tests explicitly opt back in; this flag is never set on Render.
-    if os.environ.get("GITHUB_ACTIONS") == "true" and not app.config.get("ENFORCE_ACCESS_IN_TESTS"):
-        return None
-    # Keep the hosting health check and the standalone access screen reachable.
-    if request.path == "/healthz" or request.path == "/access" or request.path.startswith("/static/"):
-        return None
-    if session.get("site_access_granted") is True:
-        return None
-    if request.path.startswith("/api/"):
-        return jsonify({"error": "Требуется пароль доступа.", "authenticated": False}), 401
-    return app.make_response(redirect("/access"))
-
-
-@app.route("/access", methods=["GET", "POST"])
-def site_access():
-    if request.method == "POST":
-        password = str(request.form.get("password") or "")
-        remote = request.remote_addr or "unknown"
-        if _access_rate_limited("access:" + remote):
-            return render_template("access.html", error="Слишком много попыток. Попробуйте через 15 минут."), 429
-        if _verify_site_password(password):
-            session.clear()
-            session["site_access_granted"] = True
-            session.permanent = True
-            return redirect("/")
-        return render_template("access.html", error="Неверный пароль. Попробуйте ещё раз."), 401
-    return render_template("access.html", error=None)
-
-
-@app.post("/api/access/logout")
-def site_access_logout():
-    session.clear()
-    return jsonify({"authenticated": False})
-
-
 _DISK_GUARD_LOCK = threading.Lock()
 _LAST_DISK_GUARD_RUN = 0.0
 
